@@ -18,7 +18,8 @@ namespace QLB.Info
         public string FLIGHT_TYPE { get; set; }
         public string PURPOSE { get; set; }
         public Int64 CRAFT_ID { get; set; }
-        public Int64 MTOW { get; set; }
+        //public Int64 MTOW { get; set; }
+        public decimal? MTOW { get; set; }
         public int VALIDHOURS { get; set; }
         public DateTime DATE_OLD { get; set; }
         public DateTime FLIGHTDATE { get; set; }

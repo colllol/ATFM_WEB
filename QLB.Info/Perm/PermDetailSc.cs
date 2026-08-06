@@ -14,7 +14,8 @@ namespace QLB.Info
         public string PURPOSE_ID { get;set;}
         public Int64 CRAFT_ID { get; set; }
         //public CraftType CRAFT { get; set; }
-        public int MTOW { get; set; }
+        //public int MTOW { get; set; }
+        public decimal MTOW { get; set; }
         public string FLIGHTNBR { get; set; }
         public string REGISTRATION { get; set; }
         public string DAY1 { get; set; }
