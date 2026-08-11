@@ -10,6 +10,7 @@ using QLB.Info;
 //using Oracle.ManagedDataAccess;
 using QLB.BusinessLogic;
 using System.Reflection;
+using System.Diagnostics;
 
 namespace QLB.API.Data.AipHelper
 {
@@ -35,15 +36,45 @@ namespace QLB.API.Data.AipHelper
         public ReponseReportEntity ExecuteScalar(string packageName, string storeName, object obj)
         {
             ReponseReportEntity oResponse = new ReponseReportEntity();
+            Stopwatch timer = Stopwatch.StartNew();
+            string providerTiming = null;
             try
             {
-                oResponse = new ReponseEntityHelper().AipHelper(new oDataProvider().ExecuteNonQueryForApiExtension(packageName, storeName, obj));
+                var provider = new oDataProvider();
+                object result = provider.ExecuteNonQueryForApiExtension(packageName, storeName, obj);
+                providerTiming = provider.LastApiExtensionTiming;
+                oResponse = new ReponseEntityHelper().AipHelper(result);
             }
             catch (Exception ex)
             {
                 LogAPI.LogToFile(LogFileType.EXCEPTION, packageName + "--" + storeName  + ex.ToString());
                 oResponse.Code = "-99";
                 oResponse.Message = "Có lỗi xảy ra trong quá trình lấy dữ liệu";
+            }
+            finally
+            {
+                timer.Stop();
+                if (timer.ElapsedMilliseconds >= 1000
+                    || string.Equals(packageName, "MAKE_FINISHED", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(storeName, "sp_CoppyBravoFlight", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        LogAPI.LogToFile(
+                            LogFileType.TRACE,
+                            string.Format(
+                                "ApiExtension ExecuteScalar {0}.{1} completed in {2} ms; Code={3}; {4}",
+                                packageName,
+                                storeName,
+                                timer.ElapsedMilliseconds,
+                                oResponse == null ? "NULL" : oResponse.Code,
+                                providerTiming ?? "providerTiming=unavailable"));
+                    }
+                    catch
+                    {
+                        // Telemetry must never change the API result.
+                    }
+                }
             }
             return oResponse;
         }

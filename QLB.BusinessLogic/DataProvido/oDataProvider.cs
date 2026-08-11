@@ -6,14 +6,31 @@ using System.Threading.Tasks;
 using System.Data;
 using Oracle.DataAccess.Client;
 using System.Reflection;
+using System.Collections.Concurrent;
+using System.Diagnostics;
 
 
 namespace QLB.BusinessLogic
 {
     public class oDataProvider
     {
+        private sealed class ApiExtensionArgumentDefinition
+        {
+            public string Name { get; set; }
+            public ParameterDirection Direction { get; set; }
+            public OracleDbType OracleDbType { get; set; }
+            public int Size { get; set; }
+        }
+
+        private static readonly ConcurrentDictionary<string, ApiExtensionArgumentDefinition[]>
+            ApiExtensionArgumentCache =
+                new ConcurrentDictionary<string, ApiExtensionArgumentDefinition[]>(
+                    StringComparer.OrdinalIgnoreCase);
+
         // Oracle connection is supplied by environment-specific configuration.
         private string _cnnOracle = System.Configuration.ConfigurationManager.AppSettings["ConnectDB"].ToString();
+        public string LastApiExtensionTiming { get; private set; }
+
         public bool ExecuteDelete(string packageName, string produceName, string id)
         {
             Oracle.DataAccess.Client.OracleCommand cmd = new Oracle.DataAccess.Client.OracleCommand();
@@ -501,75 +518,184 @@ namespace QLB.BusinessLogic
         #region api extension : excute by (packageName) packagename,(produceName) procedure,(object) new {parameternameUpper = Value}
         public object ExecuteNonQueryForApiExtension(string packageName, string produceName, object obj)
         {
-            Oracle.DataAccess.Client.OracleCommand cmd = new Oracle.DataAccess.Client.OracleCommand();
-            OracleConnection cnn = new OracleConnection(_cnnOracle);
             object kq = -1;
+            var totalTimer = Stopwatch.StartNew();
+            long metadataMilliseconds = 0;
+            long executeMilliseconds = 0;
+            var parameterCount = 0;
+
             try
             {
-                cmd.Connection = cnn;
-                cmd.Connection.Open();
-                cmd.CommandText = $"{ packageName}.{produceName}".ToUpper();
-                cmd.CommandType = CommandType.StoredProcedure;
-
-                /* 
-                 * note hungtn change 21/12/2017 15:48
-                 * List<OracleParameter> lisParam = GetOracleParameter(packageName, produceName, obj);
-                */
+                var metadataTimer = Stopwatch.StartNew();
                 List<OracleParameter> lisParam = GetOracleParameterApiExtension(packageName, produceName, obj);
-                if (lisParam.Count > 0)
-                    cmd.Parameters.AddRange(lisParam.ToArray());
-                kq = cmd.ExecuteNonQuery();
-                foreach (var item in lisParam)
+                metadataTimer.Stop();
+                metadataMilliseconds = metadataTimer.ElapsedMilliseconds;
+                parameterCount = lisParam.Count;
+
+                using (OracleConnection cnn = new OracleConnection(_cnnOracle))
+                using (OracleCommand cmd = cnn.CreateCommand())
                 {
-                    if (item.Direction == ParameterDirection.Output)
+                    cnn.Open();
+                    cmd.CommandText = $"{packageName}.{produceName}".ToUpperInvariant();
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.BindByName = true;
+
+                    if (lisParam.Count > 0)
+                        cmd.Parameters.AddRange(lisParam.ToArray());
+
+                    var executeTimer = Stopwatch.StartNew();
+                    kq = cmd.ExecuteNonQuery();
+                    executeTimer.Stop();
+                    executeMilliseconds = executeTimer.ElapsedMilliseconds;
+
+                    foreach (var item in lisParam)
                     {
-                        try { kq = item.Value.ToString(); break; } catch { }
+                        if (item.Direction == ParameterDirection.Output
+                            || item.Direction == ParameterDirection.InputOutput
+                            || item.Direction == ParameterDirection.ReturnValue)
+                        {
+                            try
+                            {
+                                kq = item.Value == null ? null : item.Value.ToString();
+                                break;
+                            }
+                            catch { }
+                        }
                     }
                 }
-                cmd.Connection.Close();
             }
-            catch(Exception ex) {cmd.Connection.Close();}
-            //if (kq == 0) kq = -1;
+            catch (Exception ex)
+            {
+                Trace.TraceError(
+                    "[ApiExtension] {0}.{1} failed after {2} ms: {3}",
+                    packageName,
+                    produceName,
+                    totalTimer.ElapsedMilliseconds,
+                    ex);
+            }
+            finally
+            {
+                totalTimer.Stop();
+                LastApiExtensionTiming = string.Format(
+                    "metadata={0} ms; procedure={1} ms; providerTotal={2} ms; params={3}",
+                    metadataMilliseconds,
+                    executeMilliseconds,
+                    totalTimer.ElapsedMilliseconds,
+                    parameterCount);
+                Trace.TraceInformation(
+                    "[ApiExtension] {0}.{1} {2}",
+                    packageName,
+                    produceName,
+                    LastApiExtensionTiming);
+            }
+
             return kq;
         }
+
         private List<OracleParameter> GetOracleParameterApiExtension(string packageName, string produceName, object obj)
         {
             var lis = new List<OracleParameter>();
-            Oracle.DataAccess.Client.OracleCommand cmd = new Oracle.DataAccess.Client.OracleCommand();
-            OracleConnection cnn = new OracleConnection(_cnnOracle);
-            DataTable dt = new DataTable();
-            try
+            ApiExtensionArgumentDefinition[] definitions =
+                GetApiExtensionArgumentDefinitions(packageName, produceName);
+
+            foreach (ApiExtensionArgumentDefinition definition in definitions)
             {
-                cmd.Connection = cnn;
-                cmd.Connection.Open();
-                cmd.CommandText = $"select argument_name, data_type,in_out,position  from ALL_ARGUMENTS where package_name='{packageName.ToUpper()}' and object_name = '{produceName.ToUpper()}' and owner = 'ATFM' order by position asc";
-                cmd.CommandType = CommandType.Text;
-                cmd.ExecuteReader();
-                OracleDataAdapter oda = new OracleDataAdapter(cmd);
-                oda.Fill(dt);
-                cmd.Connection.Close();
-            }
-            catch { cmd.Connection.Close(); return new List<OracleParameter>(); }
-            if (dt.Rows.Count > 0)
-            {
-                OracleParameter item;
-                foreach (DataRow r in dt.Rows)
+                var item = new OracleParameter
                 {
-                    item = new OracleParameter();
-                    item.ParameterName = r["ARGUMENT_NAME"].ToString();
-                    item.Direction = r["IN_OUT"].ToString() == "IN" ? ParameterDirection.Input : ParameterDirection.Output;
-                    item.OracleDbType = ConvertOracleDbType(r["DATA_TYPE"].ToString());
-                    if (r["DATA_TYPE"].ToString().Contains("VARCHAR"))
-                        item.Size = 4000;
-                    lis.Add(item);
-                }
+                    ParameterName = definition.Name,
+                    Direction = definition.Direction,
+                    OracleDbType = definition.OracleDbType
+                };
+
+                if (definition.Size > 0)
+                    item.Size = definition.Size;
+
+                lis.Add(item);
             }
+
             if (obj == null) return lis;
+
             for (int i = 0; i < lis.Count; i++)
             {
                 lis[i].Value = GetValueFromObjectDynamic(lis[i].ParameterName.ToUpper(), obj);
             }
+
             return lis;
+        }
+
+        private ApiExtensionArgumentDefinition[] GetApiExtensionArgumentDefinitions(
+            string packageName,
+            string produceName)
+        {
+            string normalizedPackageName = (packageName ?? string.Empty).Trim().ToUpperInvariant();
+            string normalizedProduceName = (produceName ?? string.Empty).Trim().ToUpperInvariant();
+            string cacheKey = normalizedPackageName + "." + normalizedProduceName;
+
+            ApiExtensionArgumentDefinition[] cachedDefinitions;
+            if (ApiExtensionArgumentCache.TryGetValue(cacheKey, out cachedDefinitions))
+                return cachedDefinitions;
+
+            var definitions = new List<ApiExtensionArgumentDefinition>();
+
+            using (OracleConnection cnn = new OracleConnection(_cnnOracle))
+            using (OracleCommand cmd = cnn.CreateCommand())
+            {
+                cnn.Open();
+                cmd.CommandText = @"
+                    SELECT argument_name, data_type, in_out, position
+                    FROM all_arguments
+                    WHERE package_name = :package_name
+                      AND object_name = :object_name
+                      AND owner = 'ATFM'
+                    ORDER BY position";
+                cmd.CommandType = CommandType.Text;
+                cmd.BindByName = true;
+                cmd.Parameters.Add("package_name", OracleDbType.Varchar2).Value = normalizedPackageName;
+                cmd.Parameters.Add("object_name", OracleDbType.Varchar2).Value = normalizedProduceName;
+
+                using (OracleDataReader reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        string argumentName = reader["ARGUMENT_NAME"].ToString();
+                        string dataType = reader["DATA_TYPE"].ToString();
+                        string inOut = reader["IN_OUT"].ToString();
+
+                        if (string.IsNullOrWhiteSpace(argumentName))
+                            continue;
+
+                        ParameterDirection direction;
+                        switch (inOut.ToUpperInvariant())
+                        {
+                            case "OUT":
+                                direction = ParameterDirection.Output;
+                                break;
+                            case "IN/OUT":
+                                direction = ParameterDirection.InputOutput;
+                                break;
+                            default:
+                                direction = ParameterDirection.Input;
+                                break;
+                        }
+
+                        definitions.Add(new ApiExtensionArgumentDefinition
+                        {
+                            Name = argumentName,
+                            Direction = direction,
+                            OracleDbType = ConvertOracleDbType(dataType),
+                            Size = dataType.IndexOf("VARCHAR", StringComparison.OrdinalIgnoreCase) >= 0
+                                ? 4000
+                                : 0
+                        });
+                    }
+                }
+            }
+
+            ApiExtensionArgumentDefinition[] loadedDefinitions = definitions.ToArray();
+            if (loadedDefinitions.Length > 0)
+                ApiExtensionArgumentCache.TryAdd(cacheKey, loadedDefinitions);
+
+            return loadedDefinitions;
         }
         private object GetValueFromObjectDynamic(string nameProp, object obj)
         {
