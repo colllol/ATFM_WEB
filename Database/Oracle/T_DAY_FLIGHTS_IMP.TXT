@@ -1,0 +1,154 @@
+HUONG DAN DONG BO DU LIEU T_DAY_FLIGHTS
+=======================================
+
+Muc dich
+--------
+Dong bo du lieu T_DAY_FLIGHTS tu Oracle 12c nguon sang Oracle dich db19,
+chi thay the du lieu co FLIGHTDATE tu 01/10/2026 tro di.
+
+CANH BAO VE TRIGGER
+-------------------
+impdp voi CONTENT=DATA_ONLY va TABLE_EXISTS_ACTION=APPEND nap vao bang da ton tai
+se goi trigger INSERT dang ENABLE tren bang dich. DELETE du lieu cu cung goi
+trigger DELETE dang ENABLE. Khong tu y DISABLE trigger khi chua danh gia tac dong.
+
+1. KIEM TRA DB DICH VA TRIGGER
+------------------------------
+Ket noi DB dich:
+
+  sqlplus ATFM@//db19:1521/PDBORCL
+
+Xac nhan DB dich va du lieu se thay the:
+
+  SELECT SYS_CONTEXT('USERENV', 'DB_NAME') AS db_name,
+         SYS_CONTEXT('USERENV', 'SERVICE_NAME') AS service_name,
+         SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS current_schema
+  FROM dual;
+
+  SELECT COUNT(*) AS rows_from_october,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM T_DAY_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+Kiem ke trigger. Luu ket qua vao bien ban truoc khi thao tac:
+
+  SELECT trigger_name, status, triggering_event, trigger_type
+  FROM user_triggers
+  WHERE table_name = 'T_DAY_FLIGHTS'
+  ORDER BY trigger_name;
+
+Tao lenh DISABLE/ENABLE de xem xet thu cong. Chi chay lenh sau khi DBA va
+nghiep vu phe duyet danh sach trigger tam dung:
+
+  SELECT 'ALTER TRIGGER ' || trigger_name || ' DISABLE;' AS disable_command,
+         'ALTER TRIGGER ' || trigger_name || ' ENABLE;'  AS enable_command
+  FROM user_triggers
+  WHERE table_name = 'T_DAY_FLIGHTS'
+    AND status = 'ENABLED'
+  ORDER BY trigger_name;
+
+2. SAO LUU, TAM DUNG TRIGGER DA PHE DUYET VA XOA DU LIEU DICH
+--------------------------------------------------------------
+Sao luu du lieu dich:
+
+  CREATE TABLE T_DAY_FLIGHTS_BAK_202610 AS
+  SELECT * FROM T_DAY_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  SELECT COUNT(*) AS backup_rows FROM T_DAY_FLIGHTS_BAK_202610;
+
+Neu co trigger duoc phe duyet tam dung, chay tung lenh da ra soat:
+
+  ALTER TRIGGER <TRIGGER_NAME_DA_DUOC_PHE_DUYET> DISABLE;
+
+Xoa du lieu dich:
+
+  DELETE FROM T_DAY_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  COMMIT;
+
+  SELECT COUNT(*) AS remaining_rows_from_october
+  FROM T_DAY_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+Ket qua remaining_rows_from_october phai bang 0 truoc khi import.
+
+3. EXPORT TREN ORACLE 12c NGUON
+-------------------------------
+DBA kiem tra DIRECTORY tren nguon:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Tao /home/oracle/backup/exp_t_day_flights_202610.par. EOF phai o dau dong:
+
+mkdir -p /home/oracle/backup
+cat > /home/oracle/backup/exp_t_day_flights_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_day_flights_ge_20261001_%U.dmp
+LOGFILE=exp_t_day_flights_ge_20261001.log
+TABLES=ATFM.T_DAY_FLIGHTS
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_DAY_FLIGHTS:"WHERE FLIGHTDATE >= DATE '2026-10-01'"
+FLASHBACK_TIME=SYSTIMESTAMP
+METRICS=Y
+LOGTIME=ALL
+EOF
+chmod 640 /home/oracle/backup/exp_t_day_flights_202610.par
+
+Chay export (se hoi password):
+
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_t_day_flights_202610.par
+
+Chep file t_day_flights_ge_20261001_*.dmp sang /home/oracle/backup tren DB dich.
+
+4. IMPORT TREN ORACLE DICH DB19
+-------------------------------
+DBA kiem tra DIRECTORY tren dich:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Tao /home/oracle/backup/imp_t_day_flights_202610.par:
+
+cat > /home/oracle/backup/imp_t_day_flights_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_day_flights_ge_20261001_%U.dmp
+LOGFILE=imp_t_day_flights_ge_20261001.log
+TABLES=ATFM.T_DAY_FLIGHTS
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+chmod 640 /home/oracle/backup/imp_t_day_flights_202610.par
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_day_flights_202610.par
+
+5. BAT LAI TRIGGER VA DOI SOAT
+------------------------------
+Bat lai dung cac trigger da tam dung:
+
+  ALTER TRIGGER <TRIGGER_NAME_DA_DUOC_PHE_DUYET> ENABLE;
+
+  SELECT trigger_name, status, triggering_event
+  FROM user_triggers
+  WHERE table_name = 'T_DAY_FLIGHTS'
+  ORDER BY trigger_name;
+
+So sanh tren nguon va dich:
+
+  SELECT COUNT(*) AS rows_from_october,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM T_DAY_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  SELECT TRUNC(FLIGHTDATE) AS flight_day, COUNT(*) AS row_count
+  FROM T_DAY_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-10-01'
+  GROUP BY TRUNC(FLIGHTDATE)
+  ORDER BY flight_day;
+
+Xac nhan log imp_t_day_flights_ge_20261001.log khong co loi ORA-.
