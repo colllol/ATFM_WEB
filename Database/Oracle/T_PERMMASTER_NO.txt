@@ -83,6 +83,13 @@ Lay SCN mot lan, dung cung gia tri nay cho ca master va detail:
 
   SELECT DBMS_FLASHBACK.GET_SYSTEM_CHANGE_NUMBER AS export_scn FROM dual;
 
+Luu y Oracle 12c: ham khong co tham so nay phai viet khong co cap dau ngoac rong ().
+Neu tai khoan ATFM khong duoc quyen thuc thi DBMS_FLASHBACK, DBA co the cap quyen hoac lay SCN bang:
+
+  SELECT CURRENT_SCN AS export_scn FROM V$DATABASE;
+
+Tai khoan chay cau lenh thay the can co quyen SELECT tren V_$DATABASE.
+
 Tao /home/oracle/backup/exp_t_permmaster_no_202610.par. EOF phai o dau dong:
 
 mkdir -p /home/oracle/backup
