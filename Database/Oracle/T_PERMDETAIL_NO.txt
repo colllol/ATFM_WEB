@@ -4,7 +4,7 @@ HUONG DAN EXPORT VA IMPORT T_PERMDETAIL_NO
 PHAM VI VA DIEU KIEN
 --------------------
 T_PERMDETAIL_NO la bang con logic cua T_PERMMASTER_NO qua PERM_ID. Chi export
-detail cua master NO co PERMDATE tu 01/10/2026 tro di. Phai import master NO
+detail cua master NO co PERMDATE tu 01/07/2026 tro di. Phai import master NO
 thanh cong truoc khi import detail.
 
 TRIGGER
@@ -20,7 +20,7 @@ T_PERMMASTER_NO.txt.
   FROM T_PERMDETAIL_NO d
   WHERE EXISTS (SELECT 1 FROM T_PERMMASTER_NO m
                 WHERE m.PERM_ID = d.PERM_ID
-                  AND m.PERMDATE >= DATE '2026-10-01');
+                  AND m.PERMDATE >= DATE '2026-07-01');
 
 2. EXPORT DETAIL TREN ORACLE 12c NGUON
 --------------------------------------
@@ -43,32 +43,106 @@ EOF
 
 Chep t_permdetail_no_ge_20261001_*.dmp sang /home/oracle/backup tren db19.
 
-3. IMPORT DETAIL TREN DB19
---------------------------
+3. IMPORT VAO BANG STAGING TREN DB19
+------------------------------------
 Xac nhan master da co va trigger audit dang DISABLED:
 
   SELECT COUNT(*) AS master_rows FROM T_PERMMASTER_NO
-  WHERE PERMDATE >= DATE '2026-10-01';
+  WHERE PERMDATE >= DATE '2026-07-01';
 
   SELECT trigger_name, status FROM user_triggers
   WHERE trigger_name = 'TRG_T_PERMDETAIL_NO_ACTION_HIS';
 
-Tao /home/oracle/backup/imp_t_permdetail_no_202610.par:
+Khong import APPEND truc tiep vao T_PERMDETAIL_NO. Neu DB dich da co ID trung,
+import truc tiep se dung ORA-00001. Giu khoa chinh/unique constraint dang ENABLE;
+chi tat trigger cua bang detail trong cua import:
 
-cat > /home/oracle/backup/imp_t_permdetail_no_202610.par <<'EOF'
+  ALTER TABLE T_PERMDETAIL_NO DISABLE ALL TRIGGERS;
+
+Kiem tra cac cot khoa truoc khi chuyen doi:
+
+  SELECT c.constraint_name, c.constraint_type, cc.position, cc.column_name
+  FROM user_constraints c
+  JOIN user_cons_columns cc ON cc.constraint_name = c.constraint_name
+  WHERE c.table_name = 'T_PERMDETAIL_NO'
+    AND c.constraint_type IN ('P', 'U')
+  ORDER BY c.constraint_name, cc.position;
+
+Tao bang staging khong co trigger/constraint. Kiem tra ten bang chua ton tai
+truoc khi chay CREATE TABLE:
+
+  SELECT table_name
+  FROM user_tables
+  WHERE table_name = 'T_PERMDETAIL_NO_STG_202610';
+
+  CREATE TABLE T_PERMDETAIL_NO_STG_202610 AS
+  SELECT * FROM T_PERMDETAIL_NO WHERE 1 = 0;
+
+Tao /home/oracle/backup/imp_t_permdetail_no_stg_202610.par:
+
+cat > /home/oracle/backup/imp_t_permdetail_no_stg_202610.par <<'EOF'
 DIRECTORY=DP_MIG
 DUMPFILE=t_permdetail_no_ge_20261001_%U.dmp
-LOGFILE=imp_t_permdetail_no_ge_20261001.log
+LOGFILE=imp_t_permdetail_no_stg_202610.log
 TABLES=ATFM.T_PERMDETAIL_NO
+REMAP_TABLE=ATFM.T_PERMDETAIL_NO:T_PERMDETAIL_NO_STG_202610
 CONTENT=DATA_ONLY
-TABLE_EXISTS_ACTION=APPEND
+TABLE_EXISTS_ACTION=TRUNCATE
 METRICS=Y
 LOGTIME=ALL
 EOF
 
-  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_permdetail_no_202610.par
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_permdetail_no_stg_202610.par
 
-4. BAT LAI TRIGGER VA DOI SOAT
+Xac nhan staging da nhan du lieu va liet ke ID trung voi bang dich:
+
+  SELECT COUNT(*) AS staging_rows FROM T_PERMDETAIL_NO_STG_202610;
+
+  SELECT COUNT(*) AS duplicate_id_rows
+  FROM T_PERMDETAIL_NO d
+  JOIN T_PERMDETAIL_NO_STG_202610 s ON s.ID = d.ID;
+
+4. THAY DU LIEU TU STAGING VAO BANG CHINH
+-----------------------------------------
+Sao luu cac dong dich se duoc thay the. Dieu kien ID hoac PERM_ID dam bao xoa
+dung cac dong trung khoa va cac detail cu cua cung mot ho so NO:
+
+  CREATE TABLE T_PERMDETAIL_NO_BAK_202610_R3 AS
+  SELECT d.*
+  FROM T_PERMDETAIL_NO d
+  WHERE EXISTS (
+      SELECT 1
+      FROM T_PERMDETAIL_NO_STG_202610 s
+      WHERE s.ID = d.ID
+         OR s.PERM_ID = d.PERM_ID
+  );
+
+  DELETE FROM T_PERMDETAIL_NO d
+  WHERE EXISTS (
+      SELECT 1
+      FROM T_PERMDETAIL_NO_STG_202610 s
+      WHERE s.ID = d.ID
+         OR s.PERM_ID = d.PERM_ID
+  );
+
+  INSERT INTO T_PERMDETAIL_NO
+  SELECT * FROM T_PERMDETAIL_NO_STG_202610;
+
+  COMMIT;
+
+Kiem tra tat ca detail staging da co trong bang chinh:
+
+  SELECT COUNT(*) AS missing_rows
+  FROM T_PERMDETAIL_NO_STG_202610 s
+  WHERE NOT EXISTS (
+      SELECT 1 FROM T_PERMDETAIL_NO d WHERE d.ID = s.ID
+  );
+
+Ket qua missing_rows phai bang 0. Neu loi xay ra truoc COMMIT, ROLLBACK; neu
+da COMMIT va can quay lui, xoa cac dong trung ID/PERM_ID voi staging roi INSERT
+lai du lieu tu T_PERMDETAIL_NO_BAK_202610_R3.
+
+5. BAT LAI TRIGGER VA DOI SOAT
 ------------------------------
 Chi bat lai cac trigger von ENABLE truoc khi chuyen doi:
 
@@ -97,6 +171,6 @@ So sanh nguon va dich:
   FROM T_PERMDETAIL_NO d
   WHERE EXISTS (SELECT 1 FROM T_PERMMASTER_NO m
                 WHERE m.PERM_ID = d.PERM_ID
-                  AND m.PERMDATE >= DATE '2026-10-01');
+                  AND m.PERMDATE >= DATE '2026-07-01');
 
-Xac nhan log imp_t_permdetail_no_ge_20261001.log khong co loi ORA-.
+Xac nhan log imp_t_permdetail_no_stg_202610.log khong co loi ORA-.
