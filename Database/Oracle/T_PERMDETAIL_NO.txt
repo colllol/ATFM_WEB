@@ -1,0 +1,102 @@
+HUONG DAN EXPORT VA IMPORT T_PERMDETAIL_NO
+===========================================
+
+PHAM VI VA DIEU KIEN
+--------------------
+T_PERMDETAIL_NO la bang con logic cua T_PERMMASTER_NO qua PERM_ID. Chi export
+detail cua master NO co PERMDATE tu 01/10/2026 tro di. Phai import master NO
+thanh cong truoc khi import detail.
+
+TRIGGER
+-------
+TRG_T_PERMDETAIL_NO_ACTION_HIS la AFTER INSERT OR UPDATE OR DELETE tren
+T_PERMDETAIL_NO. Trigger nay phai DISABLE trong cua xoa/import de tranh tao
+audit hang loat. Cac trigger khac tren ca master/detail da duoc tat trong file
+T_PERMMASTER_NO.txt.
+
+1. KIEM TRA TREN NGUON
+----------------------
+  SELECT COUNT(*) AS detail_rows
+  FROM T_PERMDETAIL_NO d
+  WHERE EXISTS (SELECT 1 FROM T_PERMMASTER_NO m
+                WHERE m.PERM_ID = d.PERM_ID
+                  AND m.PERMDATE >= DATE '2026-10-01');
+
+2. EXPORT DETAIL TREN ORACLE 12c NGUON
+--------------------------------------
+Tao /home/oracle/backup/exp_t_permdetail_no_202610.par. EOF phai o dau dong:
+
+mkdir -p /home/oracle/backup
+cat > /home/oracle/backup/exp_t_permdetail_no_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_permdetail_no_ge_20261001_%U.dmp
+LOGFILE=exp_t_permdetail_no_ge_20261001.log
+TABLES=ATFM.T_PERMDETAIL_NO
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_PERMDETAIL_NO:"WHERE PERM_ID IN (SELECT m.PERM_ID FROM ATFM.T_PERMMASTER_NO m WHERE m.PERMDATE >= DATE '2026-10-01')"
+FLASHBACK_SCN=<SCN_CHUNG>
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_t_permdetail_no_202610.par
+
+Chep t_permdetail_no_ge_20261001_*.dmp sang /home/oracle/backup tren db19.
+
+3. IMPORT DETAIL TREN DB19
+--------------------------
+Xac nhan master da co va trigger audit dang DISABLED:
+
+  SELECT COUNT(*) AS master_rows FROM T_PERMMASTER_NO
+  WHERE PERMDATE >= DATE '2026-10-01';
+
+  SELECT trigger_name, status FROM user_triggers
+  WHERE trigger_name = 'TRG_T_PERMDETAIL_NO_ACTION_HIS';
+
+Tao /home/oracle/backup/imp_t_permdetail_no_202610.par:
+
+cat > /home/oracle/backup/imp_t_permdetail_no_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_permdetail_no_ge_20261001_%U.dmp
+LOGFILE=imp_t_permdetail_no_ge_20261001.log
+TABLES=ATFM.T_PERMDETAIL_NO
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_permdetail_no_202610.par
+
+4. BAT LAI TRIGGER VA DOI SOAT
+------------------------------
+Chi bat lai cac trigger von ENABLE truoc khi chuyen doi:
+
+  BEGIN
+      FOR r IN (SELECT trigger_name FROM MIG_TRIGGER_STATUS_PERMNO_202610
+                WHERE status = 'ENABLED') LOOP
+          EXECUTE IMMEDIATE 'ALTER TRIGGER "' || r.trigger_name || '" ENABLE';
+      END LOOP;
+  END;
+  /
+
+  SELECT table_name, trigger_name, status, triggering_event
+  FROM user_triggers
+  WHERE table_name IN ('T_PERMMASTER_NO', 'T_PERMDETAIL_NO')
+  ORDER BY table_name, trigger_name;
+
+Kiem tra detail mo coi, ket qua phai bang 0:
+
+  SELECT COUNT(*) AS orphan_detail_rows
+  FROM T_PERMDETAIL_NO d LEFT JOIN T_PERMMASTER_NO m ON m.PERM_ID = d.PERM_ID
+  WHERE d.PERM_ID IS NOT NULL AND m.PERM_ID IS NULL;
+
+So sanh nguon va dich:
+
+  SELECT COUNT(*) AS detail_rows
+  FROM T_PERMDETAIL_NO d
+  WHERE EXISTS (SELECT 1 FROM T_PERMMASTER_NO m
+                WHERE m.PERM_ID = d.PERM_ID
+                  AND m.PERMDATE >= DATE '2026-10-01');
+
+Xac nhan log imp_t_permdetail_no_ge_20261001.log khong co loi ORA-.
