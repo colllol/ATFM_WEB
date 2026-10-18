@@ -241,6 +241,9 @@
         $.each(rows, function (index, item) {
             var state = statusInfo(item.STATUS);
             var actions = '<button type="button" class="lf-view" data-id="' + item.ID + '">XEM</button>';
+            if (cfg.canAdd && parseInt(item.STATUS, 10) === 4) {
+                actions += ' <button type="button" class="lf-change" data-id="' + item.ID + '">THAY ĐỔI</button>';
+            }
             if (cfg.canEdit && (parseInt(item.STATUS, 10) === 0 || parseInt(item.STATUS, 10) === 3)) {
                 actions += ' <button type="button" class="lf-delete" data-id="' + item.ID + '" data-version="' + item.VERSION_NO + '">XÓA</button>';
             }
@@ -302,7 +305,7 @@
         }
     }
 
-    function loadDetail(id) {
+    function loadDetail(id, createDraftFromExport) {
         $('#lfEditorTitle').text('Đang tải điện văn...');
         openEditor();
         apiTable('GET_LIVE_FIRE_MESSAGE', { P_ID: id }).done(function (data) {
@@ -355,8 +358,18 @@
             } else {
                 $('#lfRejectInfo').hide().empty();
             }
-            $('#lfEditorTitle').text('Điện văn #' + item.ID + ' - ' + statusInfo(item.STATUS)[0]);
-            editorDirty = false;
+            if (createDraftFromExport) {
+                $('#lfId').val('0');
+                $('#lfVersion').val('0');
+                $('#lfCurrentStatus').val('0');
+                $('#lfRejectInfo').hide().empty();
+                $('#lfEditorTitle').text('Bản nháp mới từ điện văn đã export #' + item.ID);
+                $('#lfPreview').val(buildPreview());
+                editorDirty = true;
+            } else {
+                $('#lfEditorTitle').text('Điện văn #' + item.ID + ' - ' + statusInfo(item.STATUS)[0]);
+                editorDirty = false;
+            }
             updateEditorState();
         }).fail(function (xhr) {
             closeEditor();
