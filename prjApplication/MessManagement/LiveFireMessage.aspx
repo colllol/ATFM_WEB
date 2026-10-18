@@ -3,21 +3,24 @@
     Inherits="prjApplication.MessManagement.LiveFireMessage" %>
 
 <asp:Content ID="Main" ContentPlaceHolderID="MainContent" runat="server">
-    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessage.css?v=20260809-1") %>" />
+    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessage.css?v=20261018-1") %>" />
 
     <section class="lf-app">
         <div class="lf-toolbar">
             <label>TỪ NGÀY
-                <input id="lfFromDate" type="date" />
+                <input id="lfFromDate" type="text" inputmode="numeric" maxlength="10"
+                    placeholder="dd/MM/yyyy" autocomplete="off" />
             </label>
             <label>ĐẾN NGÀY
-                <input id="lfToDate" type="date" />
+                <input id="lfToDate" type="text" inputmode="numeric" maxlength="10"
+                    placeholder="dd/MM/yyyy" autocomplete="off" />
             </label>
             <label>TRẠNG THÁI
                 <select id="lfStatus">
                     <option value="-2">NHÁP VÀ TỪ CHỐI</option>
                     <option value="0">NHÁP</option>
                     <option value="3">TỪ CHỐI</option>
+                    <option value="4">&#272;Ã£ EXPORT</option>
                 </select>
             </label>
             <label class="lf-keyword">TỪ KHÓA
@@ -156,5 +159,5 @@
             canPublish: <%= (_Role != null && _Role.R_Pub).ToString().ToLowerInvariant() %>
         };
     </script>
-    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessage.js?v=20260809-1") %>"></script>
+    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessage.js?v=20261018-2") %>"></script>
 </asp:Content>

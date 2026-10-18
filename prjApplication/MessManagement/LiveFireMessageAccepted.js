@@ -12,9 +12,15 @@
     returnUrl = baseUrl + 'api/ApiExtension/ExcuteReturnInt?packageName=LIVE_FIRE_MESSAGE_PKG&storeName=';
 
     function encode(value) { return $('<div/>').text(value == null ? '' : value).html(); }
-    function isoToDisplay(value) {
-        var p = String(value || '').split('-');
-        return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : '';
+    function parseFilterDate(value) {
+        var match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec($.trim(String(value || '')));
+        if (!match) return null;
+        var day = parseInt(match[1], 10);
+        var month = parseInt(match[2], 10);
+        var year = parseInt(match[3], 10);
+        var date = new Date(year, month - 1, day);
+        if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+        return { date: date, apiValue: match[1] + '-' + match[2] + '-' + match[3] };
     }
     function todayIso() {
         var d = new Date();
@@ -82,14 +88,14 @@
     }
 
     function search(reset) {
-        var fromDate = $('#lfaFromDate').val();
-        var toDate = $('#lfaToDate').val();
-        if (!fromDate || !toDate || fromDate > toDate) { alert('Khoảng ngày tìm kiếm không hợp lệ.'); return; }
+        var fromDate = parseFilterDate($('#lfaFromDate').val());
+        var toDate = parseFilterDate($('#lfaToDate').val());
+        if (!fromDate || !toDate || fromDate.date > toDate.date) { alert('Khoảng ngày tìm kiếm không hợp lệ. Vui lòng nhập dd/MM/yyyy.'); return; }
         if (reset) $('#lfaGrid').attr('data-page', '1');
         $('#lfaSearch').prop('disabled', true);
         apiTable('GET_LIVE_FIRE_MESSAGES', {
             P_STATUS: parseInt($('#lfaStatus').val(), 10),
-            P_FROMDATE: isoToDisplay(fromDate), P_TODATE: isoToDisplay(toDate),
+            P_FROMDATE: fromDate.apiValue, P_TODATE: toDate.apiValue,
             P_KEYWORD: $.trim($('#lfaKeyword').val()),
             P_PAGESIZE: parseInt($('#lfaPageSize').val(), 10),
             P_PAGEINDEX: (parseInt($('#lfaGrid').attr('data-page'), 10) || 1) - 1
@@ -165,5 +171,10 @@
     $('#lfaReject').on('click', function () { var reason = prompt('Nhập lý do từ chối:'); if (reason === null) return; reason = $.trim(reason); if (!reason) { alert('Lý do từ chối là bắt buộc.'); return; } workflow('REJECT_LIVE_FIRE_MESSAGE', 'Xác nhận từ chối điện văn?', 'Từ chối điện văn', { P_REASON: reason }); });
     $('#lfaExport').on('click', function () { workflow('EXPORT_LIVE_FIRE_MESSAGE', 'Export nội dung đã duyệt vào T_PLAN_MESSAGE để phát đi?', 'Export điện văn'); });
 
-    $(function () { var today = todayIso(); $('#lfaFromDate, #lfaToDate').val(today); search(true); });
+    $(function () {
+        var p = todayIso().split('-');
+        var today = p[2] + '/' + p[1] + '/' + p[0];
+        $('#lfaFromDate, #lfaToDate').val(today);
+        search(true);
+    });
 })(jQuery, window, document);

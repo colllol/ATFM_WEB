@@ -8,8 +8,8 @@
 
     <section class="lf-app">
         <div class="lf-toolbar">
-            <label>TỪ NGÀY<input id="lfaFromDate" type="date" /></label>
-            <label>ĐẾN NGÀY<input id="lfaToDate" type="date" /></label>
+            <label>TỪ NGÀY<input id="lfaFromDate" type="text" inputmode="numeric" maxlength="10" placeholder="dd/MM/yyyy" autocomplete="off" /></label>
+            <label>ĐẾN NGÀY<input id="lfaToDate" type="text" inputmode="numeric" maxlength="10" placeholder="dd/MM/yyyy" autocomplete="off" /></label>
             <label>TRẠNG THÁI
                 <select id="lfaStatus">
                     <option value="2">CHỜ DUYỆT</option>
@@ -103,5 +103,5 @@
             canPublish: <%= (_Role != null && _Role.R_Pub).ToString().ToLowerInvariant() %>
         };
     </script>
-    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessageAccepted.js?v=20260809-1") %>"></script>
+    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessageAccepted.js?v=20261018-1") %>"></script>
 </asp:Content>

@@ -169,6 +169,14 @@ CREATE OR REPLACE PACKAGE LIVE_FIRE_MESSAGE_PKG AS
         p_USER        IN VARCHAR2,
         p_ReturnCode  OUT NUMBER
     );
+
+    PROCEDURE DELETE_LIVE_FIRE_MESSAGE
+    (
+        p_ID          IN NUMBER,
+        p_VERSION_NO  IN NUMBER,
+        p_USER        IN VARCHAR2,
+        p_ReturnCode  OUT NUMBER
+    );
 END LIVE_FIRE_MESSAGE_PKG;
 /
 
@@ -608,6 +616,42 @@ CREATE OR REPLACE PACKAGE BODY LIVE_FIRE_MESSAGE_PKG AS
         WHEN OTHERS THEN
             ROLLBACK; WRITE_ERROR('EXPORT_LIVE_FIRE_MESSAGE'); p_ReturnCode := -1;
     END EXPORT_LIVE_FIRE_MESSAGE;
+
+    PROCEDURE DELETE_LIVE_FIRE_MESSAGE
+    (
+        p_ID          IN NUMBER,
+        p_VERSION_NO  IN NUMBER,
+        p_USER        IN VARCHAR2,
+        p_ReturnCode  OUT NUMBER
+    ) IS
+        v_subject T_LIVE_FIRE_MESSAGE.SUBJECT%TYPE;
+    BEGIN
+        IF NOT HAS_MENU_RIGHT(p_USER, 'EDIT') THEN
+            p_ReturnCode := -5;
+            RETURN;
+        END IF;
+
+        DELETE FROM T_LIVE_FIRE_MESSAGE
+         WHERE ID = p_ID
+           AND VERSION_NO = p_VERSION_NO
+           AND STATUS IN (0, 3)
+        RETURNING SUBJECT INTO v_subject;
+
+        IF SQL%ROWCOUNT = 0 THEN
+            p_ReturnCode := -2;
+            ROLLBACK;
+            RETURN;
+        END IF;
+
+        WRITE_HISTORY(p_USER, 'DELETE LIVE FIRE MESSAGE', p_ID, v_subject);
+        COMMIT;
+        p_ReturnCode := p_ID;
+    EXCEPTION
+        WHEN OTHERS THEN
+            ROLLBACK;
+            WRITE_ERROR('DELETE_LIVE_FIRE_MESSAGE');
+            p_ReturnCode := -1;
+    END DELETE_LIVE_FIRE_MESSAGE;
 END LIVE_FIRE_MESSAGE_PKG;
 /
 

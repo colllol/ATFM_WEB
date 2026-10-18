@@ -1,5 +1,13 @@
 NHẬT KÝ THAY ĐỔI DỰ ÁN ATFM_WEB
 
+2026-10-18 | prjApplication/MessManagement/LiveFireMessage.aspx; LiveFireMessage.js; LiveFireMessage.css; Database/Oracle/20260809_T_LIVE_FIRE_MESSAGE.sql | Thêm thao tác Xóa cho điện văn trạng thái Nháp/Từ chối, kiểm tra quyền sửa, trạng thái và version ở package, ghi lịch sử xóa.
+
+2026-10-18 | prjApplication/MessManagement/LiveFireMessageAccepted.aspx; LiveFireMessageAccepted.js | Cố định bộ lọc Từ ngày/Đến ngày theo dd/MM/yyyy, kiểm tra ngày hợp lệ và chuyển thành DD-MM-YYYY khi truy vấn.
+
+2026-10-18 | prjApplication/MessManagement/LiveFireMessage.aspx; LiveFireMessage.js | Cố định ô lọc Từ ngày/Đến ngày theo dd/MM/yyyy; kiểm tra ngày hợp lệ và chuyển sang DD-MM-YYYY khi gọi package.
+
+2026-10-18 | prjApplication/MessManagement/LiveFireMessage.aspx | Bổ sung bộ lọc trạng thái Đã Export cho danh sách điện văn bắn.
+
 2026-09-25 | prjApplication/SLOTS/EmailReports.aspx; EmailReports.js; EmailReports.css | Đổi cột "Tệp đính kèm" thành "Thông báo lỗi" hiển thị errorMessage; đổi KPI "Tổng email/Đã gửi/Lỗi" thành "Tổng số file/Số file đọc thành công/Số file lỗi" áp dụng bộ lọc; màu dòng chỉ còn 2 loại: xanh (có dữ liệu DB) và đỏ (không có dữ liệu DB).
 
 2026-09-14 | prjApplication/ActionHistory/List_ActionHistory.aspx; List_ActionHistory.aspx.cs | Bổ sung lọc riêng theo tên người dùng, mã thao tác, HostIP và khoảng thời gian thực hiện; hỗ trợ dd/MM/yyyy HH:mm, tự động kết thúc 23:59:59 khi chỉ nhập ngày kết thúc, kiểm tra thứ tự thời gian và dùng cùng điều kiện khi export Excel.

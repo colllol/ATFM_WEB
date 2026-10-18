@@ -16,6 +16,17 @@
         return $('<div/>').text(value == null ? '' : value).html();
     }
 
+    function parseFilterDate(value) {
+        var match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec($.trim(String(value || '')));
+        if (!match) return null;
+        var day = parseInt(match[1], 10);
+        var month = parseInt(match[2], 10);
+        var year = parseInt(match[3], 10);
+        var date = new Date(year, month - 1, day);
+        if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+        return { date: date, apiValue: match[1] + '-' + match[2] + '-' + match[3] };
+    }
+
     function isoToDisplay(value) {
         var parts = String(value || '').split('-');
         return parts.length === 3 ? parts[2] + '-' + parts[1] + '-' + parts[0] : '';
@@ -229,6 +240,10 @@
         var html = '';
         $.each(rows, function (index, item) {
             var state = statusInfo(item.STATUS);
+            var actions = '<button type="button" class="lf-view" data-id="' + item.ID + '">XEM</button>';
+            if (cfg.canEdit && (parseInt(item.STATUS, 10) === 0 || parseInt(item.STATUS, 10) === 3)) {
+                actions += ' <button type="button" class="lf-delete" data-id="' + item.ID + '" data-version="' + item.VERSION_NO + '">XÓA</button>';
+            }
             html += '<tr><td>' + (((page - 1) * size) + index + 1) + '</td>' +
                 '<td>' + encode(item.MESSAGE_DATE) + '</td>' +
                 '<td>' + encode(item.MESSAGE_CODE) + '</td>' +
@@ -237,7 +252,7 @@
                 '<td><span class="lf-status ' + state[1] + '">' + state[0] + '</span></td>' +
                 '<td>' + encode(item.CREATED_BY) + '</td>' +
                 '<td>' + encode(item.APPROVED_BY) + '</td>' +
-                '<td><button type="button" class="lf-view" data-id="' + item.ID + '">XEM</button></td></tr>';
+                '<td>' + actions + '</td></tr>';
         });
         if (!html) html = '<tr><td colspan="9" class="lf-empty">Không có dữ liệu phù hợp.</td></tr>';
         $('#lfGrid tbody').html(html);
@@ -259,9 +274,9 @@
     }
 
     function search(resetPage) {
-        var fromDate = $('#lfFromDate').val();
-        var toDate = $('#lfToDate').val();
-        if (!fromDate || !toDate || fromDate > toDate) {
+        var fromDate = parseFilterDate($('#lfFromDate').val());
+        var toDate = parseFilterDate($('#lfToDate').val());
+        if (!fromDate || !toDate || fromDate.date > toDate.date) {
             alert('Khoảng ngày tìm kiếm không hợp lệ.');
             return;
         }
@@ -269,8 +284,8 @@
         $('#lfSearch').prop('disabled', true);
         apiTable('GET_LIVE_FIRE_MESSAGES', {
             P_STATUS: parseInt($('#lfStatus').val(), 10),
-            P_FROMDATE: isoToDisplay(fromDate),
-            P_TODATE: isoToDisplay(toDate),
+            P_FROMDATE: fromDate.apiValue,
+            P_TODATE: toDate.apiValue,
             P_KEYWORD: $.trim($('#lfKeyword').val()),
             P_PAGESIZE: parseInt($('#lfPageSize').val(), 10),
             P_PAGEINDEX: (parseInt($('#lfGrid').attr('data-page'), 10) || 1) - 1
@@ -471,6 +486,28 @@
         $('#lfGrid').attr('data-page', page + 1); search(false);
     });
     $('#lfGrid').on('click', '.lf-view', function () { loadDetail(parseInt($(this).attr('data-id'), 10)); });
+    $('#lfGrid').on('click', '.lf-delete', function () {
+        var id = parseInt($(this).attr('data-id'), 10) || 0;
+        var version = parseInt($(this).attr('data-version'), 10) || 0;
+        if (!id || !confirm('Bạn có chắc chắn muốn xóa điện văn nháp/từ chối này?')) return;
+        var $button = $(this).prop('disabled', true);
+        apiReturn('DELETE_LIVE_FIRE_MESSAGE', {
+            P_ID: id,
+            P_VERSION_NO: version,
+            P_USER: cfg.userName
+        }).done(function (value) {
+            if (value <= 0) {
+                alert(explainReturn(value, 'Xóa điện văn'));
+                search(false);
+                return;
+            }
+            alert('Đã xóa điện văn.');
+            search(false);
+        }).fail(function (xhr) {
+            showError('Xóa điện văn không thành công.', xhr);
+            $button.prop('disabled', false);
+        });
+    });
     $('#lfNew').on('click', function () { resetEditor(); $('#lfEditorTitle').text('Thêm mới điện văn bắn đạn thật'); openEditor(); });
     $('#lfClose, #lfCancel').on('click', closeEditor);
     $('#lfEditor').on('click', function (event) { if (event.target === this) closeEditor(); });
@@ -498,7 +535,9 @@
 
     $(function () {
         var today = todayIso();
-        $('#lfFromDate, #lfToDate').val(today);
+        var todayParts = today.split('-');
+        var todayDisplay = todayParts[2] + '/' + todayParts[1] + '/' + todayParts[0];
+        $('#lfFromDate, #lfToDate').val(todayDisplay);
         $('#lfNew').prop('disabled', !cfg.canAdd);
         search(true);
     });
