@@ -24,7 +24,11 @@
         var year = parseInt(match[3], 10);
         var date = new Date(year, month - 1, day);
         if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
-        return { date: date, apiValue: match[1] + '-' + match[2] + '-' + match[3] };
+        return {
+            date: date,
+            apiValue: match[1] + '-' + match[2] + '-' + match[3],
+            isoValue: match[3] + '-' + match[2] + '-' + match[1]
+        };
     }
 
     function isoToDisplay(value) {
@@ -35,6 +39,14 @@
     function displayToIso(value) {
         var parts = String(value || '').substring(0, 10).split('-');
         return parts.length === 3 ? parts[2] + '-' + parts[1] + '-' + parts[0] : '';
+    }
+
+    function serverDateToDmy(value) {
+        var parts = String(value || '').substring(0, 10).split('-');
+        if (parts.length !== 3) return '';
+        return parts[0].length === 4
+            ? parts[2] + '/' + parts[1] + '/' + parts[0]
+            : parts[0] + '/' + parts[1] + '/' + parts[2];
     }
 
     function todayIso() {
@@ -102,7 +114,7 @@
         $('#lfSchedules tbody').append(
             '<tr><td><input data-field="fromTime" maxlength="5" value="' + encode(item.fromTime || '') + '" placeholder="08:00" /></td>' +
             '<td><input data-field="toTime" maxlength="5" value="' + encode(item.toTime || '') + '" placeholder="09:00" /></td>' +
-            '<td><input data-field="date" type="date" value="' + encode(item.date || $('#lfMessageDate').val() || todayIso()) + '" /></td>' +
+            '<td><input data-field="date" type="date" value="' + encode(item.date || (parseFilterDate($('#lfMessageDate').val()) || {}).isoValue || todayIso()) + '" /></td>' +
             '<td><input data-field="altitude" maxlength="100" value="' + encode(item.altitude || '') + '" placeholder="6700 M" /></td>' +
             '<td><button type="button" class="lf-remove" title="Xóa">×</button></td></tr>'
         );
@@ -194,7 +206,7 @@
         $('#lfCurrentStatus').val('0');
         $('#lfEditor input:not([type=hidden]), #lfEditor textarea').val('');
         $('#lfSubject').val('THONG BAO BAN DAN THAT');
-        $('#lfMessageDate').val(todayIso());
+        $('#lfMessageDate').val(serverDateToDmy(todayIso()));
         $('#lfCoordinates tbody, #lfSchedules tbody').empty();
         addCoordinate(); addCoordinate(); addCoordinate(); addCoordinate();
         addSchedule({ date: todayIso() });
@@ -323,7 +335,7 @@
             $('#lfId').val(item.ID);
             $('#lfVersion').val(item.VERSION_NO);
             $('#lfCurrentStatus').val(item.STATUS);
-            $('#lfMessageDate').val(displayToIso(item.MESSAGE_DATE));
+            $('#lfMessageDate').val(serverDateToDmy(item.MESSAGE_DATE));
             $('#lfMessageCode').val(item.MESSAGE_CODE || '');
             $('#lfSubject').val(item.SUBJECT || '');
             $('#lfIntro').val(item.INTRO_TEXT || '');
@@ -380,8 +392,8 @@
     function validateEditor() {
         var validTime = /^([01]\d|2[0-3]):[0-5]\d$/;
         var okay = true;
-        if (!$('#lfMessageDate').val() || !$.trim($('#lfSubject').val()) || !$.trim($('#lfLocation').val())) {
-            alert('Ngày điện văn, Tiêu đề và Địa điểm bắn là bắt buộc.');
+        if (!parseFilterDate($('#lfMessageDate').val()) || !$.trim($('#lfSubject').val()) || !$.trim($('#lfLocation').val())) {
+            alert('Ngày điện văn phải đúng dd/MM/yyyy; Tiêu đề và Địa điểm bắn là bắt buộc.');
             return false;
         }
         $('#lfSchedules tbody tr').each(function () {
@@ -404,7 +416,7 @@
         return {
             P_ID: parseInt($('#lfId').val(), 10) || 0,
             P_VERSION_NO: parseInt($('#lfVersion').val(), 10) || 0,
-            P_MESSAGE_DATE: isoToDisplay($('#lfMessageDate').val()),
+            P_MESSAGE_DATE: (parseFilterDate($('#lfMessageDate').val()) || {}).apiValue || '',
             P_MESSAGE_CODE: normalizeText($('#lfMessageCode').val()),
             P_SUBJECT: normalizeText($('#lfSubject').val()),
             P_INTRO_TEXT: normalizeText($('#lfIntro').val()),

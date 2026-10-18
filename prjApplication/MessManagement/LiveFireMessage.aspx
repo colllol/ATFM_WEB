@@ -85,7 +85,7 @@
                 <fieldset>
                     <legend>1. Thông tin chung</legend>
                     <div class="lf-fields lf-fields-4">
-                        <label>Ngày điện văn (*)<input id="lfMessageDate" type="date" /></label>
+                        <label>Ngày điện văn (*)<input id="lfMessageDate" type="text" inputmode="numeric" maxlength="10" placeholder="dd/MM/yyyy" autocomplete="off" /></label>
                         <label>Mã điện văn<input id="lfMessageCode" type="text" maxlength="100" /></label>
                         <label class="lf-span-2">Tiêu đề (*)<input id="lfSubject" type="text" maxlength="300" value="THONG BAO BAN DAN THAT" /></label>
                         <label class="lf-span-4">Nội dung mở đầu<textarea id="lfIntro" rows="2" maxlength="2000"></textarea></label>
@@ -159,5 +159,5 @@
             canPublish: <%= (_Role != null && _Role.R_Pub).ToString().ToLowerInvariant() %>
         };
     </script>
-    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessage.js?v=20261018-4") %>"></script>
+    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessage.js?v=20261018-5") %>"></script>
 </asp:Content>

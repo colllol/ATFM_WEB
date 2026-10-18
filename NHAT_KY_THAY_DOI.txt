@@ -1,5 +1,7 @@
 NHẬT KÝ THAY ĐỔI DỰ ÁN ATFM_WEB
 
+2026-10-18 | prjApplication/MessManagement/LiveFireMessage.aspx; LiveFireMessage.js | Cố định trường Ngày điện văn ở form thêm mới/xem/bản nháp theo dd/MM/yyyy; xác thực ngày và chuyển về DD-MM-YYYY khi lưu.
+
 2026-10-18 | prjApplication/MessManagement/LiveFireMessage.aspx; LiveFireMessage.js | Hoàn thiện thao tác Thay đổi: nạp điện văn đã export vào form dưới dạng bản ghi mới (ID=0), bật Lưu nháp và bảo toàn bản gốc.
 
 2026-10-18 | prjApplication/MessManagement/LiveFireMessage.aspx; LiveFireMessage.js | Thêm thao tác Thay đổi cho điện văn Đã Export; mở nội dung thành bản nháp mới để bảo toàn bản đã export và giữ nguyên luồng Lưu nháp/Gửi duyệt.
