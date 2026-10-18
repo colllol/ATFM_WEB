@@ -3,7 +3,7 @@
     Inherits="prjApplication.MessManagement.LiveFireMessage" %>
 
 <asp:Content ID="Main" ContentPlaceHolderID="MainContent" runat="server">
-    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessage.css?v=20261018-1") %>" />
+    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessage.css?v=20261018-2") %>" />
 
     <section class="lf-app">
         <div class="lf-toolbar">
