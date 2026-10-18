@@ -361,7 +361,7 @@
                 addSchedule(time);
             });
             if (!coords.length) addCoordinate();
-            if (!times.length) addSchedule({ date: $('#lfMessageDate').val() });
+            if (!times.length) addSchedule({ date: (parseFilterDate($('#lfMessageDate').val()) || {}).isoValue });
             $('#lfPreview').val(item.STATUS === 1 || item.STATUS === 4
                 ? (item.APPROVED_CONTENT || item.DRAFT_CONTENT || '')
                 : (item.DRAFT_CONTENT || buildPreview()));
