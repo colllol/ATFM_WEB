@@ -1,5 +1,7 @@
 NHẬT KÝ THAY ĐỔI DỰ ÁN ATFM_WEB
 
+2026-10-18 | prjApplication/MessManagement/LiveFireMessage.aspx; LiveFireMessage.js | Thêm thao tác Thay đổi cho điện văn Đã Export; mở nội dung thành bản nháp mới để bảo toàn bản đã export và giữ nguyên luồng Lưu nháp/Gửi duyệt.
+
 2026-10-18 | prjApplication/MessManagement/LiveFireMessage.aspx; LiveFireMessage.css | Tăng chiều rộng cột Thao tác lên 150px và ngăn các nút Xem/Xóa xuống dòng.
 
 2026-10-18 | prjApplication/MessManagement/LiveFireMessage.aspx; LiveFireMessage.js; LiveFireMessage.css; Database/Oracle/20260809_T_LIVE_FIRE_MESSAGE.sql | Thêm thao tác Xóa cho điện văn trạng thái Nháp/Từ chối, kiểm tra quyền sửa, trạng thái và version ở package, ghi lịch sử xóa.

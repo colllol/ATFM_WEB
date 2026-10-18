@@ -486,6 +486,9 @@
         $('#lfGrid').attr('data-page', page + 1); search(false);
     });
     $('#lfGrid').on('click', '.lf-view', function () { loadDetail(parseInt($(this).attr('data-id'), 10)); });
+    $('#lfGrid').on('click', '.lf-change', function () {
+        loadDetail(parseInt($(this).attr('data-id'), 10), true);
+    });
     $('#lfGrid').on('click', '.lf-delete', function () {
         var id = parseInt($(this).attr('data-id'), 10) || 0;
         var version = parseInt($(this).attr('data-version'), 10) || 0;

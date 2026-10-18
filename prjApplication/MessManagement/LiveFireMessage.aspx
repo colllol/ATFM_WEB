@@ -159,5 +159,5 @@
             canPublish: <%= (_Role != null && _Role.R_Pub).ToString().ToLowerInvariant() %>
         };
     </script>
-    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessage.js?v=20261018-2") %>"></script>
+    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessage.js?v=20261018-3") %>"></script>
 </asp:Content>
