@@ -179,7 +179,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
       <td>TO</td>
       <td>CRAFT</td>
       <td>VIA</td>
-      <td>FLIGHT DATE</td>
+      <td>FLIGHT DATE TỪ - ĐẾN</td>
       <td>TỪ GIỜ ETD</td>
       <td>ĐẾN GIỜ ETD</td>
       <td>FLIGHT TYPE</td>
@@ -208,14 +208,10 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
         <input id="sVia" maxlength="200" type="text" />
       </td>
       <td>
-        <input
-          data-checkdate="true"
-          id="sFlightDate"
-          class="wid_90px"
-          type="text"
-          maxlength="10"
-          placeholder="DD-MM-YYYY"
-        />
+        <input data-checkdate="true" id="sFromFlightDate" class="wid_90px" type="text"
+          maxlength="10" placeholder="Từ DD-MM-YYYY" />
+        <input data-checkdate="true" id="sToFlightDate" class="wid_90px" type="text"
+          maxlength="10" placeholder="Đến DD-MM-YYYY" />
       </td>
       <td>
         <input
@@ -282,6 +278,10 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
   >
     Clear
   </button>
+  <button type="button" id="btnExportSearchExten" class="btn btn-sm btn-success"
+    onclick="btnExportSearchExten_Click()">
+    <i class="fa fa-file-excel-o"></i> Export Excel
+  </button>
   <div class="search-extension-table-shell">
     <div id="searchExtensionTableScroll" class="search-extension-table-scroll">
       <table id="tblSource" class="table table-bordered" data-atfm-responsive-table="off">
@@ -327,7 +327,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
   <script src="../Scripts/CustomPaging.js"></script>
   <script>
            function btnSearchExtension_Click() {
-               if (!validateSearchExtensionEtdRange()) return;
+               if (!validateSearchExtensionEtdRange() || !validateSearchExtensionFlightDateRange()) return;
                $('#tblSource').attr('data-pageindex', '1');
                $('#tblSource').attr('data-total', 0);
                LoadDataBySearch();
@@ -407,7 +407,8 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                    ToAirp: $.trim($('#sTo_Airp').val()),
                    Craft: $.trim($('#sCraft').val()),
                    Via: $.trim($('#sVia').val()),
-                   FlightDate: $.trim($('#sFlightDate').val()),
+                   FromFlightDate: $.trim($('#sFromFlightDate').val()),
+                   ToFlightDate: $.trim($('#sToFlightDate').val()),
                    FromEtd: $.trim($('#sFromEtd').val()),
                    ToEtd: $.trim($('#sToEtd').val()),
                    FlightType: $.trim($('#sFlightType').val()),
@@ -426,7 +427,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                $('#sTo_Airp').val('');
                $('#sCraft').val('');
                $('#sVia').val('');
-               $('#sFlightDate').val('');
+               $('#sFromFlightDate, #sToFlightDate').val('');
                $('#sFromEtd').val('');
                $('#sToEtd').val('');
                $('#sFlightType').val('');
@@ -466,6 +467,112 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                }
 
                return true;
+           }
+
+           function parseSearchExtensionDate(value) {
+               var match = /^(\d{2})-(\d{2})-(\d{4})$/.exec($.trim(value || ''));
+               if (!match) return null;
+               var day = parseInt(match[1], 10), month = parseInt(match[2], 10), year = parseInt(match[3], 10);
+               var date = new Date(year, month - 1, day);
+               return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+                   ? date : null;
+           }
+
+           function validateSearchExtensionFlightDateRange() {
+               var fromValue = $.trim($('#sFromFlightDate').val());
+               var toValue = $.trim($('#sToFlightDate').val());
+               if (!fromValue && !toValue) return true;
+               var fromDate = fromValue ? parseSearchExtensionDate(fromValue) : null;
+               var toDate = toValue ? parseSearchExtensionDate(toValue) : null;
+               if ((fromValue && !fromDate) || (toValue && !toDate)) {
+                   alert('FLIGHT DATE phải đúng định dạng DD-MM-YYYY và là ngày hợp lệ.');
+                   (fromValue && !fromDate ? $('#sFromFlightDate') : $('#sToFlightDate')).focus();
+                   return false;
+               }
+               if (fromDate && toDate && fromDate > toDate) {
+                   alert('Từ ngày FLIGHT DATE không được lớn hơn Đến ngày.');
+                   $('#sFromFlightDate').focus();
+                   return false;
+               }
+               return true;
+           }
+
+           function escapeExcelCell(value) {
+               return $('<div/>').text(value == null ? '' : String(value)).html();
+           }
+
+           function btnExportSearchExten_Click() {
+               if (!validateSearchExtensionEtdRange() || !validateSearchExtensionFlightDateRange()) return;
+               var request = getObjectSearch();
+               var pageSize = 1000;
+               var pageIndex = 0;
+               var total = 0;
+               var allItems = [];
+               var exportFinished = false;
+               var $button = $('#btnExportSearchExten').prop('disabled', true);
+
+               function loadPage() {
+                   request.PageSize = pageSize;
+                   request.PageIndex = pageIndex;
+                   $.ajax({
+                       method: 'POST',
+                       url: 'SearchExtension.aspx/SearchPermissions',
+                       data: JSON.stringify({ request: request }),
+                       contentType: 'application/json; charset=utf-8',
+                       dataType: 'json'
+                   }).done(function (response) {
+                       var data = response && response.d ? response.d : response;
+                       if (!data || data.Code !== '00') {
+                           exportFinished = true;
+                           alert(data && data.Message ? data.Message : 'Không thể tải dữ liệu để export.');
+                           return;
+                       }
+                       total = data.Total || 0;
+                       allItems = allItems.concat(data.Items || []);
+                       if (allItems.length < total && (data.Items || []).length) {
+                           pageIndex++;
+                           loadPage();
+                           return;
+                       }
+                       exportFinished = true;
+                       exportSearchExtensionExcel(allItems);
+                   }).fail(function (xhr) {
+                       exportFinished = true;
+                       alert('Không thể tải dữ liệu để export.' + (xhr.responseJSON && xhr.responseJSON.Message ? ' ' + xhr.responseJSON.Message : ''));
+                   }).always(function () {
+                       if (exportFinished) $button.prop('disabled', false);
+                   });
+               }
+               loadPage();
+           }
+
+           function exportSearchExtensionExcel(items) {
+               var headers = ['NO', 'PERMISSION NUMBER', 'PERMISSION DATE', 'DAILY', 'VALID HOURS', 'VALID DATE',
+                   'CALLSIGN', 'FROM', 'TO', 'ETD', 'TYPE', 'FLIGHT TYPE', 'OPER', 'PURPOSE', 'CRAFT', 'VIA', 'REMARK'];
+               var keys = ['RNUM', 'PERMNBR_ID', 'PERMDATE', 'DAYLY', 'VALIDDATE', 'VALIDDATEPER',
+                   'FLIGHTNBR', 'FROM_AIRP', 'TO_AIRP', 'ETD', 'PERMTYPE', 'FTYPE', 'OPER_ID', 'PURPOSE_ID', 'CRAFT', 'VIA', 'REMARK'];
+               var html = '<html><head><meta charset="utf-8"></head><body><table border="1"><thead><tr>';
+               $.each(headers, function (_, header) { html += '<th>' + escapeExcelCell(header) + '</th>'; });
+               html += '</tr></thead><tbody>';
+               $.each(items, function (_, item) {
+                   html += '<tr>';
+                   $.each(keys, function (_, key) { html += '<td>' + escapeExcelCell(item[key]) + '</td>'; });
+                   html += '</tr>';
+               });
+               html += '</tbody></table></body></html>';
+               var blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+               var url = window.URL.createObjectURL(blob);
+               var link = document.createElement('a');
+               var now = new Date();
+               function two(value) { return value < 10 ? '0' + value : String(value); }
+               var timestamp = now.getFullYear() + two(now.getMonth() + 1) + two(now.getDate()) + '_'
+                   + two(now.getHours()) + two(now.getMinutes()) + two(now.getSeconds());
+               link.href = url;
+               link.download = 'SearchExtension_' + timestamp + '.xls';
+               document.body.appendChild(link);
+               link.click();
+               document.body.removeChild(link);
+               window.URL.revokeObjectURL(url);
            }
 
            function initializeSearchExtensionScrollControls() {

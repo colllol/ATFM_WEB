@@ -1,5 +1,7 @@
 NHẬT KÝ THAY ĐỔI DỰ ÁN ATFM_WEB
 
+2026-10-19 | prjApplication/Permission/SearchExtension.aspx; SearchExtension.aspx.cs | Đổi lọc FLIGHT DATE thành khoảng Từ/Đến (xét ngày bay hoạt động theo DAY1-DAY7 trong thời hạn phép); thêm Export Excel tải toàn bộ kết quả theo cùng điều kiện lọc.
+
 2026-10-18 | prjApplication/MessManagement/LiveFireMessage.js | Đồng bộ ngày mặc định của lịch bắn với trường Ngày điện văn dd/MM/yyyy khi mở điện văn không có lịch.
 
 2026-10-18 | prjApplication/MessManagement/LiveFireMessage.aspx; LiveFireMessage.js | Cố định trường Ngày điện văn ở form thêm mới/xem/bản nháp theo dd/MM/yyyy; xác thực ngày và chuyển về DD-MM-YYYY khi lưu.

@@ -17,7 +17,8 @@ namespace prjApplication.Permission
             public string ToAirp { get; set; }
             public string Craft { get; set; }
             public string Via { get; set; }
-            public string FlightDate { get; set; }
+            public string FromFlightDate { get; set; }
+            public string ToFlightDate { get; set; }
             public string FromEtd { get; set; }
             public string ToEtd { get; set; }
             public string FlightType { get; set; }
@@ -64,7 +65,11 @@ namespace prjApplication.Permission
                 int pageIndex = Math.Max(0, request.PageIndex);
                 int firstRow = pageIndex * pageSize + 1;
                 int lastRow = firstRow + pageSize - 1;
-                DateTime? flightDate = ParseOptionalDate(request.FlightDate);
+                DateTime? fromFlightDate = ParseOptionalDate(request.FromFlightDate, "Từ ngày FLIGHT DATE");
+                DateTime? toFlightDate = ParseOptionalDate(request.ToFlightDate, "Đến ngày FLIGHT DATE");
+                if (fromFlightDate.HasValue && toFlightDate.HasValue
+                    && fromFlightDate.Value > toFlightDate.Value)
+                    throw new ArgumentException("Từ ngày FLIGHT DATE không được lớn hơn Đến ngày FLIGHT DATE.");
                 bool hasFromEtd = !String.IsNullOrWhiteSpace(request.FromEtd);
                 bool hasToEtd = !String.IsNullOrWhiteSpace(request.ToEtd);
                 bool useEtdFilter = hasFromEtd || hasToEtd;
@@ -134,21 +139,50 @@ namespace prjApplication.Permission
                           AND (:purpose IS NULL OR UPPER(TRIM(d.PURPOSE_ID)) = :purpose)
                           AND
                           (
-                              :flightDate IS NULL
+                              (:fromFlightDate IS NULL AND :toFlightDate IS NULL)
                               OR
                               (
-                                  TRUNC(:flightDate) BETWEEN TRUNC(d.BEGINDATE)
-                                      AND TRUNC(NVL(d.ENDDATE, d.BEGINDATE))
+                                  GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE))
+                                      <= LEAST(NVL(:toFlightDate, TRUNC(NVL(d.ENDDATE, d.BEGINDATE))),
+                                               TRUNC(NVL(d.ENDDATE, d.BEGINDATE)))
                                   AND
-                                  CASE TRUNC(:flightDate) - TRUNC(:flightDate, 'IW') + 1
-                                      WHEN 1 THEN NVL(TRIM(TO_CHAR(d.DAY1)), '0')
-                                      WHEN 2 THEN NVL(TRIM(TO_CHAR(d.DAY2)), '0')
-                                      WHEN 3 THEN NVL(TRIM(TO_CHAR(d.DAY3)), '0')
-                                      WHEN 4 THEN NVL(TRIM(TO_CHAR(d.DAY4)), '0')
-                                      WHEN 5 THEN NVL(TRIM(TO_CHAR(d.DAY5)), '0')
-                                      WHEN 6 THEN NVL(TRIM(TO_CHAR(d.DAY6)), '0')
-                                      WHEN 7 THEN NVL(TRIM(TO_CHAR(d.DAY7)), '0')
-                                  END <> '0'
+                                  (
+                                      (NVL(TRIM(TO_CHAR(d.DAY1)), '0') <> '0' AND
+                                       GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)) +
+                                       MOD(1 - (TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE))) -
+                                                TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)), 'IW') + 1), 7)
+                                           <= LEAST(NVL(:toFlightDate, TRUNC(NVL(d.ENDDATE, d.BEGINDATE))), TRUNC(NVL(d.ENDDATE, d.BEGINDATE))))
+                                      OR (NVL(TRIM(TO_CHAR(d.DAY2)), '0') <> '0' AND
+                                       GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)) +
+                                       MOD(2 - (TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE))) -
+                                                TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)), 'IW') + 1), 7)
+                                           <= LEAST(NVL(:toFlightDate, TRUNC(NVL(d.ENDDATE, d.BEGINDATE))), TRUNC(NVL(d.ENDDATE, d.BEGINDATE))))
+                                      OR (NVL(TRIM(TO_CHAR(d.DAY3)), '0') <> '0' AND
+                                       GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)) +
+                                       MOD(3 - (TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE))) -
+                                                TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)), 'IW') + 1), 7)
+                                           <= LEAST(NVL(:toFlightDate, TRUNC(NVL(d.ENDDATE, d.BEGINDATE))), TRUNC(NVL(d.ENDDATE, d.BEGINDATE))))
+                                      OR (NVL(TRIM(TO_CHAR(d.DAY4)), '0') <> '0' AND
+                                       GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)) +
+                                       MOD(4 - (TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE))) -
+                                                TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)), 'IW') + 1), 7)
+                                           <= LEAST(NVL(:toFlightDate, TRUNC(NVL(d.ENDDATE, d.BEGINDATE))), TRUNC(NVL(d.ENDDATE, d.BEGINDATE))))
+                                      OR (NVL(TRIM(TO_CHAR(d.DAY5)), '0') <> '0' AND
+                                       GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)) +
+                                       MOD(5 - (TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE))) -
+                                                TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)), 'IW') + 1), 7)
+                                           <= LEAST(NVL(:toFlightDate, TRUNC(NVL(d.ENDDATE, d.BEGINDATE))), TRUNC(NVL(d.ENDDATE, d.BEGINDATE))))
+                                      OR (NVL(TRIM(TO_CHAR(d.DAY6)), '0') <> '0' AND
+                                       GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)) +
+                                       MOD(6 - (TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE))) -
+                                                TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)), 'IW') + 1), 7)
+                                           <= LEAST(NVL(:toFlightDate, TRUNC(NVL(d.ENDDATE, d.BEGINDATE))), TRUNC(NVL(d.ENDDATE, d.BEGINDATE))))
+                                      OR (NVL(TRIM(TO_CHAR(d.DAY7)), '0') <> '0' AND
+                                       GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)) +
+                                       MOD(7 - (TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE))) -
+                                                TRUNC(GREATEST(NVL(:fromFlightDate, TRUNC(d.BEGINDATE)), TRUNC(d.BEGINDATE)), 'IW') + 1), 7)
+                                           <= LEAST(NVL(:toFlightDate, TRUNC(NVL(d.ENDDATE, d.BEGINDATE))), TRUNC(NVL(d.ENDDATE, d.BEGINDATE))))
+                                  )
                               )
                           )
                     ) filtered
@@ -171,8 +205,10 @@ namespace prjApplication.Permission
                     AddString(command, "flightType", Normalize(request.FlightType));
                     AddString(command, "permType", Normalize(request.PermType));
                     AddString(command, "purpose", Normalize(request.Purpose));
-                    command.Parameters.Add("flightDate", OracleDbType.Date).Value =
-                        flightDate.HasValue ? (object)flightDate.Value.Date : DBNull.Value;
+                    command.Parameters.Add("fromFlightDate", OracleDbType.Date).Value =
+                        fromFlightDate.HasValue ? (object)fromFlightDate.Value.Date : DBNull.Value;
+                    command.Parameters.Add("toFlightDate", OracleDbType.Date).Value =
+                        toFlightDate.HasValue ? (object)toFlightDate.Value.Date : DBNull.Value;
                     command.Parameters.Add("firstRow", OracleDbType.Int32).Value = firstRow;
                     command.Parameters.Add("lastRow", OracleDbType.Int32).Value = lastRow;
                     connection.Open();
@@ -223,7 +259,7 @@ namespace prjApplication.Permission
             }
         }
 
-        private static DateTime? ParseOptionalDate(string value)
+        private static DateTime? ParseOptionalDate(string value, string fieldName)
         {
             if (String.IsNullOrWhiteSpace(value)) return null;
 
@@ -231,7 +267,7 @@ namespace prjApplication.Permission
             string[] formats = { "dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd" };
             if (!DateTime.TryParseExact(value.Trim(), formats, CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out parsed))
-                throw new ArgumentException("FLIGHT DATE không hợp lệ. Định dạng yêu cầu DD-MM-YYYY.");
+                throw new ArgumentException(fieldName + " không hợp lệ. Định dạng yêu cầu DD-MM-YYYY.");
             return parsed.Date;
         }
 
