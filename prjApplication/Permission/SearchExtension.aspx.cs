@@ -24,6 +24,7 @@ namespace prjApplication.Permission
             public string FlightType { get; set; }
             public string PermType { get; set; }
             public string Purpose { get; set; }
+            public string Remark { get; set; }
             public int PageSize { get; set; }
             public int PageIndex { get; set; }
         }
@@ -137,6 +138,7 @@ namespace prjApplication.Permission
                           AND (:flightType IS NULL OR UPPER(TRIM(m.FLIGHTTYPE)) = :flightType)
                           AND (:permType IS NULL OR UPPER(TRIM(m.PERMTYPE)) = :permType)
                           AND (:purpose IS NULL OR UPPER(TRIM(d.PURPOSE_ID)) = :purpose)
+                          AND (:remark IS NULL OR UPPER(TRIM(d.REMARK)) LIKE '%' || :remark || '%')
                           AND
                           (
                               (:fromFlightDate IS NULL AND :toFlightDate IS NULL)
@@ -205,6 +207,7 @@ namespace prjApplication.Permission
                     AddString(command, "flightType", Normalize(request.FlightType));
                     AddString(command, "permType", Normalize(request.PermType));
                     AddString(command, "purpose", Normalize(request.Purpose));
+                    AddString(command, "remark", Normalize(request.Remark));
                     command.Parameters.Add("fromFlightDate", OracleDbType.Date).Value =
                         fromFlightDate.HasValue ? (object)fromFlightDate.Value.Date : DBNull.Value;
                     command.Parameters.Add("toFlightDate", OracleDbType.Date).Value =

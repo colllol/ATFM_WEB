@@ -1,5 +1,7 @@
 NHẬT KÝ THAY ĐỔI DỰ ÁN ATFM_WEB
 
+2026-10-19 | prjApplication/Permission/SearchExtension.aspx; SearchExtension.aspx.cs | Thêm ô lọc Remark sau Purpose; áp dụng điều kiện chứa không phân biệt hoa thường cho tìm kiếm và Export Excel, Clear xóa cả điều kiện mới.
+
 2026-10-19 | prjApplication/Permission/SearchExtension.aspx | Sửa bộ lọc ngày bay bị che ô Đến ngày: bố trí Từ/Đến thành flex riêng, bỏ tooltip validation dùng chung gây chồng ô và tự định dạng nhập DD-MM-YYYY.
 
 2026-10-19 | prjApplication/Permission/SearchExtension.aspx; SearchExtension.aspx.cs | Đổi lọc FLIGHT DATE thành khoảng Từ/Đến (xét ngày bay hoạt động theo DAY1-DAY7 trong thời hạn phép); thêm Export Excel tải toàn bộ kết quả theo cùng điều kiện lọc.

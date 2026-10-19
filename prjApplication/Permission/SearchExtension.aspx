@@ -197,6 +197,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
       <td>FLIGHT TYPE</td>
       <td>TYPE</td>
       <td>PURPOSE</td>
+      <td>REMARK</td>
     </tr>
     <tr>
       <td>
@@ -273,6 +274,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
           class="wid_60px"
         />
       </td>
+      <td><input id="sRemark" maxlength="500" type="text" /></td>
     </tr>
   </table>
 
@@ -428,6 +430,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                    FlightType: $.trim($('#sFlightType').val()),
                    PermType: $.trim($('#sPermType').val()),
                    Purpose: $.trim($('#sPurpose').val()),
+                   Remark: $.trim($('#sRemark').val()),
                    PageSize: parseInt($('#tblSource').attr('data-pageSize'), 10) || 500,
                    PageIndex: Math.max(0, (parseInt($('#tblSource').attr('data-pageIndex'), 10) || 1) - 1)
                };
@@ -447,6 +450,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                $('#sFlightType').val('');
                $('#sPermType').val('');
                $('#sPurpose').val('');
+               $('#sRemark').val('');
            }
 
            function formatSearchExtensionTimeInput(input) {
