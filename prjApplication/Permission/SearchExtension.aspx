@@ -56,6 +56,18 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
       width: 70px;
     }
 
+    #tblSearch .search-extension-flight-date-range {
+      display: flex;
+      gap: 4px;
+      min-width: 218px;
+    }
+
+    #tblSearch .search-extension-flight-date-range input {
+      box-sizing: border-box;
+      width: 107px;
+      min-width: 0;
+    }
+
     #tblSearch td {
       padding: 0;
       vertical-align: top;
@@ -208,10 +220,12 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
         <input id="sVia" maxlength="200" type="text" />
       </td>
       <td>
-        <input data-checkdate="true" id="sFromFlightDate" class="wid_90px" type="text"
-          maxlength="10" placeholder="Từ DD-MM-YYYY" />
-        <input data-checkdate="true" id="sToFlightDate" class="wid_90px" type="text"
-          maxlength="10" placeholder="Đến DD-MM-YYYY" />
+        <div class="search-extension-flight-date-range">
+          <input id="sFromFlightDate" type="text" inputmode="numeric"
+            maxlength="10" placeholder="Từ DD-MM-YYYY" autocomplete="off" />
+          <input id="sToFlightDate" type="text" inputmode="numeric"
+            maxlength="10" placeholder="Đến DD-MM-YYYY" autocomplete="off" />
+        </div>
       </td>
       <td>
         <input
@@ -442,6 +456,13 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                    : digits;
            }
 
+           function formatSearchExtensionDateInput(input) {
+               var digits = (input.value || '').replace(/\D/g, '').slice(0, 8);
+               input.value = digits.length > 4
+                   ? digits.slice(0, 2) + '-' + digits.slice(2, 4) + '-' + digits.slice(4)
+                   : (digits.length > 2 ? digits.slice(0, 2) + '-' + digits.slice(2) : digits);
+           }
+
            function isValidSearchExtensionTime(value) {
                return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
            }
@@ -664,8 +685,12 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
            });
 
            $('#tblSearch input[type="text"]').each(function () {
+               if (this.id === 'sFromFlightDate' || this.id === 'sToFlightDate') return;
                $(this).ValidateTip();
            })
+           $('#sFromFlightDate, #sToFlightDate').on('input', function () {
+               formatSearchExtensionDateInput(this);
+           });
            $('#tblSource').on('click', '.js-view-permission-sc', function (event) {
                event.preventDefault();
                getcontentPerm(
