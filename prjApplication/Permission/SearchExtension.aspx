@@ -56,6 +56,16 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
       width: 70px;
     }
 
+    #tblSearch .search-extension-via-input {
+      box-sizing: border-box;
+      width: 90px;
+    }
+
+    #tblSearch .search-extension-remark-input {
+      box-sizing: border-box;
+      width: 110px;
+    }
+
     #tblSearch .search-extension-flight-date-range {
       display: flex;
       gap: 4px;
@@ -218,7 +228,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
         />
       </td>
       <td>
-        <input id="sVia" maxlength="200" type="text" />
+        <input id="sVia" class="search-extension-via-input" maxlength="200" type="text" />
       </td>
       <td>
         <div class="search-extension-flight-date-range">
@@ -274,7 +284,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
           class="wid_60px"
         />
       </td>
-      <td><input id="sRemark" maxlength="500" type="text" /></td>
+      <td><input id="sRemark" class="search-extension-remark-input" maxlength="500" type="text" /></td>
     </tr>
   </table>
 
