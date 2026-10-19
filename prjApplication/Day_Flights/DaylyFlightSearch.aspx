@@ -4269,9 +4269,44 @@
             width: 34px !important;
             min-width: 34px !important;
         }
+
+        #grdSource tbody input[readonly],
+        #grdSource tbody textarea[readonly],
+        #grdSource tbody select:disabled {
+            cursor: default !important;
+            opacity: 1 !important;
+        }
     </style>
     <script>
         (function () {
+            function makeRowsReadOnly(root) {
+                var rows = [];
+                if (root === document) {
+                    rows = document.querySelectorAll('#grdSource tbody tr');
+                } else if (root.nodeType === 1) {
+                    if (root.matches && root.matches('#grdSource tbody tr')) rows.push(root);
+                    if (root.querySelectorAll) {
+                        Array.prototype.forEach.call(root.querySelectorAll('tr'), function (row) {
+                            if (row.closest && row.closest('#grdSource tbody')) rows.push(row);
+                        });
+                    }
+                }
+
+                Array.prototype.forEach.call(rows, function (row) {
+                    Array.prototype.forEach.call(row.querySelectorAll('input, textarea'), function (field) {
+                        if (field.type === 'checkbox' || field.type === 'radio' ||
+                            field.type === 'button' || field.type === 'submit') {
+                            field.disabled = true;
+                        } else {
+                            field.readOnly = true;
+                        }
+                    });
+                    Array.prototype.forEach.call(row.querySelectorAll('select, button'), function (field) {
+                        field.disabled = true;
+                    });
+                });
+            }
+
             function suppressRowActions(event) {
                 var row = event.target && event.target.closest
                     ? event.target.closest('#grdSource tbody tr')
@@ -4284,6 +4319,20 @@
 
             document.addEventListener('click', suppressRowActions, true);
             document.addEventListener('dblclick', suppressRowActions, true);
+
+            makeRowsReadOnly(document);
+            if (window.MutationObserver) {
+                new MutationObserver(function (records) {
+                    records.forEach(function (record) {
+                        Array.prototype.forEach.call(record.addedNodes, function (node) {
+                            if (node.nodeType === 1) makeRowsReadOnly(node);
+                        });
+                    });
+                }).observe(document.getElementById('grdSource'), {
+                    childList: true,
+                    subtree: true
+                });
+            }
         })();
     </script>
 </asp:Content>
