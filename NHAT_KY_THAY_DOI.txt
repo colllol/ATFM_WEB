@@ -1,5 +1,7 @@
 NHẬT KÝ THAY ĐỔI DỰ ÁN ATFM_WEB
 
+2026-10-19 | prjApplication/Permission/SearchPermissionAdv.aspx; SearchPermissionAdv.aspx.cs; SearchPermissionAdv.js; SearchPermissionAdv.css; SearchPermissionAdvExport.ashx.cs | Thêm bộ lọc REMARK sau VIA, áp dụng cho tìm kiếm danh sách, chi tiết và Excel export.
+
 2026-10-19 | prjApplication/Permission/SearchExtension.aspx | Thu nhỏ ô lọc VIA còn 90px và REMARK còn 110px để hàng điều kiện tìm kiếm vừa màn hình hơn.
 
 2026-10-19 | prjApplication/Permission/SearchExtension.aspx; SearchExtension.aspx.cs | Thêm ô lọc Remark sau Purpose; áp dụng điều kiện chứa không phân biệt hoa thường cho tìm kiếm và Export Excel, Clear xóa cả điều kiện mới.

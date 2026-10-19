@@ -57,6 +57,7 @@ namespace prjApplication.Permission
                 string fromAirp = Normalize(context.Request.QueryString["fromAirp"]);
                 string toAirp = Normalize(context.Request.QueryString["toAirp"]);
                 string via = Normalize(context.Request.QueryString["via"]);
+                string remark = Normalize(context.Request.QueryString["remark"]);
                 string permNbr = Normalize(context.Request.QueryString["permNbr"]);
                 string author = Normalize(context.Request.QueryString["author"]);
                 string pType = Normalize(context.Request.QueryString["pType"]);
@@ -66,7 +67,7 @@ namespace prjApplication.Permission
                 string masterDate = Normalize(context.Request.QueryString["masterDate"]);
                 string oper = Normalize(context.Request.QueryString["oper"]);
                 bool useDetailFilter = useTimeFilter || fromAirp.Length > 0 ||
-                    toAirp.Length > 0 || via.Length > 0;
+                    toAirp.Length > 0 || via.Length > 0 || remark.Length > 0;
 
                 string setting = ConfigurationManager.ConnectionStrings["SlotsOracle"] == null
                     ? String.Empty
@@ -90,6 +91,7 @@ namespace prjApplication.Permission
                     command.Parameters.Add("fromAirp", OracleDbType.Varchar2).Value = ToOracleValue(fromAirp);
                     command.Parameters.Add("toAirp", OracleDbType.Varchar2).Value = ToOracleValue(toAirp);
                     command.Parameters.Add("via", OracleDbType.Varchar2).Value = ToOracleValue(via);
+                    command.Parameters.Add("remark", OracleDbType.Varchar2).Value = ToOracleValue(remark);
                     command.Parameters.Add("permNbr", OracleDbType.Varchar2).Value = ToOracleValue(permNbr);
                     command.Parameters.Add("author", OracleDbType.Varchar2).Value = ToOracleValue(author);
                     command.Parameters.Add("pType", OracleDbType.Varchar2).Value = ToOracleValue(pType);
@@ -114,7 +116,7 @@ namespace prjApplication.Permission
                             toPermissionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ".xls");
                         context.Response.BinaryWrite(Encoding.UTF8.GetPreamble());
                         context.Response.Write(BuildExcelHeader(fromPermissionDate, toPermissionDate,
-                            useTimeFilter, fromTime, toTime, fromAirp, toAirp, via));
+                            useTimeFilter, fromTime, toTime, fromAirp, toAirp, via, remark));
 
                         while (reader.Read())
                         {
@@ -155,7 +157,8 @@ namespace prjApplication.Permission
             TimeSpan toTime,
             string fromAirp,
             string toAirp,
-            string via)
+            string via,
+            string remark)
         {
             var criteria = new StringBuilder();
             criteria.Append("Ngày cấp phép: ")
@@ -172,6 +175,7 @@ namespace prjApplication.Permission
             if (fromAirp.Length > 0) criteria.Append(" | FROM: ").Append(fromAirp);
             if (toAirp.Length > 0) criteria.Append(" | TO: ").Append(toAirp);
             if (via.Length > 0) criteria.Append(" | VIA: ").Append(via);
+            if (remark.Length > 0) criteria.Append(" | REMARK: ").Append(remark);
 
             var html = new StringBuilder();
             html.Append("<html><head><meta charset=\"utf-8\" />")
@@ -223,7 +227,8 @@ namespace prjApplication.Permission
                                 OR LPAD(TRIM(d.ETA), 4, '0') BETWEEN :fromHhmm AND :toHhmm)
                            AND (:fromAirp IS NULL OR UPPER(TRIM(d.FROM_AIRP)) LIKE '%' || :fromAirp || '%')
                            AND (:toAirp IS NULL OR UPPER(TRIM(d.TO_AIRP)) LIKE '%' || :toAirp || '%')
-                           AND (:via IS NULL OR UPPER(TRIM(d.VIA)) LIKE '%' || :via || '%')))
+                           AND (:via IS NULL OR UPPER(TRIM(d.VIA)) LIKE '%' || :via || '%')
+                           AND (:remark IS NULL OR UPPER(TRIM(d.REMARK)) LIKE '%' || :remark || '%')))
 
                     UNION ALL
 
@@ -255,7 +260,8 @@ namespace prjApplication.Permission
                                 OR LPAD(TRIM(d.ETA), 4, '0') BETWEEN :fromHhmm AND :toHhmm)
                            AND (:fromAirp IS NULL OR UPPER(TRIM(d.FROM_AIRP)) LIKE '%' || :fromAirp || '%')
                            AND (:toAirp IS NULL OR UPPER(TRIM(d.TO_AIRP)) LIKE '%' || :toAirp || '%')
-                           AND (:via IS NULL OR UPPER(TRIM(d.VIA)) LIKE '%' || :via || '%')))
+                           AND (:via IS NULL OR UPPER(TRIM(d.VIA)) LIKE '%' || :via || '%')
+                           AND (:remark IS NULL OR UPPER(TRIM(d.REMARK)) LIKE '%' || :remark || '%')))
                 ) export_data
                 WHERE (:permNbr IS NULL OR UPPER(PERMNBR) LIKE '%' || :permNbr || '%')
                   AND (:author IS NULL OR UPPER(AUTHOR) LIKE '%' || :author || '%')

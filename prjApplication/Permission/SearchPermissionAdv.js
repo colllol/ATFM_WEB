@@ -14,6 +14,7 @@
     var activeFromAirp = '';
     var activeToAirp = '';
     var activeVia = '';
+    var activeRemark = '';
 
     function post(method, data) {
         return fetch(window.location.pathname + '/' + method, {
@@ -180,6 +181,7 @@
         var fromAirpInput = document.getElementById('spaFromAirp');
         var toAirpInput = document.getElementById('spaToAirp');
         var viaInput = document.getElementById('spaVia');
+        var remarkInput = document.getElementById('spaRemark');
         if (!fromDateInput.value || !toDateInput.value) {
             alert('Vui lòng chọn đầy đủ Từ ngày và Đến ngày cấp phép.');
             (!fromDateInput.value ? fromDateInput : toDateInput).focus();
@@ -218,7 +220,8 @@
             toTime: toTimeValue,
             fromAirp: fromAirpInput.value,
             toAirp: toAirpInput.value,
-            via: viaInput.value
+            via: viaInput.value,
+            remark: remarkInput.value
         })
             .then(function (result) {
                 permissions = result.Items || [];
@@ -229,6 +232,7 @@
                 activeFromAirp = result.FromAirp || '';
                 activeToAirp = result.ToAirp || '';
                 activeVia = result.Via || '';
+                activeRemark = result.Remark || '';
                 document.getElementById('spaSearchCaption').textContent =
                     'Ngày cấp phép: ' +
                     (result.FromPermissionDate || fromDateInput.value) + ' - ' +
@@ -236,7 +240,8 @@
                     (result.HasTimeFilter ? ' • ETD/ETA ' + activeFromTime + ' - ' + activeToTime : '') +
                     (activeFromAirp ? ' • FROM ' + activeFromAirp : '') +
                     (activeToAirp ? ' • TO ' + activeToAirp : '') +
-                    (activeVia ? ' • VIA ' + activeVia : '');
+                    (activeVia ? ' • VIA ' + activeVia : '') +
+                    (activeRemark ? ' • REMARK ' + activeRemark : '');
                 applyColumnFilters();
                 setExportEnabled(permissions.length > 0);
             })
@@ -321,6 +326,7 @@
             'fromAirp=' + encodeURIComponent(activeFromAirp),
             'toAirp=' + encodeURIComponent(activeToAirp),
             'via=' + encodeURIComponent(activeVia),
+            'remark=' + encodeURIComponent(activeRemark),
             'permNbr=' + encodeURIComponent(columnFilter('PermNbr')),
             'author=' + encodeURIComponent(columnFilter('Author')),
             'pType=' + encodeURIComponent(columnFilter('PType')),
@@ -427,7 +433,7 @@
 
     function getPermissionDetail(sourceType, permId) {
         var key = [sourceType, permId, activeFromTime, activeToTime,
-            activeFromAirp, activeToAirp, activeVia].join(':');
+            activeFromAirp, activeToAirp, activeVia, activeRemark].join(':');
         if (!detailCache[key]) {
             detailCache[key] = post('GetPermissionDetail', {
                 sourceType: sourceType,
@@ -436,7 +442,8 @@
                 toTime: activeToTime,
                 fromAirp: activeFromAirp,
                 toAirp: activeToAirp,
-                via: activeVia
+                via: activeVia,
+                remark: activeRemark
             }).catch(function (error) {
                 delete detailCache[key];
                 throw error;
@@ -570,6 +577,7 @@
         var fromAirpInput = document.getElementById('spaFromAirp');
         var toAirpInput = document.getElementById('spaToAirp');
         var viaInput = document.getElementById('spaVia');
+        var remarkInput = document.getElementById('spaRemark');
         if (!fromDateInput || !toDateInput) return;
 
         fromDateInput.value = isoToday();
@@ -587,6 +595,7 @@
             fromAirpInput.value = '';
             toAirpInput.value = '';
             viaInput.value = '';
+            remarkInput.value = '';
             clearColumnFilters();
             permissions = [];
             filteredPermissions = [];
@@ -598,6 +607,7 @@
             activeFromAirp = '';
             activeToAirp = '';
             activeVia = '';
+            activeRemark = '';
             setExportEnabled(false);
             document.getElementById('spaSearchCaption').textContent =
                 'Chọn khoảng ngày cấp phép và nhấn Search.';
@@ -623,7 +633,7 @@
         });
         fromTimeInput.addEventListener('input', function () { formatTimeInput(this); });
         toTimeInput.addEventListener('input', function () { formatTimeInput(this); });
-        [fromAirpInput, toAirpInput, viaInput].forEach(function (input) {
+        [fromAirpInput, toAirpInput, viaInput, remarkInput].forEach(function (input) {
             input.addEventListener('input', function () { this.value = this.value.toUpperCase(); });
             input.addEventListener('keydown', function (event) {
                 if (event.key === 'Enter') search();

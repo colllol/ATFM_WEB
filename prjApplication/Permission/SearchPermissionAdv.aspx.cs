@@ -59,7 +59,8 @@ namespace prjApplication.Permission
             string toTime,
             string fromAirp,
             string toAirp,
-            string via)
+            string via,
+            string remark)
         {
             try
             {
@@ -84,10 +85,12 @@ namespace prjApplication.Permission
                 string normalizedFromAirp = NormalizeDetailFilter(fromAirp);
                 string normalizedToAirp = NormalizeDetailFilter(toAirp);
                 string normalizedVia = NormalizeDetailFilter(via);
+                string normalizedRemark = NormalizeDetailFilter(remark);
                 bool useDetailFilter = useTimeFilter ||
                     !String.IsNullOrEmpty(normalizedFromAirp) ||
                     !String.IsNullOrEmpty(normalizedToAirp) ||
-                    !String.IsNullOrEmpty(normalizedVia);
+                    !String.IsNullOrEmpty(normalizedVia) ||
+                    !String.IsNullOrEmpty(normalizedRemark);
                 var items = new List<PermissionSummary>();
 
                 const string sql = @"
@@ -118,6 +121,7 @@ namespace prjApplication.Permission
                                      AND (:fromAirp IS NULL OR UPPER(TRIM(dc.FROM_AIRP)) LIKE '%' || :fromAirp || '%')
                                      AND (:toAirp IS NULL OR UPPER(TRIM(dc.TO_AIRP)) LIKE '%' || :toAirp || '%')
                                      AND (:via IS NULL OR UPPER(TRIM(dc.VIA)) LIKE '%' || :via || '%')
+                                     AND (:remark IS NULL OR UPPER(TRIM(dc.REMARK)) LIKE '%' || :remark || '%')
                                ) DETAIL_COUNT
                         FROM T_PERMMASTER_SC m
                         LEFT JOIN M_FPAUTHOR a ON a.AUTHOR_CODE = m.AUTHOR_ID
@@ -140,6 +144,7 @@ namespace prjApplication.Permission
                                 AND (:fromAirp IS NULL OR UPPER(TRIM(d.FROM_AIRP)) LIKE '%' || :fromAirp || '%')
                                 AND (:toAirp IS NULL OR UPPER(TRIM(d.TO_AIRP)) LIKE '%' || :toAirp || '%')
                                 AND (:via IS NULL OR UPPER(TRIM(d.VIA)) LIKE '%' || :via || '%')
+                                AND (:remark IS NULL OR UPPER(TRIM(d.REMARK)) LIKE '%' || :remark || '%')
                               )
                           )
 
@@ -168,6 +173,7 @@ namespace prjApplication.Permission
                                      AND (:fromAirp IS NULL OR UPPER(TRIM(dc.FROM_AIRP)) LIKE '%' || :fromAirp || '%')
                                      AND (:toAirp IS NULL OR UPPER(TRIM(dc.TO_AIRP)) LIKE '%' || :toAirp || '%')
                                      AND (:via IS NULL OR UPPER(TRIM(dc.VIA)) LIKE '%' || :via || '%')
+                                     AND (:remark IS NULL OR UPPER(TRIM(dc.REMARK)) LIKE '%' || :remark || '%')
                                ) DETAIL_COUNT
                         FROM T_PERMMASTER_NO m
                         LEFT JOIN M_FPAUTHOR a ON a.AUTHOR_CODE = m.AUTHOR_ID
@@ -190,6 +196,7 @@ namespace prjApplication.Permission
                                 AND (:fromAirp IS NULL OR UPPER(TRIM(d.FROM_AIRP)) LIKE '%' || :fromAirp || '%')
                                 AND (:toAirp IS NULL OR UPPER(TRIM(d.TO_AIRP)) LIKE '%' || :toAirp || '%')
                                 AND (:via IS NULL OR UPPER(TRIM(d.VIA)) LIKE '%' || :via || '%')
+                                AND (:remark IS NULL OR UPPER(TRIM(d.REMARK)) LIKE '%' || :remark || '%')
                               )
                           )
                     )
@@ -209,6 +216,7 @@ namespace prjApplication.Permission
                     command.Parameters.Add("fromAirp", OracleDbType.Varchar2).Value = ToOracleValue(normalizedFromAirp);
                     command.Parameters.Add("toAirp", OracleDbType.Varchar2).Value = ToOracleValue(normalizedToAirp);
                     command.Parameters.Add("via", OracleDbType.Varchar2).Value = ToOracleValue(normalizedVia);
+                    command.Parameters.Add("remark", OracleDbType.Varchar2).Value = ToOracleValue(normalizedRemark);
                     connection.Open();
 
                     using (var reader = command.ExecuteReader())
@@ -249,6 +257,7 @@ namespace prjApplication.Permission
                     FromAirp = normalizedFromAirp,
                     ToAirp = normalizedToAirp,
                     Via = normalizedVia,
+                    Remark = normalizedRemark,
                     Total = items.Count,
                     Items = items
                 };
@@ -267,7 +276,8 @@ namespace prjApplication.Permission
             string toTime,
             string fromAirp,
             string toAirp,
-            string via)
+            string via,
+            string remark)
         {
             try
             {
@@ -294,6 +304,7 @@ namespace prjApplication.Permission
                 string normalizedFromAirp = NormalizeDetailFilter(fromAirp);
                 string normalizedToAirp = NormalizeDetailFilter(toAirp);
                 string normalizedVia = NormalizeDetailFilter(via);
+                string normalizedRemark = NormalizeDetailFilter(remark);
 
                 List<PermissionFlightInfo> flights;
 
@@ -309,7 +320,8 @@ namespace prjApplication.Permission
                         selectedToHhmm,
                         normalizedFromAirp,
                         normalizedToAirp,
-                        normalizedVia);
+                        normalizedVia,
+                        normalizedRemark);
                 }
 
                 return new
@@ -337,7 +349,8 @@ namespace prjApplication.Permission
             string toHhmm,
             string fromAirp,
             string toAirp,
-            string via)
+            string via,
+            string remark)
         {
             string sql = sourceType == "SC" ? @"
                 SELECT d.ID, d.FLIGHT_PK, d.FLIGHTNBR, d.REGISTRATION,
@@ -366,6 +379,7 @@ namespace prjApplication.Permission
                   AND (:fromAirp IS NULL OR UPPER(TRIM(d.FROM_AIRP)) LIKE '%' || :fromAirp || '%')
                   AND (:toAirp IS NULL OR UPPER(TRIM(d.TO_AIRP)) LIKE '%' || :toAirp || '%')
                   AND (:via IS NULL OR UPPER(TRIM(d.VIA)) LIKE '%' || :via || '%')
+                  AND (:remark IS NULL OR UPPER(TRIM(d.REMARK)) LIKE '%' || :remark || '%')
                 ORDER BY d.ID" : @"
                 SELECT d.ID, d.FLIGHT_PK, d.FLIGHTNBR, d.REGISTRATION,
                        d.FROM_AIRP, d.TO_AIRP, d.ETD, d.ETA,
@@ -389,6 +403,7 @@ namespace prjApplication.Permission
                   AND (:fromAirp IS NULL OR UPPER(TRIM(d.FROM_AIRP)) LIKE '%' || :fromAirp || '%')
                   AND (:toAirp IS NULL OR UPPER(TRIM(d.TO_AIRP)) LIKE '%' || :toAirp || '%')
                   AND (:via IS NULL OR UPPER(TRIM(d.VIA)) LIKE '%' || :via || '%')
+                  AND (:remark IS NULL OR UPPER(TRIM(d.REMARK)) LIKE '%' || :remark || '%')
                 ORDER BY d.ID";
 
             var flights = new List<PermissionFlightInfo>();
@@ -403,6 +418,7 @@ namespace prjApplication.Permission
                 command.Parameters.Add("fromAirp", OracleDbType.Varchar2).Value = ToOracleValue(fromAirp);
                 command.Parameters.Add("toAirp", OracleDbType.Varchar2).Value = ToOracleValue(toAirp);
                 command.Parameters.Add("via", OracleDbType.Varchar2).Value = ToOracleValue(via);
+                command.Parameters.Add("remark", OracleDbType.Varchar2).Value = ToOracleValue(remark);
 
                 using (var reader = command.ExecuteReader())
                 {

@@ -44,7 +44,8 @@
 .spa-time-input,
 #spaFromAirp,
 #spaToAirp,
-#spaVia { text-transform: uppercase; }
+#spaVia,
+#spaRemark { text-transform: uppercase; }
 
 .spa-field span {
     color: #245372;

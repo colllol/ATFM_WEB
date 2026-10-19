@@ -44,6 +44,10 @@
                 <span>Via</span>
                 <input id="spaVia" type="text" maxlength="100" autocomplete="off" />
             </label>
+            <label class="spa-field spa-field-via" for="spaRemark">
+                <span>Remark</span>
+                <input id="spaRemark" type="text" maxlength="200" autocomplete="off" />
+            </label>
             <button id="spaSearch" class="spa-button spa-button-primary" type="button">
                 <i class="fa fa-search"></i> Search
             </button>
@@ -149,5 +153,5 @@
         </div>
     </div>
 
-    <script src="<%= ResolveUrl("~/Permission/SearchPermissionAdv.js?v=20260917-1") %>"></script>
+    <script src="<%= ResolveUrl("~/Permission/SearchPermissionAdv.js?v=20261019-1") %>"></script>
 </asp:Content>
