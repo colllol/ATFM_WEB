@@ -1,5 +1,7 @@
 NHẬT KÝ THAY ĐỔI DỰ ÁN ATFM_WEB
 
+2026-10-19 | prjApplication/Day_Flights/DaylyFlightSearch.aspx; DaylyFlightSearch.aspx.cs; DaylyFlightSearch.aspx.designer.cs; prjApplication.csproj | Tạo trang DaylyFlightSearch dựa trên DaylyFlight, ẩn các thao tác thêm/sửa/xóa/export trên thanh công cụ và từng dòng; chỉ cho phép callback tìm kiếm, cuộn và xem chi tiết.
+
 2026-10-19 | prjApplication/Permission/SearchPermissionAdv.aspx; SearchPermissionAdv.aspx.cs; SearchPermissionAdv.js; SearchPermissionAdv.css; SearchPermissionAdvExport.ashx.cs | Thêm bộ lọc REMARK sau VIA, áp dụng cho tìm kiếm danh sách, chi tiết và Excel export.
 
 2026-10-19 | prjApplication/Permission/SearchExtension.aspx | Thu nhỏ ô lọc VIA còn 90px và REMARK còn 110px để hàng điều kiện tìm kiếm vừa màn hình hơn.

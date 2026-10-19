@@ -696,6 +696,7 @@
     <Content Include="Day_Flights\DayFlightNotRoute.aspx" />
     <Content Include="Day_Flights\DayFlightSearch.aspx" />
     <Content Include="Day_Flights\DaylyFlight.aspx" />
+    <Content Include="Day_Flights\DaylyFlightSearch.aspx" />
     <Content Include="Day_Flights\DaylyFlightCancel.aspx" />
     <Content Include="Day_Flights\DaylyFlightChange.aspx" />
     <Content Include="Day_Flights\DaylyFlightDng.aspx" />
@@ -2217,6 +2218,13 @@
     <Compile Include="Day_Flights\DaylyFlight.aspx.cs">
       <DependentUpon>DaylyFlight.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Day_Flights\DaylyFlightSearch.aspx.cs">
+      <DependentUpon>DaylyFlightSearch.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Day_Flights\DaylyFlightSearch.aspx.designer.cs">
+      <DependentUpon>DaylyFlightSearch.aspx</DependentUpon>
     </Compile>
     <Compile Include="Day_Flights\DaylyFlight.aspx.designer.cs">
       <DependentUpon>DaylyFlight.aspx</DependentUpon>
