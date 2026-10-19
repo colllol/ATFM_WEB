@@ -4307,19 +4307,6 @@
                 });
             }
 
-            function suppressRowActions(event) {
-                var row = event.target && event.target.closest
-                    ? event.target.closest('#grdSource tbody tr')
-                    : null;
-                if (!row) return;
-                event.preventDefault();
-                event.stopPropagation();
-                if (event.stopImmediatePropagation) event.stopImmediatePropagation();
-            }
-
-            document.addEventListener('click', suppressRowActions, true);
-            document.addEventListener('dblclick', suppressRowActions, true);
-
             makeRowsReadOnly(document);
             if (window.MutationObserver) {
                 new MutationObserver(function (records) {
