@@ -389,6 +389,30 @@
             color: #fff !important;
         }
 
+        #popAdvancedSearch .modal-dialog { width: min(980px, calc(100vw - 30px)); }
+        .advanced-search-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(120px, 1fr));
+            gap: 12px;
+        }
+        .advanced-search-grid label {
+            display: block;
+            margin-bottom: 4px;
+            color: #355b77;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .advanced-search-grid input {
+            width: 100%;
+            height: 34px;
+            padding: 6px 9px;
+            border: 1px solid #c9dbea;
+            border-radius: 4px;
+        }
+        @media (max-width: 767px) {
+            .advanced-search-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+        }
+
         .dayly-top-actions .badge {
             position: absolute;
             top: -6px;
@@ -1202,6 +1226,9 @@
                     <a id="btnSearch" class="dayly-search-action" onclick="btnSearch_Onclick()" data-toggle="tooltip" title="Tìm kiếm dữ liệu">
                         <i class="glyphicon glyphicon-search"></i>
                     </a>
+                    <a id="btnAdvancedSearch" href="#" onclick="openAdvancedSearch(); return false;" data-toggle="tooltip" title="Tìm kiếm nâng cao">
+                        <i class="glyphicon glyphicon-search"></i><span style="position:absolute; right:5px; bottom:4px; font-size:9px; font-weight:bold;">+</span>
+                    </a>
                     <a href="#" onclick="window.open('<%= Page.ResolveUrl("~/SendMessage/SendMessageFlight.aspx") + "?Menu_Id=" + Request.Params["Menu_ID"] %>','_blank','toolbar=yes,scrollbars=yes,resizable=yes').resizeTo(window.screen.availWidth, window.screen.availHeight).moveTo(0,0)"
                         data-toggle="tooltip" title="Send message">
                         <i class="glyphicon glyphicon-send"></i>
@@ -1850,6 +1877,43 @@
 
 
 
+    <div id="popAdvancedSearch" class="modal fade" role="dialog" tabindex="-1" aria-labelledby="advancedSearchTitle">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">&times;</button>
+                    <h4 id="advancedSearchTitle" class="modal-title">Tìm kiếm nâng cao chuyến bay</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="advanced-search-grid">
+                        <div><label for="advStartDate">Từ ngày</label><input id="advStartDate" type="date" /></div>
+                        <div><label for="advFinishDate">Đến ngày</label><input id="advFinishDate" type="date" /></div>
+                        <div><label for="advPerm">PERM</label><input id="advPerm" type="text" /></div>
+                        <div><label for="advRegis">REGIS</label><input id="advRegis" type="text" /></div>
+                        <div><label for="advCallsign">CallSign</label><input id="advCallsign" type="text" /></div>
+                        <div><label for="advFrom">FROM</label><input id="advFrom" type="text" /></div>
+                        <div><label for="advTo">TO</label><input id="advTo" type="text" /></div>
+                        <div><label for="advEtd">ETD</label><input id="advEtd" type="text" maxlength="6" /></div>
+                        <div><label for="advEta">ETA</label><input id="advEta" type="text" maxlength="7" /></div>
+                        <div><label for="advAtd">ATD</label><input id="advAtd" type="text" maxlength="6" /></div>
+                        <div><label for="advAta">ATA</label><input id="advAta" type="text" maxlength="6" /></div>
+                        <div><label for="advRoute">ROUTE</label><input id="advRoute" type="text" /></div>
+                        <div><label for="advRouteFpl">ROUTE_FPL</label><input id="advRouteFpl" type="text" /></div>
+                        <div><label for="advCraftT">CRAFT_T</label><input id="advCraftT" type="text" /></div>
+                        <div><label for="advCraftP">CRAFT_P</label><input id="advCraftP" type="text" /></div>
+                        <div><label for="advPurpose">PURPOSE</label><input id="advPurpose" type="text" /></div>
+                        <div><label for="advRemark">REMARK</label><input id="advRemark" type="text" /></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" onclick="clearAdvancedSearch()">Xóa điều kiện</button>
+                    <button type="button" class="btn btn-primary" onclick="submitAdvancedSearch()"><i class="glyphicon glyphicon-search"></i> Tìm kiếm</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Đóng</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="dhtmltooltip"></div>
     <div id="divExcuteScript"></div>
     <div id="divMessegeChange" hidden="hidden"></div>
@@ -1966,6 +2030,8 @@
         var isRefresh = false;
         var isSearch = false;
         var isSroll = false;
+        var isAdvancedSearch = false;
+        var advancedSearchState = null;
         var isScrollRequestPending = false;
         var hasMoreScrollData = true;
         var timeRefresh = 20;
@@ -2025,6 +2091,16 @@
             $('#ddlLetter_Type').prop('selectedIndex', 0);
         }
         function getValueSearchDaylyFlight() {
+            if (isAdvancedSearch && advancedSearchState) {
+                var advancedRequest = $.extend({}, advancedSearchState);
+                advancedRequest.RowStart = isSroll
+                    ? (parseInt($('#grdSource tbody tr').last().attr('data-RowNumber'), 10) || 0) + 1
+                    : 1;
+                advancedRequest.RowFinish = isSroll
+                    ? advancedRequest.RowStart + appenLoad - 1
+                    : (parseInt(ddlPageSize.value, 10) || 50);
+                return advancedRequest;
+            }
             var khungGio = [0, 23];
             var ax = document.getElementById('topBar1').getElementsByClassName('active');
             if (ax.length == 1)
@@ -2089,7 +2165,7 @@
                 generate_excel(resulf);
 				
             }
-            if (context == 'btnSearch_Onclick') {
+            if (context == 'btnSearch_Onclick' || context == 'btnAdvancedSearch_Onclick') {
                 var array = resulf.split('&&&&');
 
                 //alert(array[1])
@@ -2161,6 +2237,7 @@
             textColorChange();
         }
         function btnSearch_Onclick() {
+          var requestContext = isAdvancedSearch ? 'btnAdvancedSearch_Onclick' : 'btnSearch_Onclick';
           console.log(getValueSearchDaylyFlight());
 	        isScrollRequestPending = false;
 	        hasMoreScrollData = true;
@@ -2168,9 +2245,68 @@
             if (isSearch) {
                 preLoadData();
                 GetArgWithPostBack(JSON.stringify(getValueSearchDaylyFlight()) + phanCachArg
-    + 'btnSearch_Onclick', 'btnSearch_Onclick');
+    + requestContext, requestContext);
             }
             isSearch = false;
+        }
+
+        function openAdvancedSearch() {
+            var today = new Date();
+            var localToday = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2)
+                + '-' + ('0' + today.getDate()).slice(-2);
+            if (!$('#advStartDate').val()) $('#advStartDate').val(localToday);
+            if (!$('#advFinishDate').val()) $('#advFinishDate').val(localToday);
+            $('#popAdvancedSearch').modal('show');
+        }
+
+        function clearAdvancedSearch() {
+            $('#popAdvancedSearch input').val('');
+            isAdvancedSearch = false;
+            advancedSearchState = null;
+            $('#popAdvancedSearch').modal('hide');
+            btnSearch_Onclick();
+        }
+
+        function submitAdvancedSearch() {
+            var startDate = $('#advStartDate').val();
+            var finishDate = $('#advFinishDate').val();
+            if (!startDate || !finishDate) {
+                alert('Vui lòng nhập Từ ngày và Đến ngày.');
+                return;
+            }
+            if (startDate > finishDate) {
+                alert('Từ ngày không được lớn hơn Đến ngày.');
+                return;
+            }
+
+            advancedSearchState = {
+                ADVANCED: true,
+                STARTDATE: startDate,
+                FINISHDATE: finishDate,
+                PERMNBR: $.trim($('#advPerm').val()),
+                REGISTRATION: $.trim($('#advRegis').val()),
+                FLIGHTNBR: $.trim($('#advCallsign').val()),
+                FROM_AIRP: $.trim($('#advFrom').val()),
+                TO_AIRP: $.trim($('#advTo').val()),
+                ETD: $.trim($('#advEtd').val()),
+                ETA: $.trim($('#advEta').val()),
+                ATD: $.trim($('#advAtd').val()),
+                ATA: $.trim($('#advAta').val()),
+                ROUTE: $.trim($('#advRoute').val()),
+                ROUTE_TT: $.trim($('#advRouteFpl').val()),
+                CRAFT_T: $.trim($('#advCraftT').val()),
+                CRAFT_P: $.trim($('#advCraftP').val()),
+                PURPOSE: $.trim($('#advPurpose').val()),
+                REMARK: $.trim($('#advRemark').val()),
+                PERMTYPE: $('#ddlPERMTYPE').val(),
+                FLIGHT_TYPE: $('#ddlSelect').val(),
+                STT: parseInt($('#ddlExport').val(), 10),
+                RowStart: 1,
+                RowFinish: parseInt(ddlPageSize.value, 10) || 50
+            };
+            isAdvancedSearch = true;
+            $('#popAdvancedSearch').modal('hide');
+            btnSearch_Onclick();
         }
         function btnExport_Onclick() {
              GetArgWithPostBack(JSON.stringify(getValueSearchDaylyFlight()) + phanCachArg

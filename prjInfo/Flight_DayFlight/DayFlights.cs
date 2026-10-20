@@ -112,6 +112,33 @@ namespace prjInfo
 
     }
 
+    public class clsDaylyFlightAdvancedSearch
+    {
+        public DateTime? STARTDATE { get; set; }
+        public DateTime? FINISHDATE { get; set; }
+        public string PERMNBR { get; set; }
+        public string REGISTRATION { get; set; }
+        public string FLIGHTNBR { get; set; }
+        public string FROM_AIRP { get; set; }
+        public string TO_AIRP { get; set; }
+        public string ETD { get; set; }
+        public string ETA { get; set; }
+        public string ATD { get; set; }
+        public string ATA { get; set; }
+        public string ROUTE { get; set; }
+        public string ROUTE_TT { get; set; }
+        public string CRAFT_T { get; set; }
+        public string CRAFT_P { get; set; }
+        public string PURPOSE { get; set; }
+        public string REMARK { get; set; }
+        public string PERMTYPE { get; set; }
+        public string FLIGHT_TYPE { get; set; }
+        public int? STT { get; set; }
+        public int RowStart { get; set; } = 1;
+        public int RowFinish { get; set; } = 50;
+        public bool ADVANCED { get; set; }
+    }
+
     public class clsFinishedFlightSearch
     {
         private Int64 _RowStart;

@@ -61,6 +61,9 @@ namespace prjApplication.Day_Flights
                 case "btnSearch_Onclick":
                     kq = btnSearch_Onclick(_arg[0]);
                     break;
+                case "btnAdvancedSearch_Onclick":
+                    kq = btnAdvancedSearch_Onclick(_arg[0]);
+                    break;
                 case "LoadGrdSourceScroll":
                     kq = LoadGrdSourceScroll(_arg[0]);
                     break;                                  
@@ -503,6 +506,21 @@ namespace prjApplication.Day_Flights
             }
             return RenderGrdSource(dt);
         }
+
+        private string btnAdvancedSearch_Onclick(string thamso)
+        {
+            var obj = Newtonsoft.Json.JsonConvert.DeserializeObject<clsDaylyFlightAdvancedSearch>(thamso);
+            if (obj == null || !obj.STARTDATE.HasValue || !obj.FINISHDATE.HasValue
+                || obj.STARTDATE.Value.Date > obj.FINISHDATE.Value.Date)
+                return string.Empty;
+
+            obj.RowStart = Math.Max(obj.RowStart, 1);
+            obj.RowFinish = Math.Max(obj.RowFinish, obj.RowStart);
+            _i = obj.RowStart;
+
+            DataTable dt = new DayFlightsDAL().GetTableWithAdvancedValueSearch(obj);
+            return RenderGrdSource(dt);
+        }
         private string btnSearchExpot_Onclick(string thamso)
         {
             var dateTimeConverter = new IsoDateTimeConverter { DateTimeFormat = "dd/MM/yyyy" };
@@ -600,8 +618,10 @@ namespace prjApplication.Day_Flights
             return ContentRowGrdSource(dt);
             */
 
-
-            return btnSearch_Onclick(thamso);
+            var searchRequest = Newtonsoft.Json.JsonConvert.DeserializeObject<clsDaylyFlightAdvancedSearch>(thamso);
+            return searchRequest != null && searchRequest.ADVANCED
+                ? btnAdvancedSearch_Onclick(thamso)
+                : btnSearch_Onclick(thamso);
         }
         /// <summary>
         /// 

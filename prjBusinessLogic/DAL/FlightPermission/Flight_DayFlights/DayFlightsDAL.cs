@@ -99,6 +99,38 @@ namespace prjBusinessLogic
             
         }
 
+        public System.Data.DataTable GetTableWithAdvancedValueSearch(clsDaylyFlightAdvancedSearch obj)
+        {
+            return new clsResuftAPI().GetPostTableApiExtension(
+                "FLIGHT_DAYFLIGHT",
+                "GetDaylyFlight_GetAll_ADV",
+                new
+                {
+                    P_STARTDATE = obj.STARTDATE,
+                    P_FINISHDATE = obj.FINISHDATE,
+                    P_PERMNBR = obj.PERMNBR,
+                    P_REGISTRATION = obj.REGISTRATION,
+                    P_FLIGHTNBR = obj.FLIGHTNBR,
+                    P_FROM_AIRP = obj.FROM_AIRP,
+                    P_TO_AIRP = obj.TO_AIRP,
+                    P_ETD = obj.ETD,
+                    P_ETA = obj.ETA,
+                    P_ATD = obj.ATD,
+                    P_ATA = obj.ATA,
+                    P_ROUTE = obj.ROUTE,
+                    P_ROUTE_TT = obj.ROUTE_TT,
+                    P_CRAFT_T = obj.CRAFT_T,
+                    P_CRAFT_P = obj.CRAFT_P,
+                    P_PURPOSE = obj.PURPOSE,
+                    P_REMARK = obj.REMARK,
+                    P_PERMTYPE = obj.PERMTYPE,
+                    P_FLIGHT_TYPE = obj.FLIGHT_TYPE,
+                    P_STT = obj.STT,
+                    P_ROWSTART = obj.RowStart,
+                    P_ROWFINISH = obj.RowFinish
+                });
+        }
+
         public System.Data.DataTable GetTableWithValueSearch_New(clsDaylyFlightSearch obj)
         {
             return new clsResuftAPI().GetTableWithObject("api/DayFlights/GetDaylyFlightBySearch_New", obj);            
