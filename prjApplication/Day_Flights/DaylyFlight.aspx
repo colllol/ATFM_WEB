@@ -389,7 +389,23 @@
             color: #fff !important;
         }
 
-        #popAdvancedSearch .modal-dialog { width: min(980px, calc(100vw - 30px)); }
+        /* Keep this modal above legacy overlays and outside the page's scroll/sticky stacking contexts. */
+        #popAdvancedSearch {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+            z-index: 2060 !important;
+        }
+        .modal-backdrop { z-index: 2050 !important; }
+        #popAdvancedSearch .modal-dialog {
+            position: relative;
+            width: min(980px, calc(100vw - 30px));
+            margin: 30px auto;
+        }
         .advanced-search-grid {
             display: grid;
             grid-template-columns: repeat(5, minmax(120px, 1fr));
@@ -2251,12 +2267,14 @@
         }
 
         function openAdvancedSearch() {
+            var $modal = $('#popAdvancedSearch');
+            if (!$modal.parent().is('body')) $modal.appendTo(document.body);
             var today = new Date();
             var localToday = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2)
                 + '-' + ('0' + today.getDate()).slice(-2);
             if (!$('#advStartDate').val()) $('#advStartDate').val(localToday);
             if (!$('#advFinishDate').val()) $('#advFinishDate').val(localToday);
-            $('#popAdvancedSearch').modal('show');
+            $modal.modal({ backdrop: true, keyboard: true, show: true });
         }
 
         function clearAdvancedSearch() {
