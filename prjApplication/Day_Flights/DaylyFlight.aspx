@@ -1314,24 +1314,24 @@
                             <input id="txtFLIGHTNBR" type="text" class="sControl" style="width: 80px;" /></td>
 
                         <td class="headSpec">
-                            <input id="ddlFROM_AIRP" type="text" data-autocomplete="AERO" class="sControl" style="width: 60px;" />
+                            <input id="ddlFROM_AIRP" type="text" class="sControl" style="width: 60px;" />
                         </td>
                         <td class="headSpec">
-                            <input id="ddlTO_AIRP" type="text" data-autocomplete="AERO" class="sControl" style="width: 60px;" />
+                            <input id="ddlTO_AIRP" type="text" class="sControl" style="width: 60px;" />
                         </td>
                         <td class="headSpec">
-                            <input id="txtETD" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ETD" disabled="disabled" />
+                            <input id="txtETD" type="text" class="sControl" maxlength="6" inputmode="numeric" style="display: none; width: 58px;" title="Tìm theo ETD" />
                         </td>
                         <td class="headSpec">
-                            <input id="txtPtd" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo EOBT" disabled="disabled" /></td>
+                            <input id="txtPtd" type="text" class="sControl" maxlength="6" inputmode="numeric" style="display: none; width: 58px;" title="Tìm theo EOBT" /></td>
                         <td class="headSpec">
-                            <input id="txtETA" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ETA" disabled="disabled" />
+                            <input id="txtETA" type="text" class="sControl" maxlength="6" inputmode="numeric" style="display: none; width: 58px;" title="Tìm theo ETA" />
                         </td>
 
                         <td class="headSpec">
-                            <input id="txtAtd" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ATD" disabled="disabled" /></td>
+                            <input id="txtAtd" type="text" class="sControl" maxlength="6" inputmode="numeric" style="display: none; width: 58px;" title="Tìm theo ATD" /></td>
                         <td class="headSpec">
-                            <input id="txtATA" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ATA" disabled="disabled" /></td>
+                            <input id="txtATA" type="text" class="sControl" maxlength="6" inputmode="numeric" style="display: none; width: 58px;" title="Tìm theo ATA" /></td>
                         <td class="headSpec">
                             <input id="txtROUTE" type="text" class="sControl" style="width: 120px;" /></td>
                         <td class="headSpec">
