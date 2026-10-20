@@ -1,10 +1,12 @@
 -- ============================================================================
--- Make FROM_AIRP and TO_AIRP filters in FLIGHT_DAYFLIGHT.GetDaylyFlight_GetAll
--- use case-insensitive substring matching (LIKE '%value%').
+-- Deploy the complete FLIGHT_DAYFLIGHT package body from its current database
+-- source, updating every FROM_AIRP and TO_AIRP predicate in
+-- GetDaylyFlight_GetAll to case-insensitive substring matching.
 --
--- Based on the supplied procedure source, each equality predicate is repeated
--- 18 times across its branches. This script checks those counts before making
--- changes, patches only the package body source, compiles, and verifies it.
+-- Based on the supplied procedure source, FROM_AIRP equality is repeated 18
+-- times and TO_AIRP equality 36 times across the procedure branches. This
+-- script checks those counts before making changes, retrieves and recompiles
+-- the complete package body, and verifies it. Other package code is preserved.
 -- Run as the owner of FLIGHT_DAYFLIGHT (normally ATFM) with SQL*Plus/SQLcl or
 -- DBeaver Execute Script. If the package source differs, it aborts unchanged.
 -- ============================================================================
@@ -17,7 +19,8 @@ DECLARE
         'a[[:space:]]*\.[[:space:]]*FROM_AIRP[[:space:]]*=[[:space:]]*p_FROM_AIRP';
     c_to_pattern CONSTANT VARCHAR2(500) :=
         'a[[:space:]]*\.[[:space:]]*TO_AIRP[[:space:]]*=[[:space:]]*p_TO_AIRP';
-    c_expected_count CONSTANT PLS_INTEGER := 18;
+    c_expected_from_count CONSTANT PLS_INTEGER := 18;
+    c_expected_to_count   CONSTANT PLS_INTEGER := 36;
 
     v_original_body CLOB;
     v_new_body      CLOB;
@@ -69,7 +72,8 @@ BEGIN
     v_from_count := REGEXP_COUNT(v_original_body, c_from_pattern, 1, 'i');
     v_to_count := REGEXP_COUNT(v_original_body, c_to_pattern, 1, 'i');
 
-    IF v_from_count <> c_expected_count OR v_to_count <> c_expected_count THEN
+    IF v_from_count <> c_expected_from_count
+       OR v_to_count <> c_expected_to_count THEN
         RAISE_APPLICATION_ERROR(
             -20881,
             'Package source differs from supplied version; FROM predicates='
@@ -95,6 +99,14 @@ BEGIN
         'i'
     );
 
+    IF REGEXP_COUNT(v_new_body, c_from_pattern, 1, 'i') <> 0
+       OR REGEXP_COUNT(v_new_body, c_to_pattern, 1, 'i') <> 0 THEN
+        RAISE_APPLICATION_ERROR(
+            -20883,
+            'One or more old FROM_AIRP/TO_AIRP equality predicates remain.'
+        );
+    END IF;
+
     BEGIN
         execute_ddl(v_new_body);
 
@@ -119,7 +131,7 @@ BEGIN
 
     DBMS_OUTPUT.PUT_LINE(
         'Updated FROM_AIRP and TO_AIRP substring filters '
-        || '(18 occurrences each); package body compiled successfully.'
+        || '(18 FROM and 36 TO occurrences); complete package body compiled successfully.'
     );
 END;
 /
