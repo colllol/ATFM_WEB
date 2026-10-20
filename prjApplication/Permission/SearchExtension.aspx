@@ -390,7 +390,8 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                        var permId = parseInt(b.PERM_ID, 10);
                        var permLink = returnEmpty(b.PERMNBR_ID);
                        if (!isNaN(permId) && permId > 0) {
-                           permLink = "<a href='#' class='js-view-permission-sc' data-perm-id='" + permId
+                           permLink = "<a href='#' class='js-view-permission' data-source-type='" + returnEmpty(b.SOURCE_TYPE)
+                               + "' data-perm-id='" + permId
                                + "' data-flight-nbr='" + encodeURIComponent(returnEmpty(b.FLIGHTNBR))
                                + "' title='View permission details'>" + returnEmpty(b.PERMNBR_ID) + "</a>";
                        }
@@ -705,24 +706,25 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
            $('#sFromFlightDate, #sToFlightDate').on('input', function () {
                formatSearchExtensionDateInput(this);
            });
-           $('#tblSource').on('click', '.js-view-permission-sc', function (event) {
+           $('#tblSource').on('click', '.js-view-permission', function (event) {
                event.preventDefault();
                getcontentPerm(
                    $(this).attr('data-perm-id'),
-                   decodeURIComponent($(this).attr('data-flight-nbr') || '')
+                   decodeURIComponent($(this).attr('data-flight-nbr') || ''),
+                   $(this).attr('data-source-type')
                );
            });
 
-           function getcontentPerm(permId, flightNbr) {
+           function getcontentPerm(permId, flightNbr, sourceType) {
                var normalizedPermId = parseInt(permId, 10);
                if (isNaN(normalizedPermId) || normalizedPermId <= 0) {
                    alert('Permission ID is invalid.');
                    return false;
                }
 
-               // SearchPermExtension tra du lieu tu phep SC. FTYPE la loai chuyen
-               // bay nghiep vu cua phep, khong phai dau hieu de chon bang SC/NO.
-               var viewUrl = '<%= Page.ResolveUrl("~/Permission/View_PermSC.aspx") %>'
+               var normalizedSourceType = String(sourceType || '').toUpperCase() === 'NO' ? 'NO' : 'SC';
+               var viewPage = normalizedSourceType === 'NO' ? 'View_PermNo.aspx' : 'View_PermSC.aspx';
+               var viewUrl = '<%= Page.ResolveUrl("~/Permission/") %>' + viewPage
                    + '?Menu_Id=' + encodeURIComponent('<%= System.Web.HttpUtility.JavaScriptStringEncode(Request.Params["Menu_ID"] ?? string.Empty) %>')
                    + '&ID=' + encodeURIComponent(normalizedPermId)
                    + '&FlightNbr=' + encodeURIComponent($.trim(flightNbr || ''));

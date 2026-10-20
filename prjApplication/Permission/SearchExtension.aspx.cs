@@ -33,6 +33,7 @@ namespace prjApplication.Permission
         {
             public long RNUM { get; set; }
             public long RECORD_SUM { get; set; }
+            public string SOURCE_TYPE { get; set; }
             public long PERM_ID { get; set; }
             public string PERMNBR_ID { get; set; }
             public string PERMDATE { get; set; }
@@ -87,7 +88,7 @@ namespace prjApplication.Permission
                 var items = new List<SearchItem>();
 
                 const string sql = @"
-                    SELECT RNUM, RECORD_SUM, PERM_ID, PERMNBR_ID, PERMDATE,
+                    SELECT RNUM, RECORD_SUM, SOURCE_TYPE, PERM_ID, PERMNBR_ID, PERMDATE,
                            DAYLY, VALIDDATE, VALIDDATEPER, FLIGHTNBR,
                            FROM_AIRP, TO_AIRP, ETD, PERMTYPE, FTYPE,
                            OPER_ID, PURPOSE_ID, CRAFT, VIA, REMARK
@@ -95,10 +96,34 @@ namespace prjApplication.Permission
                     (
                         SELECT ROW_NUMBER() OVER
                                (
-                                   ORDER BY m.PERMDATE DESC, m.PERM_ID DESC, d.ID DESC
+                                   ORDER BY candidates.PERMDATE DESC,
+                                            candidates.PERM_ID DESC,
+                                            candidates.DETAIL_ID DESC
                                ) RNUM,
                                COUNT(*) OVER () RECORD_SUM,
+                               candidates.SOURCE_TYPE,
+                               candidates.PERM_ID,
+                               candidates.PERMNBR_ID,
+                               candidates.PERMDATE,
+                               candidates.DAYLY,
+                               candidates.VALIDDATE,
+                               candidates.VALIDDATEPER,
+                               candidates.FLIGHTNBR,
+                               candidates.FROM_AIRP,
+                               candidates.TO_AIRP,
+                               candidates.ETD,
+                               candidates.PERMTYPE,
+                               candidates.FTYPE,
+                               candidates.OPER_ID,
+                               candidates.PURPOSE_ID,
+                               candidates.CRAFT,
+                               candidates.VIA,
+                               candidates.REMARK
+                        FROM
+                        (
+                        SELECT 'SC' SOURCE_TYPE,
                                m.PERM_ID,
+                               d.ID DETAIL_ID,
                                NVL(TRIM(m.PERMNBR_ID), TRIM(m.PERMNBR)) PERMNBR_ID,
                                TO_CHAR(m.PERMDATE, 'YYYY-MM-DD') PERMDATE,
                                CASE WHEN NVL(TRIM(TO_CHAR(d.DAY1)), '0') = '0' THEN '.' ELSE '1' END ||
@@ -187,6 +212,57 @@ namespace prjApplication.Permission
                                   )
                               )
                           )
+                        UNION ALL
+
+                        SELECT 'NO' SOURCE_TYPE,
+                               m.PERM_ID,
+                               d.ID DETAIL_ID,
+                               NVL(TRIM(m.PERMNBR_ID), TRIM(m.PERMNBR)) PERMNBR_ID,
+                               TO_CHAR(m.PERMDATE, 'YYYY-MM-DD') PERMDATE,
+                               NVL(TRIM(d.DAYSFLIGHT), '') DAYLY,
+                               NVL(TRIM(TO_CHAR(m.VALIDHOURS)), '') VALIDDATE,
+                               CASE
+                                   WHEN d.MAX_DATE IS NOT NULL THEN
+                                       TO_CHAR(d.MAX_DATE, 'DD-MM-YYYY') || '->' ||
+                                       TO_CHAR(d.MAX_DATE, 'DD-MM-YYYY')
+                                   ELSE ''
+                               END VALIDDATEPER,
+                               TRIM(d.FLIGHTNBR) FLIGHTNBR,
+                               TRIM(d.FROM_AIRP) FROM_AIRP,
+                               TRIM(d.TO_AIRP) TO_AIRP,
+                               TRIM(d.ETD) ETD,
+                               TRIM(m.PERMTYPE) PERMTYPE,
+                               TRIM(m.FLIGHTTYPE) FTYPE,
+                               TRIM(m.OPER_ID) OPER_ID,
+                               TRIM(d.PURPOSE_ID) PURPOSE_ID,
+                               TRIM(c.MA) CRAFT,
+                               TRIM(d.VIA) VIA,
+                               TRIM(d.REMARK) REMARK
+                        FROM T_PERMMASTER_NO m
+                        JOIN T_PERMDETAIL_NO d ON d.PERM_ID = m.PERM_ID
+                        LEFT JOIN M_CRAFT_TYPE c ON c.CRAFT_ID = d.CRAFT_ID
+                        WHERE (:flightNbr IS NULL OR UPPER(TRIM(d.FLIGHTNBR)) = :flightNbr)
+                          AND (:fromAirp IS NULL OR UPPER(TRIM(d.FROM_AIRP)) LIKE '%' || :fromAirp || '%')
+                          AND (:toAirp IS NULL OR UPPER(TRIM(d.TO_AIRP)) LIKE '%' || :toAirp || '%')
+                          AND (:craft IS NULL OR UPPER(TRIM(c.MA)) LIKE '%' || :craft || '%')
+                          AND (:via IS NULL OR UPPER(TRIM(d.VIA)) LIKE '%' || :via || '%')
+                          AND
+                          (
+                              :useEtdFilter = 0
+                              OR LPAD(TRIM(d.ETD), 4, '0') BETWEEN :fromEtd AND :toEtd
+                          )
+                          AND (:flightType IS NULL OR UPPER(TRIM(m.FLIGHTTYPE)) = :flightType)
+                          AND (:permType IS NULL OR UPPER(TRIM(m.PERMTYPE)) = :permType)
+                          AND (:purpose IS NULL OR UPPER(TRIM(d.PURPOSE_ID)) = :purpose)
+                          AND (:remark IS NULL OR UPPER(TRIM(d.REMARK)) LIKE '%' || :remark || '%')
+                          AND
+                          (
+                              (:fromFlightDate IS NULL AND :toFlightDate IS NULL)
+                              OR TRUNC(NVL(d.MAX_DATE, m.PERMDATE))
+                                  BETWEEN NVL(:fromFlightDate, TRUNC(NVL(d.MAX_DATE, m.PERMDATE)))
+                                      AND NVL(:toFlightDate, TRUNC(NVL(d.MAX_DATE, m.PERMDATE)))
+                          )
+                        ) candidates
                     ) filtered
                     WHERE filtered.RNUM BETWEEN :firstRow AND :lastRow
                     ORDER BY filtered.RNUM";
@@ -224,6 +300,7 @@ namespace prjApplication.Permission
                             {
                                 RNUM = ReadInt64(reader, "RNUM"),
                                 RECORD_SUM = ReadInt64(reader, "RECORD_SUM"),
+                                SOURCE_TYPE = ReadString(reader, "SOURCE_TYPE"),
                                 PERM_ID = ReadInt64(reader, "PERM_ID"),
                                 PERMNBR_ID = ReadString(reader, "PERMNBR_ID"),
                                 PERMDATE = ReadString(reader, "PERMDATE"),
