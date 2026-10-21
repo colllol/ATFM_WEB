@@ -2932,6 +2932,7 @@
             var $lis = $('tr[data-isInsert="true"]');
             if ($lis.length == 0) { alert('No Insert.'); return; };            
             var c = 0;
+            var insertErrors = [];
             $.each($lis, function (a, b) {
                 var _ata = "", _atd = "", _eta = "", _etd = "", _eobt = "",_soper="";
 
@@ -2945,16 +2946,16 @@
                 {
                     if (_ataorg.length < 6)
                     {
-                        alert('ATA must input 6 character !');
-                        return;
+                        insertErrors.push((_oper || 'Chuyến bay') + ': ATA phải đủ 6 ký tự.');
+                        return true;
                     }
                 }
                 if(parseInt(_atdorg)>0)
                 {
                     if (_atdorg.length < 6)
                     {
-                        alert('ATD must input 6 character !');
-                        return;
+                        insertErrors.push((_oper || 'Chuyến bay') + ': ATD phải đủ 6 ký tự.');
+                        return true;
                     }
                 }
 
@@ -3032,12 +3033,48 @@
                     method: "PUT",
                     url: urlApi + "api/DayFlights/InsertManual_GoingOn",                    
                     data: _obj,
-                }).always(function (data) {
-                    if (data.Code != -1) c++;
+                }).done(function (data) {
+                    var resultCode = data && data.Code != null ? String(data.Code) : '';
+                    if (resultCode !== '' && resultCode !== '-1' && resultCode !== '-99') {
+                        c++;
+                    } else {
+                        insertErrors.push((_obj.FLIGHTNBR || 'Chuyến bay') + ': ' + describeInsertError(data));
+                    }
+                }).fail(function (xhr, status, error) {
+                    insertErrors.push((_obj.FLIGHTNBR || 'Chuyến bay') + ': ' + describeInsertError(xhr, status, error));
                 });
             });
-            alert('Insert sussess: ' + c + '/' + $lis.length);            
+            var message = 'Đã thêm thành công ' + c + '/' + $lis.length + ' chuyến bay.';
+            if (insertErrors.length) {
+                message += '\n\nKhông thêm được ' + insertErrors.length + ' chuyến:';
+                $.each(insertErrors.slice(0, 10), function (index, detail) {
+                    message += '\n- ' + detail;
+                });
+                if (insertErrors.length > 10) message += '\n- ... còn ' + (insertErrors.length - 10) + ' lỗi khác.';
+            }
+            alert(message);
             btnSearch_Onclick();
+        }
+
+        function describeInsertError(response, status, error) {
+            var payload = response;
+            if (response && response.responseJSON) {
+                payload = response.responseJSON;
+            } else if (response && response.responseText) {
+                try { payload = JSON.parse(response.responseText); } catch (ignore) { payload = null; }
+            }
+            if (payload && (payload.Message || payload.ErrorMessage || payload.ExceptionMessage || payload.Detail))
+                return payload.Message || payload.ErrorMessage || payload.ExceptionMessage || payload.Detail;
+            if (payload && payload.Errors) {
+                try { return JSON.stringify(payload.Errors); } catch (ignoreErrors) { }
+            }
+            if (payload && payload.Code != null)
+                return 'API trả mã lỗi ' + payload.Code + (payload.Message ? ': ' + payload.Message : '.');
+            if (response && response.status)
+                return 'Lỗi HTTP ' + response.status + (response.statusText ? ' (' + response.statusText + ')' : '')
+                    + (error ? ': ' + error : '');
+            if (status || error) return (status || 'API error') + (error ? ': ' + error : '');
+            return 'API không trả chi tiết lỗi.';
         }
        function UpdateInfosFlight()
        {
