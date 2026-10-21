@@ -11,6 +11,7 @@ using Newtonsoft.Json.Converters;
 using System.Web.Script.Serialization;
 using System.Configuration;
 using System.Globalization;
+using System.Text;
 using Oracle.ManagedDataAccess.Client;
 
 namespace prjApplication.Day_Flights
@@ -519,7 +520,57 @@ namespace prjApplication.Day_Flights
             _i = obj.RowStart;
 
             DataTable dt = new DayFlightsDAL().GetTableWithAdvancedValueSearch(obj);
-            return RenderGrdSource(dt);
+            return RenderAdvancedSearchRows(dt);
+        }
+
+        private static string AdvancedSearchCell(DataRow row, string columnName)
+        {
+            if (row == null || !row.Table.Columns.Contains(columnName) || row.IsNull(columnName))
+                return String.Empty;
+
+            object value = row[columnName];
+            if (columnName == "FLIGHTDATE" && value is DateTime)
+                return HttpUtility.HtmlEncode(((DateTime)value).ToString("dd/MM/yyyy"));
+
+            return HttpUtility.HtmlEncode(Convert.ToString(value, CultureInfo.InvariantCulture));
+        }
+
+        private static string RenderAdvancedSearchRows(DataTable dt)
+        {
+            int total = 0;
+            var html = new StringBuilder();
+            if (dt != null && dt.Rows.Count > 0)
+            {
+                if (dt.Columns.Contains("SUMRECORD") && !dt.Rows[0].IsNull("SUMRECORD"))
+                    Int32.TryParse(Convert.ToString(dt.Rows[0]["SUMRECORD"], CultureInfo.InvariantCulture), out total);
+
+                foreach (DataRow row in dt.Rows)
+                {
+                    string rowNumber = dt.Columns.Contains("RNUM")
+                        ? AdvancedSearchCell(row, "RNUM")
+                        : String.Empty;
+                    html.Append("<tr data-row-number='").Append(rowNumber).Append("'>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "PERMNBR")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "FLIGHTDATE")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "FLIGHTNBR")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "REGISTRATION")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "FROM_AIRP")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "TO_AIRP")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "ETD")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "ETA")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "ATD")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "ATA")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "ROUTE")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "ROUTE_TT")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "CRAFT_T")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "CRAFT_TYPE")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "PURPOSE")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "REMARK")).Append("</td>")
+                        .Append("</tr>");
+                }
+            }
+
+            return html.Append("&&&&").Append(total.ToString(CultureInfo.InvariantCulture)).ToString();
         }
         private string btnSearchExpot_Onclick(string thamso)
         {

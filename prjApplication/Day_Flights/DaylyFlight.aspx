@@ -425,6 +425,11 @@
             border: 1px solid #c9dbea;
             border-radius: 4px;
         }
+        .advanced-results { margin-top: 18px; border-top: 1px solid #d7e2ec; padding-top: 12px; }
+        .advanced-results-scroll { max-height: 300px; overflow: auto; border: 1px solid #c9dbea; }
+        .advanced-results table { width: max-content; min-width: 100%; margin: 0; white-space: nowrap; }
+        .advanced-results th { position: sticky; top: 0; z-index: 2; background: #337eae; color: #fff; }
+        .advanced-results td, .advanced-results th { padding: 6px 8px !important; }
         @media (max-width: 767px) {
             .advanced-search-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
         }
@@ -1920,6 +1925,20 @@
                         <div><label for="advPurpose">PURPOSE</label><input id="advPurpose" type="text" /></div>
                         <div><label for="advRemark">REMARK</label><input id="advRemark" type="text" /></div>
                     </div>
+                    <div class="advanced-results">
+                        <div id="advResultsSummary" class="text-muted" style="margin-bottom:8px">Nhập điều kiện và chọn Tìm kiếm để xem kết quả.</div>
+                        <div id="advResultsScroll" class="advanced-results-scroll">
+                            <table class="table table-bordered table-condensed">
+                                <thead><tr>
+                                    <th>PERM</th><th>FLIGHT DATE</th><th>CALLSIGN</th><th>REGIS</th>
+                                    <th>FROM</th><th>TO</th><th>ETD</th><th>ETA</th><th>ATD</th><th>ATA</th>
+                                    <th>ROUTE</th><th>ROUTE_FPL</th><th>CRAFT_T</th><th>CRAFT_P</th><th>PURPOSE</th><th>REMARK</th>
+                                </tr></thead>
+                                <tbody id="advResultsBody"></tbody>
+                            </table>
+                        </div>
+                        <button id="btnAdvLoadMore" type="button" class="btn btn-default btn-sm" style="display:none;margin-top:8px">Tải thêm kết quả</button>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" onclick="clearAdvancedSearch()">Xóa điều kiện</button>
@@ -2048,6 +2067,10 @@
         var isSroll = false;
         var isAdvancedSearch = false;
         var advancedSearchState = null;
+        var advancedRowsLoaded = 0;
+        var advancedTotalRows = 0;
+        var advancedScrollPending = false;
+        var advancedAppendPending = false;
         var isScrollRequestPending = false;
         var hasMoreScrollData = true;
         var timeRefresh = 20;
@@ -2181,7 +2204,27 @@
                 generate_excel(resulf);
 				
             }
-            if (context == 'btnSearch_Onclick' || context == 'btnAdvancedSearch_Onclick') {
+            if (context == 'btnAdvancedSearch_Onclick') {
+                var advancedResponse = (resulf || '').split('&&&&');
+                var advancedRows = advancedResponse[0] || '';
+                var loadedCount = $('<table><tbody>' + advancedRows + '</tbody></table>').find('tr').length;
+                advancedTotalRows = parseInt(advancedResponse[1], 10) || 0;
+                if (advancedAppendPending) {
+                    $('#advResultsBody').append(advancedRows);
+                    advancedRowsLoaded += loadedCount;
+                } else {
+                    $('#advResultsBody').html(advancedRows);
+                    advancedRowsLoaded = loadedCount;
+                    $('#advResultsScroll').scrollTop(0);
+                }
+                $('#advResultsSummary').text('Kết quả: ' + advancedTotalRows
+                    + (advancedTotalRows > 0 ? ' bản ghi (đã tải ' + advancedRowsLoaded + ')' : ' bản ghi'));
+                $('#btnAdvLoadMore').toggle(advancedRowsLoaded < advancedTotalRows);
+                advancedAppendPending = false;
+                advancedScrollPending = false;
+                return;
+            }
+            if (context == 'btnSearch_Onclick') {
                 var array = resulf.split('&&&&');
 
                 //alert(array[1])
@@ -2259,7 +2302,15 @@
 	        hasMoreScrollData = true;
 	    isSearch = true;
             if (isSearch) {
-                preLoadData();
+                if (isAdvancedSearch) {
+                    advancedRowsLoaded = 0;
+                    advancedTotalRows = 0;
+                    advancedAppendPending = false;
+                    $('#advResultsBody').empty();
+                    $('#advResultsSummary').text('Đang tìm kiếm...');
+                } else {
+                    preLoadData();
+                }
                 GetArgWithPostBack(JSON.stringify(getValueSearchDaylyFlight()) + phanCachArg
     + requestContext, requestContext);
             }
@@ -2269,6 +2320,11 @@
         function openAdvancedSearch() {
             var $modal = $('#popAdvancedSearch');
             if (!$modal.parent().is('body')) $modal.appendTo(document.body);
+            $modal.off('hidden.bs.modal.advancedSearch').on('hidden.bs.modal.advancedSearch', function () {
+                isAdvancedSearch = false;
+                advancedScrollPending = false;
+                advancedAppendPending = false;
+            });
             var today = new Date();
             var localToday = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2)
                 + '-' + ('0' + today.getDate()).slice(-2);
@@ -2281,8 +2337,11 @@
             $('#popAdvancedSearch input').val('');
             isAdvancedSearch = false;
             advancedSearchState = null;
-            $('#popAdvancedSearch').modal('hide');
-            btnSearch_Onclick();
+            advancedRowsLoaded = 0;
+            advancedTotalRows = 0;
+            $('#advResultsBody').empty();
+            $('#btnAdvLoadMore').hide();
+            $('#advResultsSummary').text('Nhập điều kiện và chọn Tìm kiếm để xem kết quả.');
         }
 
         function submitAdvancedSearch() {
@@ -2323,7 +2382,6 @@
                 RowFinish: parseInt(ddlPageSize.value, 10) || 50
             };
             isAdvancedSearch = true;
-            $('#popAdvancedSearch').modal('hide');
             btnSearch_Onclick();
         }
         function btnExport_Onclick() {
@@ -3181,7 +3239,30 @@
 
     </script>
     <script>
+        function loadMoreAdvancedSearch() {
+            if (!isAdvancedSearch || !advancedSearchState || advancedScrollPending
+                || advancedRowsLoaded >= advancedTotalRows) return;
+
+            advancedScrollPending = true;
+            advancedAppendPending = true;
+            var request = $.extend({}, advancedSearchState);
+            request.RowStart = advancedRowsLoaded + 1;
+            var pageSize = parseInt(advancedSearchState.RowFinish, 10) || 50;
+            request.RowFinish = request.RowStart + pageSize - 1;
+            GetArgWithPostBack(JSON.stringify(request) + phanCachArg + 'btnAdvancedSearch_Onclick',
+                'btnAdvancedSearch_Onclick');
+        }
+
         $(function () {
+            $('#advResultsScroll').off('scroll.advancedLoadMore').on('scroll.advancedLoadMore', function () {
+                var element = this;
+                var distanceToBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+                if (!isAdvancedSearch || advancedScrollPending || advancedRowsLoaded >= advancedTotalRows
+                    || distanceToBottom > 40) return;
+                loadMoreAdvancedSearch();
+            });
+            $('#btnAdvLoadMore').off('click.advancedLoadMore').on('click.advancedLoadMore', loadMoreAdvancedSearch);
+
             var $tableScroll = $('#table-container > .table-responsive');
             $tableScroll.off('scroll.daylyLoadMore').on('scroll.daylyLoadMore', function () {
                 var scrollElement = this;
