@@ -418,7 +418,8 @@
             font-size: 12px;
             font-weight: 600;
         }
-        .advanced-search-grid input {
+        .advanced-search-grid input,
+        .advanced-search-grid select {
             width: 100%;
             height: 34px;
             padding: 6px 9px;
@@ -1909,6 +1910,7 @@
                     <div class="advanced-search-grid">
                         <div><label for="advStartDate">Từ ngày</label><input id="advStartDate" type="date" /></div>
                         <div><label for="advFinishDate">Đến ngày</label><input id="advFinishDate" type="date" /></div>
+                        <div><label for="advFlightType">OPER</label><select id="advFlightType"><option value="0">-All-</option><option value="QN">OPER QN</option><option value="QT">OPER QT</option></select></div>
                         <div><label for="advPerm">PERM</label><input id="advPerm" type="text" /></div>
                         <div><label for="advRegis">REGIS</label><input id="advRegis" type="text" /></div>
                         <div><label for="advCallsign">CallSign</label><input id="advCallsign" type="text" /></div>
@@ -1943,6 +1945,7 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-default" onclick="clearAdvancedSearch()">Xóa điều kiện</button>
                     <button type="button" class="btn btn-primary" onclick="submitAdvancedSearch()"><i class="glyphicon glyphicon-search"></i> Tìm kiếm</button>
+                    <button id="btnAdvancedExport" type="button" class="btn btn-success" onclick="exportAdvancedSearch()"><i class="glyphicon glyphicon-export"></i> Xuất Excel</button>
                     <button type="button" class="btn btn-default" data-dismiss="modal">Đóng</button>
                 </div>
             </div>
@@ -2209,6 +2212,7 @@
                     $('#advResultsBody').empty();
                     $('#advResultsSummary').text('Lỗi khi gọi thủ tục tìm kiếm nâng cao. Kiểm tra procedure/package trên Oracle và nhật ký API.');
                     $('#btnAdvLoadMore').hide();
+                    $('#btnAdvancedExport').prop('disabled', false);
                     advancedAppendPending = false;
                     advancedScrollPending = false;
                     return;
@@ -2230,6 +2234,15 @@
                 $('#btnAdvLoadMore').toggle(advancedRowsLoaded < advancedTotalRows);
                 advancedAppendPending = false;
                 advancedScrollPending = false;
+                return;
+            }
+            if (context == 'btnAdvancedExport_Onclick') {
+                $('#btnAdvancedExport').prop('disabled', false);
+                if ((resulf || '').indexOf('__API_ERROR__') === 0) {
+                    alert('Không thể xuất Excel: API tìm kiếm nâng cao đang lỗi.');
+                    return;
+                }
+                downloadAdvancedExcel(resulf || '');
                 return;
             }
             if (context == 'btnSearch_Onclick') {
@@ -2338,11 +2351,13 @@
                 + '-' + ('0' + today.getDate()).slice(-2);
             if (!$('#advStartDate').val()) $('#advStartDate').val(localToday);
             if (!$('#advFinishDate').val()) $('#advFinishDate').val(localToday);
+            $('#advFlightType').val($('#ddlSelect').val() || '0');
             $modal.modal({ backdrop: true, keyboard: true, show: true });
         }
 
         function clearAdvancedSearch() {
             $('#popAdvancedSearch input').val('');
+            $('#advFlightType').val('0');
             isAdvancedSearch = false;
             advancedSearchState = null;
             advancedRowsLoaded = 0;
@@ -2384,13 +2399,34 @@
                 PURPOSE: $.trim($('#advPurpose').val()),
                 REMARK: $.trim($('#advRemark').val()),
                 PERMTYPE: $('#ddlPERMTYPE').val(),
-                FLIGHT_TYPE: $('#ddlSelect').val(),
+                FLIGHT_TYPE: $('#advFlightType').val(),
                 STT: parseInt($('#ddlExport').val(), 10),
                 RowStart: 1,
                 RowFinish: parseInt(ddlPageSize.value, 10) || 50
             };
             isAdvancedSearch = true;
             btnSearch_Onclick();
+        }
+        function exportAdvancedSearch() {
+            if (!advancedSearchState) {
+                alert('Vui lòng tìm kiếm trước khi xuất Excel.');
+                return;
+            }
+            $('#btnAdvancedExport').prop('disabled', true);
+            var request = $.extend({}, advancedSearchState, { RowStart: 1, RowFinish: 100000 });
+            GetArgWithPostBack(JSON.stringify(request) + phanCachArg + 'btnAdvancedExport_Onclick', 'btnAdvancedExport_Onclick');
+        }
+        function downloadAdvancedExcel(html) {
+            var blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+            var url = window.URL.createObjectURL(blob);
+            var link = document.createElement('a');
+            link.href = url;
+            link.download = 'DayFlight_AdvancedSearch_' + new Date().toISOString().slice(0, 10) + '.xls';
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 2000);
         }
         function btnExport_Onclick() {
              GetArgWithPostBack(JSON.stringify(getValueSearchDaylyFlight()) + phanCachArg

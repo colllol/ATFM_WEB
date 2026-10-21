@@ -65,6 +65,9 @@ namespace prjApplication.Day_Flights
                 case "btnAdvancedSearch_Onclick":
                     kq = btnAdvancedSearch_Onclick(_arg[0]);
                     break;
+                case "btnAdvancedExport_Onclick":
+                    kq = btnAdvancedExport_Onclick(_arg[0]);
+                    break;
                 case "LoadGrdSourceScroll":
                     kq = LoadGrdSourceScroll(_arg[0]);
                     break;                                  
@@ -523,6 +526,30 @@ namespace prjApplication.Day_Flights
             if (dt == null)
                 return "__API_ERROR__&&&&0";
             return RenderAdvancedSearchRows(dt);
+        }
+
+        private string btnAdvancedExport_Onclick(string thamso)
+        {
+            var obj = Newtonsoft.Json.JsonConvert.DeserializeObject<clsDaylyFlightAdvancedSearch>(thamso);
+            if (obj == null || !obj.STARTDATE.HasValue || !obj.FINISHDATE.HasValue
+                || obj.STARTDATE.Value.Date > obj.FINISHDATE.Value.Date)
+                return "__API_ERROR__";
+
+            obj.RowStart = 1;
+            obj.RowFinish = 100000;
+            DataTable dt = new DayFlightsDAL().GetTableWithAdvancedValueSearch(obj);
+            if (dt == null)
+                return "__API_ERROR__";
+
+            string rowsAndCount = RenderAdvancedSearchRows(dt);
+            int separator = rowsAndCount.LastIndexOf("&&&&", StringComparison.Ordinal);
+            string rows = separator >= 0 ? rowsAndCount.Substring(0, separator) : rowsAndCount;
+            var html = new StringBuilder("<html><head><meta charset='utf-8'></head><body><table border='1'><thead><tr>");
+            string[] headers = { "PERM", "FLIGHT DATE", "CALLSIGN", "REGIS", "FROM", "TO", "ETD", "ETA", "ATD", "ATA", "ROUTE", "ROUTE_FPL", "CRAFT_T", "CRAFT_P", "PURPOSE", "REMARK" };
+            foreach (string header in headers)
+                html.Append("<th>").Append(HttpUtility.HtmlEncode(header)).Append("</th>");
+            html.Append("</tr></thead><tbody>").Append(rows).Append("</tbody></table></body></html>");
+            return html.ToString();
         }
 
         private static string AdvancedSearchCell(DataRow row, string columnName)
