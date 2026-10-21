@@ -26,13 +26,32 @@ DECLARE
     END;
 
     FUNCTION insert_before_end(p_source CLOB, p_add CLOB) RETURN CLOB IS
-        v_pos    PLS_INTEGER;
+        v_pos    PLS_INTEGER := 0;
         v_result CLOB;
+
+        FUNCTION last_match(p_pattern VARCHAR2) RETURN PLS_INTEGER IS
+            v_search PLS_INTEGER := 1;
+            v_found  PLS_INTEGER;
+            v_last   PLS_INTEGER := 0;
+        BEGIN
+            LOOP
+                v_found := DBMS_LOB.INSTR(p_source, p_pattern, v_search);
+                EXIT WHEN v_found = 0;
+                v_last := v_found;
+                v_search := v_found + LENGTH(p_pattern);
+            END LOOP;
+            RETURN v_last;
+        END;
     BEGIN
-        v_pos := DBMS_LOB.INSTR(UPPER(p_source), c_end_marker);
+        v_pos := GREATEST(
+            last_match(c_end_marker),
+            last_match('END;'),
+            last_match('end;'),
+            last_match('End;')
+        );
         IF v_pos = 0 THEN
             RAISE_APPLICATION_ERROR(-20941,
-                'Khong tim thay marker ' || c_end_marker || ' trong package DDL.');
+                'Khong tim thay cau ket thuc package (END;) trong package DDL.');
         END IF;
 
         DBMS_LOB.CREATETEMPORARY(v_result, TRUE);
@@ -61,17 +80,32 @@ DECLARE
                 RAISE;
         END;
     END;
-BEGIN
-    DBMS_METADATA.SET_TRANSFORM_PARAM(
-        DBMS_METADATA.SESSION_TRANSFORM,
-        'SQLTERMINATOR',
-        FALSE
-    );
 
-    SELECT DBMS_METADATA.GET_DDL('PACKAGE', c_package_name, USER),
-           DBMS_METADATA.GET_DDL('PACKAGE_BODY', c_package_name, USER)
-      INTO v_spec_old, v_body_old
-      FROM DUAL;
+    PROCEDURE get_package_source(p_type VARCHAR2, p_ddl OUT CLOB) IS
+        v_lines PLS_INTEGER := 0;
+    BEGIN
+        DBMS_LOB.CREATETEMPORARY(p_ddl, TRUE);
+        DBMS_LOB.APPEND(p_ddl, TO_CLOB('CREATE OR REPLACE ' || CHR(10)));
+        FOR r IN (
+            SELECT TEXT
+              FROM USER_SOURCE
+             WHERE NAME = c_package_name
+               AND TYPE = p_type
+             ORDER BY LINE
+        ) LOOP
+            DBMS_LOB.APPEND(p_ddl, TO_CLOB(r.TEXT));
+            v_lines := v_lines + 1;
+        END LOOP;
+        IF v_lines = 0 THEN
+            RAISE_APPLICATION_ERROR(-20945,
+                'Khong doc duoc source ' || p_type || ' cua ' || c_package_name);
+        END IF;
+    END;
+BEGIN
+    -- USER_SOURCE tach rieng PACKAGE va PACKAGE BODY. GET_DDL trong mot so
+    -- moi truong tra DDL gom ca hai, khong an toan de chen procedure vao spec.
+    get_package_source('PACKAGE', v_spec_old);
+    get_package_source('PACKAGE BODY', v_body_old);
 
     IF DBMS_LOB.INSTR(UPPER(v_spec_old), 'GETDAYLYFLIGHT_GETALL_ADV') > 0
        OR DBMS_LOB.INSTR(UPPER(v_body_old), 'GETDAYLYFLIGHT_GETALL_ADV') > 0 THEN

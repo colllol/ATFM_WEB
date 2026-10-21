@@ -2205,6 +2205,14 @@
 				
             }
             if (context == 'btnAdvancedSearch_Onclick') {
+                if ((resulf || '').indexOf('__API_ERROR__') === 0) {
+                    $('#advResultsBody').empty();
+                    $('#advResultsSummary').text('Lỗi khi gọi thủ tục tìm kiếm nâng cao. Kiểm tra procedure/package trên Oracle và nhật ký API.');
+                    $('#btnAdvLoadMore').hide();
+                    advancedAppendPending = false;
+                    advancedScrollPending = false;
+                    return;
+                }
                 var advancedResponse = (resulf || '').split('&&&&');
                 var advancedRows = advancedResponse[0] || '';
                 var loadedCount = $('<table><tbody>' + advancedRows + '</tbody></table>').find('tr').length;

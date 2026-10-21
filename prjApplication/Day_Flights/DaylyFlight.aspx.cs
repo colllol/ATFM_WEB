@@ -520,6 +520,8 @@ namespace prjApplication.Day_Flights
             _i = obj.RowStart;
 
             DataTable dt = new DayFlightsDAL().GetTableWithAdvancedValueSearch(obj);
+            if (dt == null)
+                return "__API_ERROR__&&&&0";
             return RenderAdvancedSearchRows(dt);
         }
 
