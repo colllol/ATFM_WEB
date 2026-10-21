@@ -20,6 +20,10 @@ namespace prjApplication.Day_Flights
     {
         protected string _phanCach = "::::";
         protected string _phanCachArg = "_____";
+        protected string ApiBaseUrl
+        {
+            get { return ConfigurationManager.AppSettings["ApplicationPath.API"] ?? string.Empty; }
+        }
 
         protected int _i = 1;
         /// <summary>
