@@ -401,6 +401,8 @@
             z-index: 2060 !important;
         }
         .modal-backdrop { z-index: 2050 !important; }
+        #popFlightInfoExtension.advanced-over-search { z-index: 2080 !important; }
+        .modal-backdrop.advanced-detail-backdrop { z-index: 2070 !important; }
         #popAdvancedSearch .modal-dialog {
             position: relative;
             width: min(980px, calc(100vw - 30px));
@@ -2288,7 +2290,21 @@
                 $('#txtContentMessage').val($('#txtContentMessage').val().replace(/<br>/gi,
     '\n'));
                 $('#divExcuteScript').html('');
-                $('#popFlightInfoExtension').modal('show');
+                var $flightInfoModal = $('#popFlightInfoExtension');
+                var $advancedModal = $('#popAdvancedSearch');
+                if (!$flightInfoModal.parent().is('body')) $flightInfoModal.appendTo(document.body);
+                if ($advancedModal.hasClass('in')) {
+                    $flightInfoModal.addClass('advanced-over-search');
+                    $flightInfoModal.off('shown.bs.modal.advancedLayer').on('shown.bs.modal.advancedLayer', function () {
+                        if ($('#popAdvancedSearch').hasClass('in'))
+                            $('.modal-backdrop').last().addClass('advanced-detail-backdrop');
+                    });
+                    $flightInfoModal.off('hidden.bs.modal.advancedLayer').on('hidden.bs.modal.advancedLayer', function () {
+                        $flightInfoModal.removeClass('advanced-over-search');
+                        $('.modal-backdrop.advanced-detail-backdrop').removeClass('advanced-detail-backdrop');
+                    });
+                }
+                $flightInfoModal.modal('show');
                 $('#tblPermission tbody tr td').each(function () {
                     var $el = $(this);
                     if ($($el).text() == 'null')
