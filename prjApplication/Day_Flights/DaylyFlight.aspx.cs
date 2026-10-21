@@ -431,7 +431,8 @@ namespace prjApplication.Day_Flights
             var obj = Newtonsoft.Json.JsonConvert.DeserializeObject<clsDaylyFlightSearch>(thamso, dateTimeConverter);
             if (obj == null) return string.Empty;
             SetSelectedFlightDate(obj);
-            if (obj.RowStart > 0) _i = obj.RowStart;
+            if (obj.RowStart.HasValue && obj.RowStart.Value > 0 && obj.RowStart.Value <= int.MaxValue)
+                _i = (int)obj.RowStart.Value;
             DataTable dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
             return RenderGrdSource(dt);
         }
