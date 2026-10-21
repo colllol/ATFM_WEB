@@ -406,6 +406,7 @@
             width: min(980px, calc(100vw - 30px));
             margin: 30px auto;
         }
+        #popAdvancedSearch .datepicker-dropdown { z-index: 2070 !important; }
         .advanced-search-grid {
             display: grid;
             grid-template-columns: repeat(5, minmax(120px, 1fr));
@@ -1908,8 +1909,8 @@
                 </div>
                 <div class="modal-body">
                     <div class="advanced-search-grid">
-                        <div><label for="advStartDate">Từ ngày</label><input id="advStartDate" type="date" /></div>
-                        <div><label for="advFinishDate">Đến ngày</label><input id="advFinishDate" type="date" /></div>
+                        <div><label for="advStartDate">Từ ngày</label><input id="advStartDate" type="text" maxlength="10" placeholder="dd/mm/yyyy" autocomplete="off" /></div>
+                        <div><label for="advFinishDate">Đến ngày</label><input id="advFinishDate" type="text" maxlength="10" placeholder="dd/mm/yyyy" autocomplete="off" /></div>
                         <div><label for="advFlightType">OPER</label><select id="advFlightType"><option value="0">-All-</option><option value="QN">OPER QN</option><option value="QT">OPER QT</option></select></div>
                         <div><label for="advPermType">PERMTYPE</label><select id="advPermType"><option value="">All</option><option value="LD">LD</option><option value="O/F">OF</option></select></div>
                         <div><label for="advPerm">PERM</label><input id="advPerm" type="text" /></div>
@@ -2347,9 +2348,15 @@
                 advancedScrollPending = false;
                 advancedAppendPending = false;
             });
+            $('#advStartDate, #advFinishDate').datepicker({
+                format: 'dd/mm/yyyy',
+                autoclose: true,
+                todayHighlight: true,
+                container: '#popAdvancedSearch'
+            });
             var today = new Date();
-            var localToday = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2)
-                + '-' + ('0' + today.getDate()).slice(-2);
+            var localToday = ('0' + today.getDate()).slice(-2) + '/'
+                + ('0' + (today.getMonth() + 1)).slice(-2) + '/' + today.getFullYear();
             if (!$('#advStartDate').val()) $('#advStartDate').val(localToday);
             if (!$('#advFinishDate').val()) $('#advFinishDate').val(localToday);
             $('#advFlightType').val($('#ddlSelect').val() || '0');
@@ -2371,21 +2378,21 @@
         }
 
         function submitAdvancedSearch() {
-            var startDate = $('#advStartDate').val();
-            var finishDate = $('#advFinishDate').val();
+            var startDate = parseAdvancedDate($('#advStartDate').val());
+            var finishDate = parseAdvancedDate($('#advFinishDate').val());
             if (!startDate || !finishDate) {
-                alert('Vui lòng nhập Từ ngày và Đến ngày.');
+                alert('Vui lòng nhập ngày đúng định dạng dd/mm/yyyy.');
                 return;
             }
-            if (startDate > finishDate) {
+            if (startDate.getTime() > finishDate.getTime()) {
                 alert('Từ ngày không được lớn hơn Đến ngày.');
                 return;
             }
 
             advancedSearchState = {
                 ADVANCED: true,
-                STARTDATE: startDate,
-                FINISHDATE: finishDate,
+                STARTDATE: formatAdvancedDateIso(startDate),
+                FINISHDATE: formatAdvancedDateIso(finishDate),
                 PERMNBR: $.trim($('#advPerm').val()),
                 REGISTRATION: $.trim($('#advRegis').val()),
                 FLIGHTNBR: $.trim($('#advCallsign').val()),
@@ -2409,6 +2416,18 @@
             };
             isAdvancedSearch = true;
             btnSearch_Onclick();
+        }
+        function parseAdvancedDate(value) {
+            var match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec($.trim(value || ''));
+            if (!match) return null;
+            var day = parseInt(match[1], 10), month = parseInt(match[2], 10), year = parseInt(match[3], 10);
+            var date = new Date(year, month - 1, day);
+            return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+                ? date : null;
+        }
+        function formatAdvancedDateIso(date) {
+            return date.getFullYear() + '-' + ('0' + (date.getMonth() + 1)).slice(-2)
+                + '-' + ('0' + date.getDate()).slice(-2);
         }
         function exportAdvancedSearch() {
             if (!advancedSearchState) {

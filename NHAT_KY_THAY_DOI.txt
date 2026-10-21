@@ -2087,3 +2087,4 @@ Quy ước:
 2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx; prjApplication/Day_Flights/DaylyFlight.aspx.cs | Hien thi thong bao loi API tim kiem nang cao rieng, khong nham loi backend thanh ket qua 0 ban ghi.
 2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx; prjApplication/Day_Flights/DaylyFlight.aspx.cs | Them bo loc OPER (All/QN/QT) vao tim kiem nang cao va nut xuat Excel canh nut tim kiem; xuat toan bo ket qua theo dieu kien popup, khong gioi han trong so dong dang hien thi.
 2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx | Them bo loc PERMTYPE rieng trong popup tim kiem nang cao voi cac lua chon All, LD, OF; gia tri duoc truyen vao procedure loc.
+2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx | Co dinh hai truong ngay trong popup tim kiem nang cao theo dd/MM/yyyy, them datepicker cung dinh dang va kiem tra ngay hop le/khoang ngay truoc khi gui API.
