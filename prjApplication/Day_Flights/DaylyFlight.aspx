@@ -428,6 +428,7 @@
             border-radius: 4px;
         }
         .advanced-results { margin-top: 18px; border-top: 1px solid #d7e2ec; padding-top: 12px; }
+        .advanced-search-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
         .advanced-results-scroll { max-height: 300px; overflow: auto; border: 1px solid #c9dbea; }
         .advanced-results table { width: max-content; min-width: 100%; margin: 0; white-space: nowrap; }
         .advanced-results th { position: sticky; top: 0; z-index: 2; background: #337eae; color: #fff; }
@@ -1929,6 +1930,12 @@
                         <div><label for="advPurpose">PURPOSE</label><input id="advPurpose" type="text" /></div>
                         <div><label for="advRemark">REMARK</label><input id="advRemark" type="text" /></div>
                     </div>
+                    <div class="advanced-search-actions">
+                        <button type="button" class="btn btn-default" onclick="clearAdvancedSearch()">Xóa điều kiện</button>
+                        <button type="button" class="btn btn-primary" onclick="submitAdvancedSearch()"><i class="glyphicon glyphicon-search"></i> Tìm kiếm</button>
+                        <button id="btnAdvancedExport" type="button" class="btn btn-success" onclick="exportAdvancedSearch()"><i class="glyphicon glyphicon-export"></i> Xuất Excel</button>
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Đóng</button>
+                    </div>
                     <div class="advanced-results">
                         <div id="advResultsSummary" class="text-muted" style="margin-bottom:8px">Nhập điều kiện và chọn Tìm kiếm để xem kết quả.</div>
                         <div id="advResultsScroll" class="advanced-results-scroll">
@@ -1943,12 +1950,6 @@
                         </div>
                         <button id="btnAdvLoadMore" type="button" class="btn btn-default btn-sm" style="display:none;margin-top:8px">Tải thêm kết quả</button>
                     </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default" onclick="clearAdvancedSearch()">Xóa điều kiện</button>
-                    <button type="button" class="btn btn-primary" onclick="submitAdvancedSearch()"><i class="glyphicon glyphicon-search"></i> Tìm kiếm</button>
-                    <button id="btnAdvancedExport" type="button" class="btn btn-success" onclick="exportAdvancedSearch()"><i class="glyphicon glyphicon-export"></i> Xuất Excel</button>
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Đóng</button>
                 </div>
             </div>
         </div>
