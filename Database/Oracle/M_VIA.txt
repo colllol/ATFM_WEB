@@ -1,0 +1,250 @@
+HUONG DAN DONG BO DU LIEU M_VIA
+===============================
+
+Muc dich va pham vi
+-------------------
+M_VIA la bang danh muc. Dong bo toan bo du lieu M_VIA tu Oracle 12c nguon
+sang Oracle 19c dich (service PDBORCL), khong ap dung dieu kien theo ngay.
+
+CANH BAO VE KHOA NGOAI, TRIGGER VA KHOA
+---------------------------------------
+M_VIA co the duoc bang nghiep vu tham chieu. Khong TRUNCATE, DELETE toan bo
+hoac tat khoa ngoai khi chua kiem tra quan he tham chieu o Muc 1. Trigger DML
+tren M_VIA phai duoc luu trang thai va tat truoc khi xoa/import; sau doi soat
+chi bat lai cac trigger von ENABLE. Khong tat primary key/unique constraint.
+
+Quy trinh import truc tiep o Muc 4 chi dung khi khong co khoa ngoai dang
+ENABLE tham chieu M_VIA, hoac khi da co ke hoach chuyen doi cac bang con duoc
+phe duyet. Neu co khoa ngoai tham chieu, dung staging o Muc 5 de doi chieu va
+xu ly theo pham vi duoc phe duyet.
+
+1. KIEM TRA TREN DB DICH
+------------------------
+Ket noi DB dich:
+
+  sqlplus ATFM@//db19:1521/PDBORCL
+
+Xac nhan DB/schema, thong tin bang va so dong hien co:
+
+  SELECT SYS_CONTEXT('USERENV', 'DB_NAME') AS db_name,
+         SYS_CONTEXT('USERENV', 'SERVICE_NAME') AS service_name,
+         SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS current_schema
+  FROM dual;
+
+  SELECT COUNT(*) AS target_rows FROM M_VIA;
+
+  SELECT column_id, column_name, data_type, data_length,
+         data_precision, data_scale, nullable
+  FROM user_tab_columns
+  WHERE table_name = 'M_VIA'
+  ORDER BY column_id;
+
+Kiem tra primary key/unique va ghi lai tat ca cot khoa:
+
+  SELECT c.constraint_name, c.constraint_type, cc.position, cc.column_name
+  FROM user_constraints c
+  JOIN user_cons_columns cc ON cc.constraint_name = c.constraint_name
+  WHERE c.table_name = 'M_VIA'
+    AND c.constraint_type IN ('P', 'U')
+  ORDER BY c.constraint_name, cc.position;
+
+Kiem tra khoa ngoai cua cac bang tham chieu den M_VIA. Neu cau lenh co ket
+qua status ENABLED, KHONG chay Muc 4 cho den khi co phuong an xu ly bang con:
+
+  SELECT child.table_name AS child_table,
+         child.constraint_name AS foreign_key_name,
+         child.status,
+         parent.constraint_name AS referenced_constraint
+  FROM user_constraints child
+  JOIN user_constraints parent
+    ON parent.constraint_name = child.r_constraint_name
+  WHERE child.constraint_type = 'R'
+    AND parent.table_name = 'M_VIA'
+  ORDER BY child.table_name, child.constraint_name;
+
+Kiem ke va luu trang thai trigger truoc chuyen doi:
+
+  SELECT trigger_name, status, triggering_event, trigger_type
+  FROM user_triggers
+  WHERE table_name = 'M_VIA'
+  ORDER BY trigger_name;
+
+  CREATE TABLE MIG_TRIGGER_STATUS_MVIA_202610 AS
+  SELECT table_name, trigger_name, status
+  FROM user_triggers
+  WHERE table_name = 'M_VIA';
+
+2. SAO LUU DU LIEU DICH VA TAT TRIGGER
+---------------------------------------
+Kiem tra ten bang sao luu chua ton tai. Neu da ton tai, doi ten theo dot
+chuyen doi moi hoac xac nhan co the dung lai truoc khi CREATE TABLE:
+
+  SELECT table_name
+  FROM user_tables
+  WHERE table_name = 'M_VIA_PREIMP_202610';
+
+  CREATE TABLE M_VIA_PREIMP_202610 AS
+  SELECT * FROM M_VIA;
+
+  SELECT COUNT(*) AS backup_rows FROM M_VIA_PREIMP_202610;
+
+Tat toan bo trigger tren bang dich truoc DELETE/import:
+
+  ALTER TABLE M_VIA DISABLE ALL TRIGGERS;
+
+  SELECT trigger_name, status
+  FROM user_triggers
+  WHERE table_name = 'M_VIA'
+  ORDER BY trigger_name;
+
+3. EXPORT TREN ORACLE 12c NGUON
+-------------------------------
+DBA kiem tra DIRECTORY tren nguon:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Khong cap nhat danh muc M_VIA tren nguon trong cua export. Tao parameter file:
+
+  mkdir -p /home/oracle/backup
+  cat > /home/oracle/backup/exp_m_via_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=m_via_full_202610_%U.dmp
+LOGFILE=exp_m_via_full_202610.log
+TABLES=ATFM.M_VIA
+CONTENT=DATA_ONLY
+METRICS=Y
+LOGTIME=ALL
+EOF
+  chmod 640 /home/oracle/backup/exp_m_via_202610.par
+
+Chay export (se hoi password):
+
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_m_via_202610.par
+
+Kiem tra log co TABLE_DATA hoan thanh, so dong hop ly va khong co ORA-. Chep
+tat ca file m_via_full_202610_*.dmp sang /home/oracle/backup tren DB dich.
+
+4. IMPORT TRUC TIEP - CHI KHI KHONG CO KHOA NGOAI THAM CHIEU
+------------------------------------------------------------
+Chi chay muc nay sau khi cau truy van khoa ngoai o Muc 1 khong tra ve khoa
+ngoai ENABLED. Xoa toan bo danh muc dich sau khi da co bang sao luu:
+
+  DELETE FROM M_VIA;
+  COMMIT;
+
+  SELECT COUNT(*) AS remaining_rows FROM M_VIA;
+
+Ket qua remaining_rows phai bang 0. DBA kiem tra DIRECTORY tren dich:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+  cat > /home/oracle/backup/imp_m_via_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=m_via_full_202610_%U.dmp
+LOGFILE=imp_m_via_full_202610.log
+TABLES=ATFM.M_VIA
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+  chmod 640 /home/oracle/backup/imp_m_via_202610.par
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_m_via_202610.par
+
+Neu log bao ORA-00001, khong tat constraint va khong import APPEND lai; dung
+Muc 5. Neu DELETE o tren bao ORA-02292, dung lai va xu ly theo Muc 5.
+
+5. PHUONG AN STAGING VA XU LY KHI CO BANG CON/LOI KHOA
+------------------------------------------------------
+Import dump vao bang staging, khong tac dong M_VIA dang hoat dong:
+
+  CREATE TABLE M_VIA_STG_202610 AS
+  SELECT * FROM M_VIA WHERE 1 = 0;
+
+  cat > /home/oracle/backup/imp_m_via_stg_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=m_via_full_202610_%U.dmp
+LOGFILE=imp_m_via_stg_202610.log
+TABLES=ATFM.M_VIA
+REMAP_TABLE=ATFM.M_VIA:M_VIA_STG_202610
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=TRUNCATE
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_m_via_stg_202610.par
+
+Doi chieu so dong va cau truc truoc khi quyet dinh phuong an cap nhat:
+
+  SELECT COUNT(*) AS target_rows FROM M_VIA;
+  SELECT COUNT(*) AS staging_rows FROM M_VIA_STG_202610;
+
+  SELECT column_id, column_name, data_type, data_length,
+         data_precision, data_scale, nullable
+  FROM user_tab_columns
+  WHERE table_name IN ('M_VIA', 'M_VIA_STG_202610')
+  ORDER BY column_name, table_name;
+
+Khi co khoa ngoai tham chieu hoac can giu cac dong dich khong co tren nguon,
+khong dung INSERT SELECT * hay DELETE toan bo. Lap script MERGE co danh sach
+cot ro rang theo khoa thuc te o Muc 1, gui phe duyet truoc khi chay. Vi du
+minh hoa (PHAI thay MA_VIA, TEN_VIA va cac cot con lai bang cot thuc te):
+
+  MERGE INTO M_VIA d
+  USING M_VIA_STG_202610 s
+     ON (d.MA_VIA = s.MA_VIA)
+  WHEN MATCHED THEN UPDATE SET d.TEN_VIA = s.TEN_VIA
+  WHEN NOT MATCHED THEN INSERT (MA_VIA, TEN_VIA)
+       VALUES (s.MA_VIA, s.TEN_VIA);
+
+Khong tu dong xoa dong dich khong ton tai trong staging khi chua danh gia khoa
+ngoai va anh huong nghiep vu.
+
+6. KHOI PHUC TRIGGER VA DOI SOAT
+--------------------------------
+Chi bat lai cac trigger von ENABLE truoc chuyen doi:
+
+  BEGIN
+      FOR r IN (
+          SELECT trigger_name
+          FROM MIG_TRIGGER_STATUS_MVIA_202610
+          WHERE status = 'ENABLED'
+      ) LOOP
+          EXECUTE IMMEDIATE 'ALTER TRIGGER "' || r.trigger_name || '" ENABLE';
+      END LOOP;
+  END;
+  /
+
+Kiem tra trigger, so dong va doi soat voi nguon:
+
+  SELECT t.trigger_name,
+         t.status AS current_status,
+         s.status AS status_before_migration
+  FROM user_triggers t
+  LEFT JOIN MIG_TRIGGER_STATUS_MVIA_202610 s
+    ON s.trigger_name = t.trigger_name
+  WHERE t.table_name = 'M_VIA'
+  ORDER BY t.trigger_name;
+
+  SELECT COUNT(*) AS m_via_rows FROM M_VIA;
+
+Chay SELECT COUNT(*) tren ca nguon va dich. Xac nhan log import khong co ORA-
+va kiem thu cac man hinh chon VIA truoc khi ket thuc cua chuyen doi.
+
+PHUONG AN QUAY LUI
+------------------
+Neu import/doi soat that bai va Muc 4 da duoc phep chay, xoa du lieu M_VIA
+vua import, phuc hoi ban sao va sau do khoi phuc trigger:
+
+  DELETE FROM M_VIA;
+
+  INSERT INTO M_VIA
+  SELECT * FROM M_VIA_PREIMP_202610;
+  COMMIT;
+
+Neu dang dung staging/MERGE, quay lui bang script sao luu cu the da duoc phe
+duyet, khong chay DELETE toan bo M_VIA khi van ton tai khoa ngoai ENABLED.
