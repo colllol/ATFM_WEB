@@ -2092,3 +2092,4 @@ Quy ước:
 2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx.cs | Them mo popup Flight extension hien co khi nhan CallSign hoac double-click dong trong ket qua tim kiem nang cao; truyen dung ID va FLIGHT_ID cua chuyen bay.
 2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx.cs | Hien thi lien ket CallSign trong bang ket qua nang cao de mo popup chi tiet; loai bo lien ket/thuoc tinh thao tac khi tao file Excel.
 2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx | Tang lop hien thi popup Flight extension va backdrop khi mo tu ket qua nang cao de chi tiet nam tren popup tim kiem.
+2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx; prjApplication/Day_Flights/DaylyFlight.aspx.cs | Them cot LETTER lay tu LETTER_TYPE truoc CALLSIGN trong ket qua tim kiem nang cao va file Excel.

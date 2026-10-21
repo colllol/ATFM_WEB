@@ -545,7 +545,7 @@ namespace prjApplication.Day_Flights
             int separator = rowsAndCount.LastIndexOf("&&&&", StringComparison.Ordinal);
             string rows = separator >= 0 ? rowsAndCount.Substring(0, separator) : rowsAndCount;
             var html = new StringBuilder("<html><head><meta charset='utf-8'></head><body><table border='1'><thead><tr>");
-            string[] headers = { "PERM", "FLIGHT DATE", "CALLSIGN", "REGIS", "FROM", "TO", "ETD", "ETA", "ATD", "ATA", "ROUTE", "ROUTE_FPL", "CRAFT_T", "CRAFT_P", "PURPOSE", "REMARK" };
+            string[] headers = { "PERM", "FLIGHT DATE", "LETTER", "CALLSIGN", "REGIS", "FROM", "TO", "ETD", "ETA", "ATD", "ATA", "ROUTE", "ROUTE_FPL", "CRAFT_T", "CRAFT_P", "PURPOSE", "REMARK" };
             foreach (string header in headers)
                 html.Append("<th>").Append(HttpUtility.HtmlEncode(header)).Append("</th>");
             html.Append("</tr></thead><tbody>").Append(rows).Append("</tbody></table></body></html>");
@@ -602,6 +602,7 @@ namespace prjApplication.Day_Flights
                     html
                         .Append("<td>").Append(AdvancedSearchCell(row, "PERMNBR")).Append("</td>")
                         .Append("<td>").Append(AdvancedSearchCell(row, "FLIGHTDATE")).Append("</td>")
+                        .Append("<td>").Append(AdvancedSearchCell(row, "LETTER_TYPE")).Append("</td>")
                         .Append(includePopupAction
                             ? "<td><a href=\"#\" onclick=\"viewPopupInfoExtension(this.closest('tr')); return false;\">" + callSign + "</a></td>"
                             : "<td>" + callSign + "</td>")

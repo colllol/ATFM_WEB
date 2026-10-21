@@ -1943,7 +1943,7 @@
                         <div id="advResultsScroll" class="advanced-results-scroll">
                             <table class="table table-bordered table-condensed">
                                 <thead><tr>
-                                    <th>PERM</th><th>FLIGHT DATE</th><th>CALLSIGN</th><th>REGIS</th>
+                                    <th>PERM</th><th>FLIGHT DATE</th><th>LETTER</th><th>CALLSIGN</th><th>REGIS</th>
                                     <th>FROM</th><th>TO</th><th>ETD</th><th>ETA</th><th>ATD</th><th>ATA</th>
                                     <th>ROUTE</th><th>ROUTE_FPL</th><th>CRAFT_T</th><th>CRAFT_P</th><th>PURPOSE</th><th>REMARK</th>
                                 </tr></thead>
