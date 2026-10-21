@@ -541,7 +541,7 @@ namespace prjApplication.Day_Flights
             if (dt == null)
                 return "__API_ERROR__";
 
-            string rowsAndCount = RenderAdvancedSearchRows(dt);
+            string rowsAndCount = RenderAdvancedSearchRows(dt, false);
             int separator = rowsAndCount.LastIndexOf("&&&&", StringComparison.Ordinal);
             string rows = separator >= 0 ? rowsAndCount.Substring(0, separator) : rowsAndCount;
             var html = new StringBuilder("<html><head><meta charset='utf-8'></head><body><table border='1'><thead><tr>");
@@ -564,7 +564,7 @@ namespace prjApplication.Day_Flights
             return HttpUtility.HtmlEncode(Convert.ToString(value, CultureInfo.InvariantCulture));
         }
 
-        private static string RenderAdvancedSearchRows(DataTable dt)
+        private static string RenderAdvancedSearchRows(DataTable dt, bool includePopupAction = true)
         {
             int total = 0;
             var html = new StringBuilder();
@@ -578,10 +578,33 @@ namespace prjApplication.Day_Flights
                     string rowNumber = dt.Columns.Contains("RNUM")
                         ? AdvancedSearchCell(row, "RNUM")
                         : String.Empty;
-                    html.Append("<tr data-row-number='").Append(rowNumber).Append("'>")
+                    string sourceRowId = AdvancedSearchCell(row, "ID");
+                    string flightId = AdvancedSearchCell(row, "FLIGHT_ID");
+                    string callSign = AdvancedSearchCell(row, "FLIGHTNBR");
+                    string flightDate = row.Table.Columns.Contains("FLIGHTDATE") && row["FLIGHTDATE"] is DateTime
+                        ? ((DateTime)row["FLIGHTDATE"]).ToString("dd-MM-yyyy hh:mm:ss", CultureInfo.InvariantCulture)
+                        : AdvancedSearchCell(row, "FLIGHTDATE");
+
+                    if (includePopupAction)
+                    {
+                        html.Append("<tr ondblclick=\"viewPopupInfoExtension(this)\"")
+                            .Append(" data-id=\"").Append(sourceRowId).Append("\"")
+                            .Append(" data-flight-id=\"").Append(flightId).Append("\"")
+                            .Append(" data-timeM=\"").Append(HttpUtility.HtmlEncode(flightDate)).Append("\"")
+                            .Append(" data-CallSign=\"").Append(callSign).Append("\"")
+                            .Append(" data-row-number='").Append(rowNumber).Append("'>");
+                    }
+                    else
+                    {
+                        html.Append("<tr>");
+                    }
+
+                    html
                         .Append("<td>").Append(AdvancedSearchCell(row, "PERMNBR")).Append("</td>")
                         .Append("<td>").Append(AdvancedSearchCell(row, "FLIGHTDATE")).Append("</td>")
-                        .Append("<td>").Append(AdvancedSearchCell(row, "FLIGHTNBR")).Append("</td>")
+                        .Append(includePopupAction
+                            ? "<td><a href=\"#\" onclick=\"viewPopupInfoExtension(this.closest('tr')); return false;\">" + callSign + "</a></td>"
+                            : "<td>" + callSign + "</td>")
                         .Append("<td>").Append(AdvancedSearchCell(row, "REGISTRATION")).Append("</td>")
                         .Append("<td>").Append(AdvancedSearchCell(row, "FROM_AIRP")).Append("</td>")
                         .Append("<td>").Append(AdvancedSearchCell(row, "TO_AIRP")).Append("</td>")
