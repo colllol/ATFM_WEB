@@ -428,87 +428,26 @@ namespace prjApplication.Day_Flights
         private string btnSearch_Onclick(string thamso)
         {
             var dateTimeConverter = new IsoDateTimeConverter { DateTimeFormat = "dd/MM/yyyy" };
-            DataTable dt = new DataTable();
             var obj = Newtonsoft.Json.JsonConvert.DeserializeObject<clsDaylyFlightSearch>(thamso, dateTimeConverter);
-            switch (obj.OptionDate)
-            {
-                case "0":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(0);
-                    //obj.FLIGHTDATE = DateTime.Today;
-                    if (obj.RowStart.ToString()!="0")
-                         _i = Int32.Parse(obj.RowStart.ToString());                   
-                    
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-1":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-1);
-                    if (obj.RowStart.ToString() != "0")
-                        _i = Int32.Parse(obj.RowStart.ToString());
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-2":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-2);
-                    if (obj.RowStart.ToString() != "0")
-                        _i = Int32.Parse(obj.RowStart.ToString());
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-3":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-3);
-                    if (obj.RowStart.ToString() != "0")
-                        _i = Int32.Parse(obj.RowStart.ToString());
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-4":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-4);
-                    if (obj.RowStart.ToString() != "0")
-                        _i = Int32.Parse(obj.RowStart.ToString());
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-5":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-5);
-                    if (obj.RowStart.ToString() != "0")
-                        _i = Int32.Parse(obj.RowStart.ToString());
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-6":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-6);
-                    if (obj.RowStart.ToString() != "0")
-                        _i = Int32.Parse(obj.RowStart.ToString());
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-7":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-7);
-                    if (obj.RowStart.ToString() != "0")
-                        _i = Int32.Parse(obj.RowStart.ToString());
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-8":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-8);
-                    if (obj.RowStart.ToString() != "0")
-                        _i = Int32.Parse(obj.RowStart.ToString());
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-9":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-9);
-                    if (obj.RowStart.ToString() != "0")
-                        _i = Int32.Parse(obj.RowStart.ToString());
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-10":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-10);
-                    if (obj.RowStart.ToString() != "0")
-                        _i = Int32.Parse(obj.RowStart.ToString());
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "1":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(1);
-                    if (obj.RowStart.ToString() != "0")
-                        _i = Int32.Parse(obj.RowStart.ToString());
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);                    
-                    //dt = new DayFlightsDAL().GetTableNgayNCong1(obj);
-                    break;                
-            }
+            if (obj == null) return string.Empty;
+            SetSelectedFlightDate(obj);
+            if (obj.RowStart > 0) _i = obj.RowStart;
+            DataTable dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
             return RenderGrdSource(dt);
+        }
+
+        private static void SetSelectedFlightDate(clsDaylyFlightSearch obj)
+        {
+            if (obj.FLIGHTDATE.HasValue)
+            {
+                obj.FLIGHTDATE = obj.FLIGHTDATE.Value.Date;
+                return;
+            }
+
+            int dayOffset;
+            if (Int32.TryParse(obj.OptionDate, NumberStyles.Integer, CultureInfo.InvariantCulture, out dayOffset)
+                && dayOffset >= -11 && dayOffset <= 1)
+                obj.FLIGHTDATE = DateTime.Today.AddDays(dayOffset).Date;
         }
 
         private string btnAdvancedSearch_Onclick(string thamso)
@@ -628,83 +567,12 @@ namespace prjApplication.Day_Flights
         private string btnSearchExpot_Onclick(string thamso)
         {
             var dateTimeConverter = new IsoDateTimeConverter { DateTimeFormat = "dd/MM/yyyy" };
-            DataTable dt = new DataTable();
             var obj = Newtonsoft.Json.JsonConvert.DeserializeObject<clsDaylyFlightSearch>(thamso, dateTimeConverter);
-            switch (obj.OptionDate)
-            {
-                case "0":
-                    obj.FLIGHTDATE = DateTime.Today;
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-1":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-1);
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-2":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-2);
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-3":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-3);
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-4":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-4);
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-5":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-5);
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-6":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-6);
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-7":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-7);
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-8":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-8);
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-9":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-9);
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "-10":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(-10);
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
-                    break;
-                case "1":
-                    obj.FLIGHTDATE = DateTime.Today.AddDays(1);
-                    obj.RowStart = 1;
-                    obj.RowFinish = 6000;
-                    dt = new DayFlightsDAL().GetTableWithValueSearch(obj);                    
-                    break;
-            }
+            if (obj == null) return string.Empty;
+            SetSelectedFlightDate(obj);
+            obj.RowStart = 1;
+            obj.RowFinish = 6000;
+            DataTable dt = new DayFlightsDAL().GetTableWithValueSearch(obj);
             return RenderGrdSourceExport(dt);
         }
         /// <summary>
