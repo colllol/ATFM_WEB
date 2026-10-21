@@ -1911,6 +1911,7 @@
                         <div><label for="advStartDate">Từ ngày</label><input id="advStartDate" type="date" /></div>
                         <div><label for="advFinishDate">Đến ngày</label><input id="advFinishDate" type="date" /></div>
                         <div><label for="advFlightType">OPER</label><select id="advFlightType"><option value="0">-All-</option><option value="QN">OPER QN</option><option value="QT">OPER QT</option></select></div>
+                        <div><label for="advPermType">PERMTYPE</label><select id="advPermType"><option value="">All</option><option value="LD">LD</option><option value="O/F">OF</option></select></div>
                         <div><label for="advPerm">PERM</label><input id="advPerm" type="text" /></div>
                         <div><label for="advRegis">REGIS</label><input id="advRegis" type="text" /></div>
                         <div><label for="advCallsign">CallSign</label><input id="advCallsign" type="text" /></div>
@@ -2352,12 +2353,14 @@
             if (!$('#advStartDate').val()) $('#advStartDate').val(localToday);
             if (!$('#advFinishDate').val()) $('#advFinishDate').val(localToday);
             $('#advFlightType').val($('#ddlSelect').val() || '0');
+            $('#advPermType').val($('#ddlPERMTYPE').val() || '');
             $modal.modal({ backdrop: true, keyboard: true, show: true });
         }
 
         function clearAdvancedSearch() {
             $('#popAdvancedSearch input').val('');
             $('#advFlightType').val('0');
+            $('#advPermType').val('');
             isAdvancedSearch = false;
             advancedSearchState = null;
             advancedRowsLoaded = 0;
@@ -2398,7 +2401,7 @@
                 CRAFT_P: $.trim($('#advCraftP').val()),
                 PURPOSE: $.trim($('#advPurpose').val()),
                 REMARK: $.trim($('#advRemark').val()),
-                PERMTYPE: $('#ddlPERMTYPE').val(),
+                PERMTYPE: $('#advPermType').val(),
                 FLIGHT_TYPE: $('#advFlightType').val(),
                 STT: parseInt($('#ddlExport').val(), 10),
                 RowStart: 1,
