@@ -2203,6 +2203,7 @@
     + appenLoad) : ddlPageSize.value,
                 OptionDate: $('#ddlDateFlight').val(),
                 FLIGHTDATE: $('#ddlDateFlight option:selected').text(),
+                FLIGHTDATE: $('#ddlDateFlight option:selected').text(),
                 VIA: $('#txtROUTE').val(),
                 ROUTE_TT: $('#txtROUTE_TP').val()
                 
