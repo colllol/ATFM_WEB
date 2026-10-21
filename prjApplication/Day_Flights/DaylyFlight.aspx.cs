@@ -24,6 +24,21 @@ namespace prjApplication.Day_Flights
         {
             get { return ConfigurationManager.AppSettings["ApplicationPath.API"] ?? string.Empty; }
         }
+        protected string DayFlightPageLinksJson
+        {
+            get
+            {
+                string menuId = HttpUtility.UrlEncode(Request.QueryString["Menu_ID"] ?? string.Empty);
+                return new JavaScriptSerializer().Serialize(new
+                {
+                    ApiBaseUrl = ApiBaseUrl,
+                    SendMessage = ResolveUrl("~/SendMessage/SendMessageFlight.aspx") + "?Menu_Id=" + menuId,
+                    NotPermitted = ResolveUrl("~/Day_Flights/DaylyFlightNotPerm.aspx") + "?Menu_Id=" + menuId,
+                    NotCompleted = ResolveUrl("~/Day_Flights/DaylyFlightNotATD.aspx") + "?Menu_Id=" + menuId,
+                    Cancelled = ResolveUrl("~/Day_Flights/DaylyFlightCancel.aspx") + "?Menu_Id=" + menuId
+                });
+            }
+        }
 
         protected int _i = 1;
         /// <summary>
