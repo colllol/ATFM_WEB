@@ -2094,3 +2094,4 @@ Quy ước:
 2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx | Tang lop hien thi popup Flight extension va backdrop khi mo tu ket qua nang cao de chi tiet nam tren popup tim kiem.
 2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx; prjApplication/Day_Flights/DaylyFlight.aspx.cs | Them cot LETTER lay tu LETTER_TYPE truoc CALLSIGN trong ket qua tim kiem nang cao va file Excel.
 2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx | Sua thong bao them moi flight: chi dem thanh cong khi API tra ma hop le, hien thi chi tiet Message/HTTP theo tung callsign va gom loi validate ATD/ATA thay cho Insert success 0/1.
+2026-10-21 | prjApplication/Day_Flights/DaylyFlight.aspx | Dat bat buoc cac truong CALLSIGN, FROM, TO, ETD, ETA trong popup them moi; hien thi dau * va chan gui API neu bo trong.

@@ -300,6 +300,9 @@
             text-transform: uppercase;
         }
 
+        .flight-required-marker { color: #c9302c; }
+        .flight-info-field input.flight-required-invalid { border-color: #c9302c !important; box-shadow: 0 0 0 2px rgba(201, 48, 44, .12); }
+
         .flight-info-field input,
         .flight-info-field select {
             width: 100% !important;
@@ -1794,29 +1797,29 @@
                             <input id="txt_popREGIS" type="text" />
                         </div>
                         <div class="flight-info-field">
-                            <label for="txt_popCAllSIGN">CALLSIGN</label>
-                            <input id="txt_popCAllSIGN" type="text" />
+                            <label for="txt_popCAllSIGN">CALLSIGN <span class="flight-required-marker">*</span></label>
+                            <input id="txt_popCAllSIGN" type="text" aria-required="true" />
                         </div>
                         <div class="flight-info-field">
-                            <label for="txt_popFROM">FROM</label>
-                            <input id="txt_popFROM" type="text" data-autocomplete="AERO" />
+                            <label for="txt_popFROM">FROM <span class="flight-required-marker">*</span></label>
+                            <input id="txt_popFROM" type="text" aria-required="true" data-autocomplete="AERO" />
                         </div>
                         <div class="flight-info-field">
-                            <label for="txt_popTO">TO</label>
-                            <input id="txt_popTO" type="text" data-autocomplete="AERO" />
+                            <label for="txt_popTO">TO <span class="flight-required-marker">*</span></label>
+                            <input id="txt_popTO" type="text" aria-required="true" data-autocomplete="AERO" />
                         </div>
 
                         <div class="flight-info-field span-1">
-                            <label for="txt_popETD">ETD</label>
-                            <input id="txt_popETD" type="text" data-number="true" maxlength="6" />
+                            <label for="txt_popETD">ETD <span class="flight-required-marker">*</span></label>
+                            <input id="txt_popETD" type="text" aria-required="true" data-number="true" maxlength="6" />
                         </div>
                         <div class="flight-info-field span-1">
                             <label for="txt_popEOBT">EOBT</label>
                             <input id="txt_popEOBT" type="text" data-number="true" maxlength="6" />
                         </div>
                         <div class="flight-info-field span-1">
-                            <label for="txt_popETA">ETA</label>
-                            <input id="txt_popETA" type="text" maxlength="7" />
+                            <label for="txt_popETA">ETA <span class="flight-required-marker">*</span></label>
+                            <input id="txt_popETA" type="text" aria-required="true" maxlength="7" />
                         </div>
                         <div class="flight-info-field span-1">
                             <label for="txt_popATD">ATD</label>
@@ -2931,6 +2934,26 @@
         function btnInsert() {
             var $lis = $('tr[data-isInsert="true"]');
             if ($lis.length == 0) { alert('No Insert.'); return; };            
+            var requiredFlightFields = [
+                { id: '#txt_popCAllSIGN', label: 'CALLSIGN' },
+                { id: '#txt_popFROM', label: 'FROM' },
+                { id: '#txt_popTO', label: 'TO' },
+                { id: '#txt_popETD', label: 'ETD' },
+                { id: '#txt_popETA', label: 'ETA' }
+            ];
+            var missingFlightFields = [];
+            $.each(requiredFlightFields, function (index, field) {
+                var $input = $(field.id);
+                var missing = $.trim($input.val() || '') === '';
+                $input.toggleClass('flight-required-invalid', missing);
+                if (missing) missingFlightFields.push(field);
+            });
+            if (missingFlightFields.length) {
+                alert('Vui lòng nhập đầy đủ các trường bắt buộc: '
+                    + $.map(missingFlightFields, function (field) { return field.label; }).join(', '));
+                $(missingFlightFields[0].id).focus();
+                return;
+            }
             var c = 0;
             var insertErrors = [];
             $.each($lis, function (a, b) {
@@ -3055,6 +3078,10 @@
             alert(message);
             btnSearch_Onclick();
         }
+
+        $(document).on('input change', '#txt_popCAllSIGN, #txt_popFROM, #txt_popTO, #txt_popETD, #txt_popETA', function () {
+            if ($.trim($(this).val() || '') !== '') $(this).removeClass('flight-required-invalid');
+        });
 
         function describeInsertError(response, status, error) {
             var payload = response;
