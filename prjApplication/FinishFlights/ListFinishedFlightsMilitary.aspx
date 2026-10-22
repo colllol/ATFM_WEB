@@ -9,6 +9,17 @@
         #tblSource input, select {
             color: black;
         }
+        /* An cot TO tren luoi; van giu cell/input trong DOM de khong anh huong cap nhat. */
+        #tblSource th:nth-child(12),
+        #tblSource td:nth-child(12) {
+            display: none;
+        }
+        /* Cot FROM_AIRP hien thi rong 1000px theo yeu cau. */
+        #tblSource th:nth-child(11),
+        #tblSource td:nth-child(11) {
+            width: 200px;
+            min-width: 200px;
+        }
         .table-container
         {
             max-height: 500px;
@@ -242,14 +253,14 @@
     <div id="abcxyz" class="well well-sm" style="text-align: center;">
         <span class="military-date-filter">
             <label for="txtFromDatePicker">FROM</label>
-            <input id="txtFromDatePicker" type="date" class="military-date-picker" aria-label="Ngày bắt đầu" />
+            <input id="txtFromDatePicker" type="text" class="military-date-picker" aria-label="Ngày bắt đầu" placeholder="dd/MM/yyyy" maxlength="10" autocomplete="off" />
             <input id="txtFromDate" data-minlenght="1" data-control="checkAccess" type="text" class="military-date-value" />
         </span>
         <input id="txtFromTime" data-minlenght="1" data-control="checkAccess" type="text"
             placeholder="select time" class="wid_50px" maxlength='4' data-number='true' value="0000" />
         <span class="military-date-filter">
             <label for="txtToDatePicker">TO</label>
-            <input id="txtToDatePicker" type="date" class="military-date-picker" aria-label="Ngày kết thúc" />
+            <input id="txtToDatePicker" type="text" class="military-date-picker" aria-label="Ngày kết thúc" placeholder="dd/MM/yyyy" maxlength="10" autocomplete="off" />
             <input id="txtToDate" data-minlenght="1" data-control="checkAccess" type="text" class="military-date-value" />
         </span>
 
@@ -433,7 +444,7 @@
                     <th data-sort="1" onclick="sortOnclick(this);">F_CRAFT</th>
                     <th data-sort="1" onclick="sortOnclick(this);">PURPOSE</th>
                     <th data-sort="1" onclick="sortOnclick(this);">P_TYPE</th>
-                    <th data-sort="1" onclick="sortOnclick(this);">FROM</th>
+                    <th data-sort="1" onclick="sortOnclick(this);">FROM_TO</th>
                     <th data-sort="1" onclick="sortOnclick(this);">TO</th>
 
                     <th data-sort="1" onclick="sortOnclick(this);">ATD</th>
@@ -506,15 +517,15 @@
 
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtP_TYPE" + a + "' data-oldValue='" + returnEmpty(b.P_TYPE) + "' value='" + returnEmpty(b.P_TYPE) + "' onblur='checkIsUpdate(this)'/></td>"
 
-                        + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' id='txtFROM_AIRP" + a + "' data-oldValue='" + returnEmpty(b.FROM_AIRP) + "' onfocusin='binAutocomplete(this,\"AERO\")' value='" + returnEmpty(b.FROM_AIRP) + "' onblur='checkIsUpdate(this)' /></td>"
-                        + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' id='txtTO_AIRP" + a + "' data-oldValue='" + returnEmpty(b.TO_AIRP) + "' onfocusin='binAutocomplete(this,\"AERO\")' value='" + returnEmpty(b.TO_AIRP) + "' onblur='checkIsUpdate(this)'/></td>"
+                        + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' id='txtFROM_AIRP" + a + "' data-oldValue='" + returnEmpty(b.FROM_AIRP) + "' value='" + returnEmpty(b.FROM_AIRP) + "' onblur='checkIsUpdate(this)' /></td>"
+                        + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtTO_AIRP" + a + "' data-oldValue='" + returnEmpty(b.TO_AIRP) + "' value='" + returnEmpty(b.TO_AIRP) + "' onblur='checkIsUpdate(this)'/></td>"
                        + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtATD" + a + "' data-oldValue='" + returnEmpty(b.ATD) + "'  value='" + returnEmpty(b.ATD) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtATA" + a + "' data-oldValue='" + returnEmpty(b.ATA) + "'  value='" + returnEmpty(b.ATA) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtVIA" + a + "' data-oldValue='" + returnEmpty(b.VIA) + "' value='" + returnEmpty(b.VIA) + "' onblur='checkIsUpdate(this)'/></td>"
                          + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtFPLVIA" + a + "' data-oldValue='" + returnEmpty(b.FPLVIA) + "' value='" + returnEmpty(b.FPLVIA) + "' onblur='checkIsUpdate(this)'/></td>"
 
                         + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtREMARK" + a + "'  data-oldValue='" + returnEmpty(b.REMARK) + "' value='" + returnEmpty(b.REMARK) + "' onblur='checkIsUpdate(this)' data-toggle='tooltip' data-placement='top' title ='" + returnEmpty(b.REMARK) + "'/></td>"
-                        + "<td><input type='text' data-control='_updateAll' data-minlenght='4' maxlength='6' class='sInput' id='txtETD" + a + "' data-oldValue='" + returnEmpty(b.ETD) + "'  value='" + returnEmpty(b.ETD) + "' onblur='checkIsUpdate(this)'/></td>"
+                        + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtETD" + a + "' data-oldValue='" + returnEmpty(b.ETD) + "'  value='" + returnEmpty(b.ETD) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtETA" + a + "' data-oldValue='" + returnEmpty(b.ETA) + "'  value='" + returnEmpty(b.ETA) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtLastUser" + a + "' data-oldValue='" + returnEmpty(b.USERCREATE) + "'  value='" + returnEmpty(b.USERCREATE) + "' onblur='checkIsUpdate(this)'/></td>"
 
@@ -982,18 +993,11 @@
         }
 
         function btnAccepted_OnClick() {
+            if (!syncMilitarySearchDates(true)) return;
             var startDateIso = $('#txtFromDatePicker').val();
             var finishDateIso = $('#txtToDatePicker').val();
-
-            if (!startDateIso || !finishDateIso) {
-                alert('Vui lòng chọn đầy đủ ngày FROM và TO.');
-                return;
-            }
-
-            if (startDateIso > finishDateIso) {
-                alert('Ngày FROM không được lớn hơn ngày TO.');
-                return;
-            }
+            startDateIso = militaryDateToIso(startDateIso);
+            finishDateIso = militaryDateToIso(finishDateIso);
 
             var startDate = militaryDateToDisplay(startDateIso);
             var finishDate = militaryDateToDisplay(finishDateIso);
@@ -1066,18 +1070,9 @@
                 return;
             }
 
-            var startDateIso = $('#txtFromDatePicker').val();
-            var finishDateIso = $('#txtToDatePicker').val();
-
-            if (!startDateIso || !finishDateIso) {
-                alert('Vui lòng chọn đầy đủ ngày FROM và TO.');
-                return;
-            }
-
-            if (startDateIso > finishDateIso) {
-                alert('Ngày FROM không được lớn hơn ngày TO.');
-                return;
-            }
+            if (!syncMilitarySearchDates(true)) return;
+            var startDateIso = militaryDateToIso($('#txtFromDatePicker').val());
+            var finishDateIso = militaryDateToIso($('#txtToDatePicker').val());
 
             var startDate = militaryDateToDisplay(startDateIso);
             var finishDate = militaryDateToDisplay(finishDateIso);
@@ -1245,15 +1240,6 @@
                         $($id).val(data.name);
                     }).on('blur', function (e, datum) {
                         CheckCraft($(id));
-                    });
-                    break;
-                case "AERO":
-                    $(id).autocomplete({
-                        titleKey: 'AE_REM',
-                        valueKey: 'AE_REM',
-                        source: [{ data: listAero, }],
-                    }).on('blur', function (e, datum) {
-                        CheckListAero($(id));
                     });
                     break;
                 case "PURPOSE":
@@ -1690,6 +1676,7 @@
                 if (khb_qtve) { $('#btnExport80').attr('disabled', 'disabled');$('#btnUpdateList').attr('disabled', 'disabled'); $('#btnDeleteByChecked').attr('disabled', 'disabled'); $('#btnInsertList').attr('disabled', 'disabled'); $('#ddlSelect').attr('disabled', 'disabled'); $('#ddlType').attr('disabled', 'disabled'); $('#ddlTime').attr('disabled', 'disabled'); $('#btnExport').attr('disabled', 'disabled'); $('#btnMove').removeAttr('disabled'); LoadDataGrid_Finished_QTVE(); }
                 if (khb_chot) { $('#btnExport80').attr('disabled', 'disabled');$('#btnUpdateList').attr('disabled', 'disabled'); $('#btnDeleteByChecked').attr('disabled', 'disabled'); $('#btnInsertList').attr('disabled', 'disabled'); $('#ddlSelect').attr('disabled', 'disabled'); $('#ddlType').attr('disabled', 'disabled'); $('#ddlTime').attr('disabled', 'disabled'); $('#btnExport').attr('disabled', 'disabled'); $('#btnMove').removeAttr('disabled'); LoadDataGrid_Finished_CHOT_SL(); }
                 */
+                if (!syncMilitarySearchDates(true)) return;
                 btnSearch();
             }
             function btnSearch() {
@@ -1989,15 +1976,15 @@
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtPurpose" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtP_TYPE" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
 
-                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtFROM_AIRP" + c + "' value='' onfocusin='binAutocomplete(this,\"AERO\")' onblur='checkIsUpdate(this)' /></td>"
-                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' value='' onfocusin='binAutocomplete(this,\"AERO\")' onblur='checkIsUpdate(this)'/></td>"
+                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtFROM_AIRP" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                    + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATD" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATA" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtFPLVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                      + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtREMARK" + c + "'  value='' onblur='checkIsUpdate(this)'/></td>"
 
-                    + "<td><input type='text' data-control='_updateAll' data-minlenght='4' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETD" + c + "' value=''  onblur='checkIsUpdate(this)'/></td>"
+                    + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETD" + c + "' value=''  onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETA" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                    
                    
@@ -2081,28 +2068,91 @@
     </script>
     <script>
 
-        $('#txtFromDate').val(dateFormat(new Date().setDate(new Date().getDate() - 1), 'dd-mm-yyyy'));
+        var today = dateFormat(new Date(), 'dd-mm-yyyy');
+        $('#txtFromDate').val(today);
         $('#txtFromDate').multiDate();
-        $('#txtToDate').val(dateFormat(new Date().setDate(new Date().getDate() - 1), 'dd-mm-yyyy'));
+        $('#txtToDate').val(today);
         $('#txtToDate').multiDate();
 
         LoadDataGrid();
 
+        function parseMilitarySlashDate(value) {
+            var parts = String(value || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            if (!parts) return null;
+
+            var day = parseInt(parts[1], 10);
+            var month = parseInt(parts[2], 10);
+            var year = parseInt(parts[3], 10);
+            var date = new Date(year, month - 1, day);
+            if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+                return null;
+            }
+
+            return {
+                iso: parts[3] + '-' + parts[2] + '-' + parts[1],
+                internal: parts[1] + '-' + parts[2] + '-' + parts[3],
+                display: parts[1] + '/' + parts[2] + '/' + parts[3]
+            };
+        }
         function militaryDateToIso(value) {
-            var parts = String(value || '').split('-');
-            return parts.length === 3 ? parts[2] + '-' + parts[1] + '-' + parts[0] : '';
+            var parsed = parseMilitarySlashDate(value);
+            return parsed ? parsed.iso : '';
         }
         function militaryDateToDisplay(value) {
-            var parts = String(value || '').split('-');
-            return parts.length === 3 ? parts[2] + '-' + parts[1] + '-' + parts[0] : '';
+            var parts = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            return parts ? parts[3] + '-' + parts[2] + '-' + parts[1] : '';
         }
-        $('#txtFromDatePicker').val(militaryDateToIso($('#txtFromDate').val()));
-        $('#txtToDatePicker').val(militaryDateToIso($('#txtToDate').val()));
-        $('#txtFromDatePicker').on('change', function () {
-            $('#txtFromDate').val(militaryDateToDisplay(this.value));
-        });
-        $('#txtToDatePicker').on('change', function () {
-            $('#txtToDate').val(militaryDateToDisplay(this.value));
+        function militaryDateToSlash(value) {
+            var parts = String(value || '').match(/^(\d{2})-(\d{2})-(\d{4})$/);
+            return parts ? parts[1] + '/' + parts[2] + '/' + parts[3] : '';
+        }
+        function syncMilitaryDateInput(input, hiddenId) {
+            var $input = $(input);
+            var parsed = parseMilitarySlashDate($.trim($input.val()));
+            if (!parsed) {
+                $(hiddenId).val('');
+                $input.css('border-color', 'red');
+                return false;
+            }
+
+            $input.val(parsed.display).css('border-color', '');
+            $(hiddenId).val(parsed.internal);
+            return true;
+        }
+        function syncMilitarySearchDates(showError) {
+            var validFrom = syncMilitaryDateInput('#txtFromDatePicker', '#txtFromDate');
+            var validTo = syncMilitaryDateInput('#txtToDatePicker', '#txtToDate');
+            if (!validFrom || !validTo) {
+                if (showError) alert('Nhập ngày theo định dạng dd/MM/yyyy, ví dụ 08/10/2026.');
+                return false;
+            }
+
+            if (militaryDateToIso($('#txtFromDatePicker').val()) > militaryDateToIso($('#txtToDatePicker').val())) {
+                if (showError) alert('Ngày FROM không được lớn hơn ngày TO.');
+                return false;
+            }
+            return true;
+        }
+        function militaryAddDays(value, days) {
+            var parts = String(value || '').match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+            if (!parts) return value || '';
+
+            var date = new Date(
+                parseInt(parts[3], 10),
+                parseInt(parts[2], 10) - 1,
+                parseInt(parts[1], 10)
+            );
+            date.setDate(date.getDate() + days);
+
+            var day = ('0' + date.getDate()).slice(-2);
+            var month = ('0' + (date.getMonth() + 1)).slice(-2);
+            return day + '-' + month + '-' + date.getFullYear();
+        }
+        $('#txtFromDatePicker').val(militaryDateToSlash($('#txtFromDate').val()));
+        $('#txtToDatePicker').val(militaryDateToSlash($('#txtToDate').val()));
+        $('#txtFromDatePicker, #txtToDatePicker').on('input change blur', function () {
+            var isFrom = this.id === 'txtFromDatePicker';
+            syncMilitaryDateInput(this, isFrom ? '#txtFromDate' : '#txtToDate');
         });
         $('#txtDATE_OLD').multiDate();
         $('#txtFLIGHTDATE').multiDate();
@@ -2111,13 +2161,14 @@
     <script>
         function AddNews() {
             var c = $('#tblSource tr').length;
+            var newFlightDate = militaryAddDays($('#txtFromDate').val(), 1);
             var _tr = "<tr id='_" + c + "' data-isInsert='true' onmouseover=\"rowId=$(this).prop('id');\" onmouseout='rowId=0;' style='background-color:darkkhaki;'>"
 
 
                     + "<td id='b_" + c + "'>" + (c - 1) + "</td>"
                     + "<td><input type=\"checkbox\" id='chk_" + c + "' /></td>"
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' style='background-color:darkkhaki;' id='txtOper" + c + "' value='QSU' onblur='checkIsUpdate(this)' /></td>"
-                    + "<td><input type='text' data-control='_updateAll' data-minlenght='1' maxlength=\"10\" data-CheckDate='true' class='sInput' style='background-color:darkkhaki;' id='txtFLIGHTDATE" + c + "' value='" + $('#txtFromDate').val() + "' onblur='checkIsUpdate(this)' /></td>"
+                    + "<td><input type='text' data-control='_updateAll' data-minlenght='1' maxlength=\"10\" data-CheckDate='true' class='sInput' style='background-color:darkkhaki;' id='txtFLIGHTDATE" + c + "' value='" + newFlightDate + "' onblur='checkInputDate1(this);checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' style='background-color:darkkhaki;' id='txtCALLSIGN" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRegis" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRcraf" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
@@ -2125,15 +2176,15 @@
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtPurpose" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtP_TYPE" + c + "' value='LD' onblur='checkIsUpdate(this)' /></td>"
 
-                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtFROM_AIRP" + c + "' value='' onfocusin='binAutocomplete(this,\"AERO\")' onblur='checkIsUpdate(this)' /></td>"
-                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' value='' onfocusin='binAutocomplete(this,\"AERO\")' onblur='checkIsUpdate(this)'/></td>"
+                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtFROM_AIRP" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                    + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATD" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATA" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtFPLVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                      + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtREMARK" + c + "'  value='' onblur='checkIsUpdate(this)'/></td>"
 
-                    + "<td><input type='text' data-control='_updateAll' data-minlenght='4' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETD" + c + "' value=''  onblur='checkIsUpdate(this)'/></td>"
+                    + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETD" + c + "' value=''  onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETA" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
 
 
