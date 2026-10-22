@@ -30,6 +30,17 @@ namespace prjApplication.Permission
         }
         
         public string _phanCach = "::::";
+        protected bool CanDeletePermission
+        {
+            get
+            {
+                return _user != null
+                    && String.Equals((_user.UserName ?? String.Empty).Trim(), "admin", StringComparison.OrdinalIgnoreCase)
+                    && _Role != null
+                    && _Role.R_Del;
+            }
+        }
+
         public string _ObjRender
         {
             get
@@ -185,6 +196,9 @@ namespace prjApplication.Permission
                     break;
                 case "btnDeleteOnclick":
                     kq = mDeleteRowOnclick(_arg[0]);
+                    break;
+                case "deletePermMaster":
+                    kq = deletePermMaster(_arg[0]);
                     break;
                 case "RestoreHistory":
                     kq = RestoreHistory(ThamSo);
@@ -373,6 +387,27 @@ namespace prjApplication.Permission
             if (!kq)
                 return "Delete error";
             return "Delete sussess";
+        }
+
+        private string deletePermMaster(string permId)
+        {
+            if (!CanDeletePermission)
+                return "Only admin can delete permission!";
+
+            long parsedPermId;
+            if (String.IsNullOrWhiteSpace(permId) || !long.TryParse(permId, out parsedPermId) || parsedPermId <= 0)
+                return "Delete error! Invalid permission ID.";
+
+            bool deleted = new PermMasterNoDAL().DeleteObject(permId);
+            string message = deleted ? "Delete sussess!" : "Delete error!";
+            WriteLogHistory2Database.WriteHistory2Database(
+                _user.UserID,
+                _user.UserFullName,
+                "[PermMasterNoDAL]",
+                0,
+                $"[DeleteObject] [{message}]",
+                0.0);
+            return message;
         }
         private string RestoreHistory(string[] thamso)
         {

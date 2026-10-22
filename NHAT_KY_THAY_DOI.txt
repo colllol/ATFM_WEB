@@ -2126,3 +2126,4 @@ Quy ước:
 2026-10-22 | Database/Oracle/20261022_T_FINISHFLIGHTS_MILITARY_REPORT.sql | Chinh block khoi tao bang report thanh CTAS sao chep du lieu truc tiep trong mot lenh va ghi ro cach chay toan file bang DBeaver Execute SQL Script.
 2026-10-22 | prjApplication/Receive_LogFile/Inbox.aspx | Cho phep nhap truc tiep so trang inbox, Enter hoac roi o de den trang; gioi han theo tong so trang va giu nut truoc/sau.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryReport.aspx | Dat ngay FROM/TO mac dinh la ngay hien tai; chuyen o ngay hien thi sang dd-MM-yyyy co dinh, kiem tra ngay va dong bo gia tri tim kiem.
+2026-10-22 | prjApplication/Permission/Edit_PermNO4Mail.aspx; prjApplication/Permission/Edit_PermNo.aspx; prjApplication/Permission/Edit_PermNo.aspx.cs | Them nut Delete canh Accepted tren form phe duyet NO4Mail; thuc hien xoa PermMasterNoDAL nhu ListPermissionNo, chi admin co quyen xoa va quay ve danh sach khi thanh cong.

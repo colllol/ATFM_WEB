@@ -328,6 +328,8 @@
         Update all</button> 
     <button type="button" id="btnAcceptedPermNo" class="btn btn-sm btn-success" style="display:none;"
         onclick="btnAcceptedPermNo_Onclick()">Accepted</button>
+    <button type="button" id="btnDeletePermNo" class="btn btn-sm btn-danger" style="display:none;"
+        onclick="btnDeletePermNo_Onclick()"><span class="ace-icon fa fa-trash-o"></span> Delete</button>
     <button type="button" id="btnGenMess" class="btn btn-sm btn-primary"  onclick="btnGenMessage()">Export Mess Cancel</button>  
     <a  href="<%= Page.ResolveUrl("~/Permission/ListPermissionNo.aspx?Menu_ID=" + Page.Request["Menu_ID"].ToString()) %>"
             class="btn btn-sm btn-primary">
@@ -510,6 +512,7 @@
     <script>
         var qEdit = '<%= _Role.R_Edit %>';
         var qPublish = '<%= _Role.R_Pub %>';
+        var canDeletePermNo = <%= CanDeletePermission ? "true" : "false" %>;
         var isPermNoApprovalMode = /\/Edit_PermNO4Mail\.aspx$/i.test(window.location.pathname);
         var phanCach = '<%= _phanCach%>';
         var IdSelect = $.trim($('#perm_id').html());
@@ -530,8 +533,10 @@
             if (qPublish != 'True') {
                 document.getElementById("btnAcceptedPermNo").disabled = true;
             }
+            if (canDeletePermNo) $('#btnDeletePermNo').show();
         } else {
             $('#btnAcceptedPermNo').hide();
+            $('#btnDeletePermNo').hide();
         }
         var _objRef;
         var _objRender = JSON.parse('<%= _ObjRender%>');
@@ -609,6 +614,12 @@
             if (context == 'btnDeleteOnclick') {
                 alert(resulf);
                 LoadDataAjax()
+            }
+            if (context == 'deletePermMaster') {
+                alert(resulf);
+                if (resulf == 'Delete sussess!') {
+                    window.location.href = '<%= Page.ResolveUrl("~/Permission/ListPermissionNo.aspx?Menu_ID=" + Page.Request["Menu_ID"]) %>';
+                }
             }
             if (context == 'RestoreHistory') {
                 if (resulf != 'NOK') {
@@ -782,6 +793,16 @@
                 }
                 unLoadingData('loaddingData');
             });
+        }
+
+        function btnDeletePermNo_Onclick() {
+            var permId = $.trim($('#perm_id').text());
+            if (!permId || permId === '0') {
+                alert('Không xác định được phép cần xóa.');
+                return;
+            }
+            if (!confirm('Bạn có chắc muốn xóa phép này không?')) return;
+            GetArgWithPostBack(permId + '_____deletePermMaster', 'deletePermMaster');
         }
 
         function btnGenMessage() {
@@ -979,7 +1000,7 @@
 
         function mbtnAddNewFlightDetailOnclick() {
             if (!validatePermNoDetailBeforeSave()) return;
-
+            console.log(mGetObjectInfo());
             if ($('#perm_id').html().trim() != '')
                 GetArgWithPostBack(JSON.stringify(mGetObjectInfo()) + '_____mbtnAddNewFlightDetailOnclick', 'mbtnAddNewFlightDetailOnclick');
             else {
