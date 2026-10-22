@@ -465,8 +465,7 @@
                         + "<td style=\"white-space: nowrap;\">"
                         + "<div class=\"action-buttons\">"
                         + "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + ");\"></i>"
-                        + "<i id=\"btnSend" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-arrow-circle-o-right bigger-130\" onclick=\"btnSendOnclick(" + b.FLIGHT_ID + ");\"></i>"
-                        + "</td>"
+                        + "</div></td>"
                         + "</tr>";
                 stt++;
             });
@@ -1207,24 +1206,6 @@
         }
 
         
-        function btnSendOnclick(id) {
-            var result = confirm("Do you want send?");
-            if (result) {
-                var $request = $.ajax({
-                    async: false,
-                    method: "Put",
-                    //url: urlApi + "api/FinishedFlights/Delete/" + id,
-                    url: urlApi + "api/ApiExtension/ExcuteReturnInt?packageName=A_TEST_SEARCH&storeName=sp_SendFinishedFlight",
-                    data: JSON.stringify({ P_FLIGHT_ID: id, P_USER: '<%= _user.UserName.ToString()%>' }),
-                }).always(function (data) {
-                    if (data.Code != -1) {
-                        $('#' + id).remove();
-                        alert('Send sussess!');
-                        btnSearch_OnClick();
-                    } else alert('Send error!');
-                });
-            }
-        }
         function btnDeleteOnclick(id) {
             var result = confirm("Do you want delete?");
             if (result) {
@@ -1232,7 +1213,7 @@
                     async: false,
                     method: "Put",
                     //url: urlApi + "api/FinishedFlights/Delete/" + id,
-                    url: urlApi + "api/ApiExtension/ExcuteReturnInt?packageName=A_TEST_SEARCH&storeName=sp_DeleteFinishedFlight",
+                    url: urlApi + "api/ApiExtension/ExcuteReturnInt?packageName=FIN_MIL_REPORT_PKG&storeName=DELETE_REPORT_FLIGHT",
                     data: JSON.stringify({ P_FLIGHT_ID: id, P_USER: '<%= _user.UserName.ToString()%>' }),
                 }).always(function (data) {
                     if (data.Code != -1) {
