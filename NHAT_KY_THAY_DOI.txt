@@ -2112,3 +2112,4 @@ Quy ước:
 2026-10-22 | prjApplication/MessManagement/MessManagementAirPort.aspx; prjApplication/MessManagement/MessManagementAirPort.aspx.cs | Them nut Send AMHS canh Send All de gui dien van dang chon qua MESSAGE_PKG.message_send_one_amhs, dung MESS_TYPE lam P_HEADER va chi cap nhat trang thai khi AMHS tra thanh cong.
 2026-10-22 | prjApplication/MessManagement/MessManagementQS.aspx | Go nut Send All AMHS va JavaScript callback chi phuc vu gui hang loat khoi trang QS; giu lai Send AMHS cho dien van dang chon.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Dat ngay mac dinh cho txtFromDatePicker va txtToDatePicker la ngay hien tai; dong bo cung gia tri ngay an dung cho tim kiem.
+2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Them nut Send Mess tren thanh thao tac, dieu huong den MessManagement/MessManagementQS.aspx.
