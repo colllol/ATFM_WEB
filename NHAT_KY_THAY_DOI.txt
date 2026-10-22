@@ -2130,3 +2130,4 @@ Quy ước:
 2026-10-22 | prjApplication/Permission/Edit_PermSC4Mail.aspx; prjApplication/Permission/Edit_PermSC4Mail.aspx.cs | Them nut Delete canh Accepted tren form SC4Mail; thuc hien xoa PermMasterScDAL nhu ListPermissionSC, chi admin co quyen xoa va quay ve danh sach khi thanh cong.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryApp.aspx; prjApplication/prjApplication.csproj | Tao form MilitaryApp dua tren ListFinishedFlightsMilitary, bo bo loc CHUA ACCEPTED/TAT CA va mac dinh chi truy van cac chuyen da Accepted.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryApp.aspx | An nut Accepted va bat san nut Export Message ngay khi mo trang danh sach da accepted.
+2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryApp.aspx | An nut Add New tren form danh sach da Accepted.

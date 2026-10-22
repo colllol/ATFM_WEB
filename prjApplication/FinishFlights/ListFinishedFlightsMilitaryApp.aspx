@@ -298,7 +298,7 @@
             <button type="button" id="btnSendMess" class="btn btn-sm btn-primary"
                 onclick="window.location.href='../MessManagement/MessManagementQS.aspx'">
                 Send Mess</button>
-            <button type="button" id="btnNews" class="btn btn-sm btn-primary" style="width: 100px" onclick="AddNews()">
+            <button type="button" id="btnNews" class="btn btn-sm btn-primary" style="display: none; width: 100px" onclick="AddNews()">
                 Add New</button>
             <button type="button" id="btnUpdateAll" class="btn btn-sm btn-primary" style="width: 100px" onclick="btnInsertList_Onclick()">
                 Update All</button>
