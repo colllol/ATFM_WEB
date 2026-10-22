@@ -17,8 +17,34 @@ namespace prjApplication.MessManagement
         public string _IdSelect = "0";
         private string _AliasSession = "CreateMess";
         private bool IsSearch = false;
+        private string FixedMessageTypePage
+        {
+            get
+            {
+                string path = Request.Url.AbsolutePath;
+                if (path.EndsWith("/MessManagementQS.aspx", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "QS MESSAGE";
+                }
+                if (path.EndsWith("/MessManagementFire.aspx", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "LIVE FIRE MESSAGE";
+                }
+                return null;
+            }
+        }
+        private bool IsFixedMessageTypePage
+        {
+            get { return FixedMessageTypePage != null; }
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
+            if (IsFixedMessageTypePage)
+            {
+                ddlType.Visible = false;
+            }
+
             if (!IsPostBack)
             {
                 txtBEGINDATE.Value = DateTime.Now.AddDays(1).ToString("dd/MM/yyyy");
@@ -27,7 +53,7 @@ namespace prjApplication.MessManagement
         }
         protected void btnSelect_Click(object sender, EventArgs e)
         {
-            if(ddlType.Value=="0")
+            if (IsFixedMessageTypePage || ddlType.Value == "0")
             {
                 LoadData(txtBEGINDATE.Value);
             }
@@ -40,6 +66,7 @@ namespace prjApplication.MessManagement
         void LoadData(string _date)
         {
             DataTable dt = new DayFlightsDAL().GetTableWithPartNo(_date);
+            dt = FilterFixedMessageType(dt);
 
             if (dt.Rows.Count > 0)
             {
@@ -59,6 +86,7 @@ namespace prjApplication.MessManagement
         void LoadData_Cancel(string _date)
         {
             DataTable dt = new DayFlightsDAL().GetTableWithPartNo_Cancel(_date);
+            dt = FilterFixedMessageType(dt);
 
             if (dt.Rows.Count > 0)
             {
@@ -75,6 +103,35 @@ namespace prjApplication.MessManagement
                 rptCacels.DataBind();
             }
         }
+
+        private DataTable FilterFixedMessageType(DataTable source)
+        {
+            string requiredMessageType = FixedMessageTypePage;
+            if (requiredMessageType == null || source == null)
+            {
+                return source;
+            }
+
+            DataTable filtered = source.Clone();
+            if (!source.Columns.Contains("MESS_TYPE"))
+            {
+                return filtered;
+            }
+
+            foreach (DataRow row in source.Rows)
+            {
+                if (string.Equals(
+                    Convert.ToString(row["MESS_TYPE"]).Trim(),
+                    requiredMessageType,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    filtered.ImportRow(row);
+                }
+            }
+
+            return filtered;
+        }
+
         protected string LoadDataDetail(string _partNo, string messType)
         {
             DataTable dt = new DayFlightsDAL().GetTableWithPartNoID(txtBEGINDATE.Value, _partNo, messType);

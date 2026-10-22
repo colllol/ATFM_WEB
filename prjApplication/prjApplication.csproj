@@ -1221,6 +1221,9 @@
     <Content Include="MessManagement\MessManagementZone.aspx" />
     <Content Include="MessManagement\MessManagementAirPort.aspx" />
     <Content Include="MessManagement\MessManagement.aspx" />
+    <Content Include="MessManagement\MessManagementQS.aspx" />
+    <Content Include="MessManagement\MessManagementFire.aspx" />
+    <Content Include="MessManagement\GroupAddressApiDemo.html" />
     <Content Include="MessManagement\SendMessAMHS.aspx" />
     <Content Include="MessManagement\ShowMessageFullContent.aspx" />
     <Content Include="PermIMP\EditPermNoImp.aspx" />
