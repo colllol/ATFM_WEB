@@ -289,10 +289,10 @@
         <div class="military-toolbar-actions">
             <button type="button" id="btnSearch" class="btn btn-sm btn-primary" style="width: 100px" onclick="btnSearch_OnClick()">
                 Search</button>
-            <button type="button" id="btnAccepted" class="btn btn-sm btn-success" style="width: 100px"
+            <button type="button" id="btnAccepted" class="btn btn-sm btn-success" style="display: none; width: 100px"
                 onclick="btnAccepted_OnClick()">
                 Accepted</button>
-            <button type="button" id="btnExportQsMessage" class="btn btn-sm btn-primary" disabled="disabled"
+            <button type="button" id="btnExportQsMessage" class="btn btn-sm btn-primary"
                 onclick="btnExportQsMessage_OnClick()">
                 Export Message</button>
             <button type="button" id="btnSendMess" class="btn btn-sm btn-primary"
