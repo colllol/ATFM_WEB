@@ -1,6 +1,7 @@
 -- Creates an independent report table based on T_FINISHFLIGHTS_MILITARY,
 -- copies the current rows once, and provides report-specific search/insert APIs.
--- Run as the ATFM schema owner (Oracle 12c+).
+-- Run the entire file in DBeaver using Execute SQL Script (Alt+X), connected
+-- as ATFM. Do not execute only the selected PL/SQL fragment.
 
 DECLARE
     v_count NUMBER;
@@ -33,13 +34,9 @@ BEGIN
     IF v_count = 0 THEN
         EXECUTE IMMEDIATE
             'CREATE TABLE T_FINISHFLIGHTS_MIL_REPORT AS '
-            || 'SELECT * FROM T_FINISHFLIGHTS_MILITARY WHERE 1 = 0';
-
-        -- Preserve the report's existing rows on first deployment. The source
-        -- table remains untouched; later edits/inserts are isolated in REPORT.
-        EXECUTE IMMEDIATE
-            'INSERT INTO T_FINISHFLIGHTS_MIL_REPORT '
             || 'SELECT * FROM T_FINISHFLIGHTS_MILITARY';
+        -- CTAS creates the independent report table and copies current rows in
+        -- one operation. The source table remains untouched.
     END IF;
 
     -- Fail with a clear message here if the deployment tool ran only part of

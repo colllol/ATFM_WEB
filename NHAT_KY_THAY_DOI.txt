@@ -2123,3 +2123,4 @@ Quy ước:
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryReport.aspx | Khi bam Add New, gan FLIGHTDATE theo dung ngay txtFromDatePicker (dd-MM-yyyy), khong cong them ngay; yeu cau chon FROM neu chua co ngay.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Khi bam Add New, gan FLIGHTDATE theo dung ngay txtFromDatePicker (dd-MM-yyyy), khong cong them ngay; yeu cau chon FROM neu chua co ngay.
 2026-10-22 | Database/Oracle/20261022_T_FINISHFLIGHTS_MILITARY_REPORT.sql | Bo sung kiem tra schema hien tai phai la ATFM va bang nguon/bang report ton tai truoc khi tao sequence de bao loi ro rang thay ORA-00942.
+2026-10-22 | Database/Oracle/20261022_T_FINISHFLIGHTS_MILITARY_REPORT.sql | Chinh block khoi tao bang report thanh CTAS sao chep du lieu truc tiep trong mot lenh va ghi ro cach chay toan file bang DBeaver Execute SQL Script.
