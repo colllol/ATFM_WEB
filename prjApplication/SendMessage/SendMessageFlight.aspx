@@ -19,6 +19,7 @@
                <%  } %> 
         </select>
         <button id="btnSend" onclick="btnSendNew_Onclick()" class="btn btn-primary btn-sm" type="button">Send</button>
+        <button id="btnSendAMHS" onclick="btnSendAMHS_Onclick()" class="btn btn-primary btn-sm" type="button">Send AMHS</button>
         <button id="btnCheckICAO" type="button" style="display:none;" class="btn btn-primary btn-sm" onclick="checkMessageICAO_Click()">Check ICAO 4444</button>
 
     </div>
@@ -78,6 +79,20 @@ GetListAddressByGroup();
             }
             
         }
+        function btnSendAMHS_Onclick() {
+            var validAddress = checkICAOlength();
+            if (!validAddress) return;
+
+            var validLength = checkMaxlength();
+            if (!validLength) return;
+
+            if (!confirm('Do you want to send this message via AMHS?')) return false;
+
+            GetArgWithPostBack(
+                $('#txtOrigin').val() + phanCach + $('#txtAddress').val() + phanCach
+                + $('#txtContent').val() + phanCachArg + 'btnSendAMHS_Onclick',
+                'btnSendAMHS_Onclick');
+        }
         function btnSend_Onclick() {
             alert('Do you want confirm???');
             var bx = checkMaxlength();
@@ -117,6 +132,9 @@ GetListAddressByGroup();
 
             }
             else if (context == 'btnSend_Onclick') {
+                alert(resulf);
+            }
+            else if (context == 'btnSendAMHS_Onclick') {
                 alert(resulf);
             }
             else if (context == 'RenderTopBarInfo') {

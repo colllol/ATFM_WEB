@@ -91,6 +91,9 @@ namespace prjApplication.SendMessage
                 case "btnSend_Onclick":
                     kq = btnSend_Onclick(ThamSo[0], ThamSo[1], ThamSo[2]);
                     break;
+                case "btnSendAMHS_Onclick":
+                    kq = btnSendAMHS_Onclick(ThamSo[0], ThamSo[1], ThamSo[2]);
+                    break;
                 case "checkMessageICAO_Click":
                     kq = checkMessageICAO_Click(ThamSo[0]);
                     break;
@@ -112,6 +115,40 @@ namespace prjApplication.SendMessage
             WriteLogHistory2Database.WriteHistory2Database(_user.UserID, _user.UserFullName, "[QlbInBoxDAL]", 0, $"[InsertOrigin][{ax.ToString()}]", 0);
             return ax ? "Sussess!" : "Error!";
 
+        }
+        private string btnSendAMHS_Onclick(string toOrigin, string toAdd, string content)
+        {
+            if (string.IsNullOrWhiteSpace(toOrigin) || string.IsNullOrWhiteSpace(toAdd) || string.IsNullOrWhiteSpace(content))
+                return "AMHS send failed: Origin, Address and Content are required.";
+
+            string[] addressParts = toAdd.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            if (addressParts.Length < 2)
+                return "AMHS send failed: Address is invalid.";
+
+            string header = addressParts[0].Trim().ToUpperInvariant();
+            if (header != "FF" && header != "SS" && header != "DD" && header != "GG")
+                return "AMHS send failed: Header must be FF, SS, DD or GG.";
+
+            try
+            {
+                object apiResult = new clsResuftAPI().GetValueApiExtension(
+                    "MESSAGE_PKG",
+                    "message_send_one_amhs",
+                    new { P_ORIGIN = toOrigin.Trim(), P_HEADER = header, P_TOADD = toAdd, P_CONTENT = content });
+                bool sent = Convert.ToString(apiResult) == "1";
+                WriteLogHistory2Database.WriteHistory2Database(
+                    _user.UserID,
+                    _user.UserFullName,
+                    "[QlbInBoxDAL]",
+                    0,
+                    $"[InsertAMHS][{sent}]",
+                    0);
+                return sent ? "AMHS send success!" : "AMHS send failed. Result: " + (apiResult == null ? "null" : Convert.ToString(apiResult));
+            }
+            catch (Exception ex)
+            {
+                return "AMHS send failed: " + ex.Message;
+            }
         }
         private string checkMessageICAO_Click(string thamso)
         {
