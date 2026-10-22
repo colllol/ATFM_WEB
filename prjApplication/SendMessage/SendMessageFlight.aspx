@@ -4,7 +4,27 @@
 <%@ Import Namespace="prjBusinessLogic" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
     <link href="../Style/assets/css/bootstrap.min.css" rel="stylesheet" />
+    <style>
+        #sendMessageFlightPage {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 100%;
+            padding: 0 10px;
+            overflow-x: hidden;
+        }
 
+        #sendMessageFlightPage > .row {
+            margin-left: 0;
+            margin-right: 0;
+        }
+
+        #sendMessageFlightPage textarea.wid_70 {
+            box-sizing: border-box;
+            max-width: 100%;
+        }
+    </style>
+
+    <div id="sendMessageFlightPage">
         <div class="row">
         <span class="TitlePanel">SEND MESSAGE</span>
             
@@ -46,6 +66,7 @@
         <textarea id="txtContent" class="wid_70" rows="15"></textarea>
     </div>
     <div id="divcontent" hidden="hidden" runat="server"></div>
+    </div>
     <script src="../Scripts/CustomDynamic.js"></script>
     <script>
         //GetGroupAddress(); 
