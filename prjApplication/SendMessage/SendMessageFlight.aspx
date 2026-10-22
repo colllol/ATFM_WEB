@@ -14,8 +14,8 @@
         }
 
         #sendMessageFlightPage > .row {
-            margin-left: 0;
-            margin-right: 0;
+            margin-left: 2px;
+            margin-right: -12px;
         }
 
         #sendMessageFlightPage textarea.wid_70 {
