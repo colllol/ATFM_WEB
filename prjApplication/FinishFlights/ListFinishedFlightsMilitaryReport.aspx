@@ -601,7 +601,7 @@
 
             var $request = $.ajax({
                 method: "PUT",
-                url: urlApi + "api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=GET_FINISHED_FLIGHTS_MINITARY",
+                url: urlApi + "api/ApiExtension/ExcuteTable?packageName=FIN_MIL_REPORT_PKG&storeName=GET_REPORT_FLIGHTS",
                 contentType: "application/json; charset=utf-8",
                 dataType: "json",
                 data: JSON.stringify(requestData),
@@ -1125,8 +1125,8 @@
                 _obj['P_ATA'] = $($(b).find('[id^="txtATA"]')[0]).val();
                 _obj['P_VIA'] = $($(b).find('[id^="txtVia"]')[0]).val();
                 _obj['P_FPLVIA'] = $($(b).find('[id^="txtFPLVia"]')[0]).val();
-                _obj['P_ETD'] = $($(b).find('[id^="txtETA"]')[0]).val();
-                _obj['P_ETA'] = $($(b).find('[id^="txtETD"]')[0]).val();
+                _obj['P_ETD'] = $($(b).find('[id^="txtETD"]')[0]).val();
+                _obj['P_ETA'] = $($(b).find('[id^="txtETA"]')[0]).val();
                 
                 _obj['P_USERCREATE'] = '<%= _user.UserName.ToString()%>';
                 _obj['P_DATECREATE'] = local_date;
@@ -1137,7 +1137,7 @@
                     async: false,
                     method: "Put",
                     //url: urlApi + "api/FinishedFlights/Delete/" + id,
-                    url: urlApi + "api/ApiExtension/ExcuteReturnInt?packageName=A_TEST_SEARCH&storeName=sp_InsertFinishedFligh",
+                    url: urlApi + "api/ApiExtension/ExcuteReturnInt?packageName=FIN_MIL_REPORT_PKG&storeName=INSERT_REPORT_FLIGHT",
                     data: JSON.stringify(_obj)
                 }).always(function (data) {
                     if (data.Code != -1) c++;
@@ -1380,7 +1380,7 @@
 
             var $request = $.ajax({
                 method: "PUT",
-                url: urlApi + "api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=GET_FINISHED_FLIGHTS_MINITARY",
+                url: urlApi + "api/ApiExtension/ExcuteTable?packageName=FIN_MIL_REPORT_PKG&storeName=GET_REPORT_FLIGHTS",
                 contentType: "application/json; charset=utf-8",
                 dataType: "json",
                 data: JSON.stringify(requestData),

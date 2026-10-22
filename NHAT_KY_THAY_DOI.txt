@@ -2117,3 +2117,4 @@ Quy ước:
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryReport.aspx | Them nut Add New de tao dong nhap chuyen bay va nut Update All de luu cac dong moi tren form report, theo luong cua ListFinishedFlightsMilitary.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryReport.aspx | Sua AddNews tinh ngay bay moi truc tiep tu txtFromDate, khong goi militaryAddDays khong ton tai tren trang report.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryReport.aspx | Them bieu tuong + canh thung rac tren dong Add New de kich hoat luu dong moi.
+2026-10-22 | Database/Oracle/20261022_T_FINISHFLIGHTS_MILITARY_REPORT.sql; prjApplication/FinishFlights/ListFinishedFlightsMilitaryReport.aspx | Tao bang T_FINISHFLIGHTS_MILITARY_REPORT theo cau truc bang goc, sao chep du lieu hien co khi trien khai lan dau va them package tim kiem/chen rieng; chuyen form report (hien thi, export, them moi/Update All) sang bang moi.
