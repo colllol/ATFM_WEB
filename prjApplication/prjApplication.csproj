@@ -196,6 +196,7 @@
     <Content Include="FinishFlights\ListFinishedFlightsAirspaceAccepted.aspx" />
     <Content Include="FinishFlights\ListFinishedFlightsAirspaceReport.aspx" />
     <Content Include="FinishFlights\ListFinishedFlightsMilitary.aspx" />
+    <Content Include="FinishFlights\ListFinishedFlightsMilitaryApp.aspx" />
     <Content Include="FinishFlights\ListFinishedFlightsMilitaryReport.aspx" />
     <Content Include="FinishFlights\ListFlightAllNotCancel.aspx" />
     <Content Include="FinishFlights\ListFlightOnMess.aspx" />
