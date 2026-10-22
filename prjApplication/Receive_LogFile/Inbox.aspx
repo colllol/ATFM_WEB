@@ -29,7 +29,11 @@
         <span id="lblTotalRecords">Tổng số bản ghi: 0</span>
         <span id="inboxPager" style="margin-left: 16px; white-space: nowrap; font-weight: normal;">
             <button id="btnInboxPrev" type="button" class="btn btn-xs btn-default" onclick="changeInboxPage(-1)" disabled="disabled">&lt;</button>
-            <span id="lblInboxPage" style="margin: 0 5px;">Trang 1/1</span>
+            <span style="margin: 0 3px;">Trang</span>
+            <input id="txtInboxPage" type="number" min="1" value="1" aria-label="Số trang"
+                style="width: 58px; height: 26px; text-align: center; padding: 2px;"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();goInboxPage();}" onchange="goInboxPage()" />
+            <span style="margin: 0 3px;">/ <span id="lblInboxTotalPages">1</span></span>
             <button id="btnInboxNext" type="button" class="btn btn-xs btn-default" onclick="changeInboxPage(1)" disabled="disabled">&gt;</button>
         </span>
     </div>
@@ -245,9 +249,24 @@
         function updateInboxPager(totalRecords) {
             inboxTotalRecords = totalRecords || 0;
             var totalPages = Math.max(1, Math.ceil(inboxTotalRecords / inboxPageSize));
-            $('#lblInboxPage').text('Trang ' + inboxPageIndex + '/' + totalPages);
+            $('#txtInboxPage').val(inboxPageIndex).attr('max', totalPages);
+            $('#lblInboxTotalPages').text(totalPages);
             $('#btnInboxPrev').prop('disabled', inboxPageIndex <= 1);
             $('#btnInboxNext').prop('disabled', inboxPageIndex >= totalPages);
+        }
+
+        function goInboxPage() {
+            var totalPages = Math.max(1, Math.ceil(inboxTotalRecords / inboxPageSize));
+            var pageValue = String($('#txtInboxPage').val() || '');
+            var requestedPage = /^\d+$/.test(pageValue) ? parseInt(pageValue, 10) : NaN;
+            if (isNaN(requestedPage) || requestedPage < 1 || requestedPage > totalPages) {
+                alert('Vui lòng nhập số trang từ 1 đến ' + totalPages + '.');
+                $('#txtInboxPage').val(inboxPageIndex);
+                return;
+            }
+            if (requestedPage === inboxPageIndex) return;
+            inboxPageIndex = requestedPage;
+            btnSeacrch_OnClick(false);
         }
 
         function changeInboxPage(delta) {
