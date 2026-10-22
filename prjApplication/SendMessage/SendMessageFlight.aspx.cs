@@ -81,6 +81,8 @@ namespace prjApplication.SendMessage
             if (_EventArgument == "") return "";
             string kq = "";
             string[] _arg = _EventArgument.Split(new string[] { _phanCachArg }, StringSplitOptions.RemoveEmptyEntries);
+            if (_arg.Length < 2)
+                return "Callback không hợp lệ: thiếu tên chức năng.";
             string[] ThamSo = _arg[0].Split(new string[] { _phanCach }, StringSplitOptions.RemoveEmptyEntries);
             switch (_arg[1])
             {
@@ -92,6 +94,8 @@ namespace prjApplication.SendMessage
                     kq = btnSend_Onclick(ThamSo[0], ThamSo[1], ThamSo[2]);
                     break;
                 case "btnSendAMHS_Onclick":
+                    if (ThamSo.Length < 3)
+                        return "Gửi AMHS không thành công: thiếu Origin, Address hoặc Content trong callback.";
                     kq = btnSendAMHS_Onclick(ThamSo[0], ThamSo[1], ThamSo[2]);
                     break;
                 case "checkMessageICAO_Click":

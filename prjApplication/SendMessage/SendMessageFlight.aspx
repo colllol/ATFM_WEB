@@ -135,7 +135,11 @@ GetListAddressByGroup();
                 alert(resulf);
             }
             else if (context == 'btnSendAMHS_Onclick') {
-                alert(resulf);
+                if (resulf == null || $.trim(resulf) == '') {
+                    alert('Không nhận được phản hồi từ chức năng gửi AMHS. Kiểm tra đã cập nhật DLL/code-behind mới và callback có vào SendMessageFlight.aspx.cs chưa.');
+                } else {
+                    alert(resulf);
+                }
             }
             else if (context == 'RenderTopBarInfo') {
                 $('#divExcuteScript').html(resulf);
