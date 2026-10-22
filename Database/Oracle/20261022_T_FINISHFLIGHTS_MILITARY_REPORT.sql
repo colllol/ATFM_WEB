@@ -5,7 +5,27 @@
 DECLARE
     v_count NUMBER;
     v_start NUMBER;
+    v_current_schema VARCHAR2(128) := SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA');
 BEGIN
+    -- This script creates the table and package in the connected schema.
+    -- The application expects these objects to belong to ATFM.
+    IF UPPER(v_current_schema) <> 'ATFM' THEN
+        RAISE_APPLICATION_ERROR(
+            -20001,
+            'Run this deployment as schema ATFM. Current schema is ' || v_current_schema
+        );
+    END IF;
+
+    SELECT COUNT(*) INTO v_count
+      FROM USER_TABLES
+     WHERE TABLE_NAME = 'T_FINISHFLIGHTS_MILITARY';
+    IF v_count = 0 THEN
+        RAISE_APPLICATION_ERROR(
+            -20002,
+            'Source table T_FINISHFLIGHTS_MILITARY is not visible in schema ATFM.'
+        );
+    END IF;
+
     SELECT COUNT(*) INTO v_count
       FROM USER_TABLES
      WHERE TABLE_NAME = 'T_FINISHFLIGHTS_MIL_REPORT';
@@ -20,6 +40,18 @@ BEGIN
         EXECUTE IMMEDIATE
             'INSERT INTO T_FINISHFLIGHTS_MIL_REPORT '
             || 'SELECT * FROM T_FINISHFLIGHTS_MILITARY';
+    END IF;
+
+    -- Fail with a clear message here if the deployment tool ran only part of
+    -- the script or the table could not be created, rather than at MAX(FLIGHT_ID).
+    SELECT COUNT(*) INTO v_count
+      FROM USER_TABLES
+     WHERE TABLE_NAME = 'T_FINISHFLIGHTS_MIL_REPORT';
+    IF v_count = 0 THEN
+        RAISE_APPLICATION_ERROR(
+            -20003,
+            'T_FINISHFLIGHTS_MIL_REPORT was not created. Check CREATE TABLE privilege and deployment output.'
+        );
     END IF;
 
     SELECT COUNT(*) INTO v_count

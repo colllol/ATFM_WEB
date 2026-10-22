@@ -2122,3 +2122,4 @@ Quy ước:
 2026-10-22 | Database/Oracle/20261022_T_FINISHFLIGHTS_MILITARY_REPORT.sql; prjApplication/FinishFlights/ListFinishedFlightsMilitaryReport.aspx | An nut Send tren cac dong report va chuyen nut xoa sang FIN_MIL_REPORT_PKG.DELETE_REPORT_FLIGHT de chi xoa du lieu trong bang report rieng.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryReport.aspx | Khi bam Add New, gan FLIGHTDATE theo dung ngay txtFromDatePicker (dd-MM-yyyy), khong cong them ngay; yeu cau chon FROM neu chua co ngay.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Khi bam Add New, gan FLIGHTDATE theo dung ngay txtFromDatePicker (dd-MM-yyyy), khong cong them ngay; yeu cau chon FROM neu chua co ngay.
+2026-10-22 | Database/Oracle/20261022_T_FINISHFLIGHTS_MILITARY_REPORT.sql | Bo sung kiem tra schema hien tai phai la ATFM va bang nguon/bang report ton tai truoc khi tao sequence de bao loi ro rang thay ORA-00942.
