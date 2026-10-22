@@ -331,6 +331,9 @@
         <label id="lblTotalRecord"></label>
         <button type="button" id="btnUpdateList" class="btn btn-sm btn-primary" onclick="btnUpdateList_Onclick()">Update all</button>
         <button type="button" id="btnAcceptedPermSC" class="btn btn-sm btn-success" onclick="btnAcceptedPermSC_Onclick()">Accepted</button>
+        <% if (CanDeletePermission) { %>
+        <button type="button" id="btnDeletePermSC" class="btn btn-sm btn-danger" onclick="btnDeletePermSC_Onclick()"><span class="ace-icon fa fa-trash-o"></span> Delete</button>
+        <% } %>
         <button type="button" id="btnGenList" class="btn btn-sm btn-primary" style="display:none;" onclick="btnUpdate_GenBack()">Gen Flights</button>
         <button type="button" id="btnSearchBy" class="btn btn-sm btn-primary" onclick="btnSearch_Click()">Search</button>
         <button type="button" id="btnClearSearch" class="btn btn-sm btn-primary" onclick="lnkClear_Click()">Clear search</button>
@@ -537,6 +540,7 @@
             $('.detail-row').attr('style','');
         }
         var qEdit = '<%= _Role.R_Edit %>';
+        var canDeletePermSC = <%= CanDeletePermission ? "true" : "false" %>;
         
         var phanCach= '<%= _phanCach%>';
         var isCreatePermMaster=false;
@@ -640,6 +644,12 @@
             if (context == 'btnDeleteOnclick') {
                 alert(resulf);
                 LoadDataAjax();
+            }
+            if (context == 'deletePermMaster') {
+                alert(resulf);
+                if (resulf == 'Delete sussess!') {
+                    window.location.href = '<%= Page.ResolveUrl("~/Permission/ListPermissionSC.aspx?Menu_ID=" + Page.Request["Menu_ID"]) %>';
+                }
             }
             if (context == 'RestoreHistory') {
                 if (resulf != 'NOK') {
@@ -812,6 +822,20 @@
                 $button.prop('disabled', false);
                 unLoadingData('loaddingData');
             });
+        }
+
+        function btnDeletePermSC_Onclick() {
+            var permId = $.trim($('#perm_id').text());
+            if (!canDeletePermSC) {
+                alert('Bạn không có quyền xóa phép.');
+                return;
+            }
+            if (!permId || permId === '0') {
+                alert('Không xác định được phép cần xóa.');
+                return;
+            }
+            if (!confirm('Bạn có chắc muốn xóa phép này không?')) return;
+            GetArgWithPostBack(permId + '_____deletePermMaster', 'deletePermMaster');
         }
     </script>
 
