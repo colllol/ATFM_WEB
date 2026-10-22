@@ -198,14 +198,14 @@
     <div id="abcxyz" class="well well-sm" style="text-align: center;">
         <span class="military-date-filter">
             <label for="txtFromDatePicker">FROM</label>
-            <input id="txtFromDatePicker" type="date" class="military-date-picker" aria-label="Ngày bắt đầu" />
+            <input id="txtFromDatePicker" type="text" class="military-date-picker" aria-label="Ngày bắt đầu" placeholder="dd-MM-yyyy" maxlength="10" autocomplete="off" />
             <input id="txtFromDate" data-minlenght="1" data-control="checkAccess" type="text" class="military-date-value" />
         </span>
         <input id="txtFromTime" data-minlenght="1" data-control="checkAccess" type="text"
             placeholder="select time" class="wid_50px" maxlength='4' data-number='true' value="0000" />
         <span class="military-date-filter">
             <label for="txtToDatePicker">TO</label>
-            <input id="txtToDatePicker" type="date" class="military-date-picker" aria-label="Ngày kết thúc" />
+            <input id="txtToDatePicker" type="text" class="military-date-picker" aria-label="Ngày kết thúc" placeholder="dd-MM-yyyy" maxlength="10" autocomplete="off" />
             <input id="txtToDate" data-minlenght="1" data-control="checkAccess" type="text" class="military-date-value" />
         </span>
         <input id="txtToTime" data-minlenght="1" data-control="checkAccess" type="text"
@@ -1012,9 +1012,8 @@
     <script>
         function AddNews() {
             var c = $('#tblSource tr').length;
-            var dateParts = String($('#txtFromDatePicker').val() || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-            if (!dateParts) { alert('Vui lòng chọn ngày FROM.'); return; }
-            var newFlightDate = dateParts[3] + '-' + dateParts[2] + '-' + dateParts[1];
+            var newFlightDate = militaryDateToDisplay($('#txtFromDatePicker').val());
+            if (!newFlightDate) { alert('Vui lòng nhập ngày FROM theo định dạng dd-MM-yyyy.'); return; }
             var _tr = "<tr id='_" + c + "' data-isInsert='true' onmouseover=\"rowId=$(this).prop('id');\" onmouseout='rowId=0;' style='background-color:darkkhaki;'>"
                 + "<td id='b_" + c + "'>" + (c - 1) + "</td>"
                 + "<td><input type=\"checkbox\" id='chk_" + c + "' /></td>"
@@ -1330,8 +1329,8 @@
         }
 
         function validateReportDateRange() {
-            var fromDate = $('#txtFromDatePicker').val();
-            var toDate = $('#txtToDatePicker').val();
+            var fromDate = militaryDateToIso($('#txtFromDatePicker').val());
+            var toDate = militaryDateToIso($('#txtToDatePicker').val());
 
             if (!fromDate || !toDate) {
                 alert('Vui lòng chọn đầy đủ ngày FROM và TO.');
@@ -1824,25 +1823,41 @@
 
     </script>
     <script>
-        $('#txtFromDate').val(dateFormat(new Date().setDate(new Date().getDate() - 1), 'dd-mm-yyyy'));
+        var reportToday = dateFormat(new Date(), 'dd-mm-yyyy');
+        $('#txtFromDate').val(reportToday);
         $('#txtFromDate').multiDate();
-        $('#txtToDate').val(dateFormat(new Date().setDate(new Date().getDate() - 1), 'dd-mm-yyyy'));
+        $('#txtToDate').val(reportToday);
         $('#txtToDate').multiDate();
         function militaryDateToIso(value) {
-            var parts = String(value || '').split('-');
-            return parts.length === 3 ? parts[2] + '-' + parts[1] + '-' + parts[0] : '';
+            var parts = String(value || '').match(/^(\d{2})-(\d{2})-(\d{4})$/);
+            if (!parts) return '';
+            var day = parseInt(parts[1], 10), month = parseInt(parts[2], 10), year = parseInt(parts[3], 10);
+            var check = new Date(year, month - 1, day);
+            if (check.getFullYear() !== year || check.getMonth() !== month - 1 || check.getDate() !== day) return '';
+            return parts[3] + '-' + parts[2] + '-' + parts[1];
         }
         function militaryDateToDisplay(value) {
-            var parts = String(value || '').split('-');
-            return parts.length === 3 ? parts[2] + '-' + parts[1] + '-' + parts[0] : '';
+            return militaryDateToIso(value) ? String(value) : '';
         }
-        $('#txtFromDatePicker').val(militaryDateToIso($('#txtFromDate').val()));
-        $('#txtToDatePicker').val(militaryDateToIso($('#txtToDate').val()));
+        $('#txtFromDatePicker').val($('#txtFromDate').val());
+        $('#txtToDatePicker').val($('#txtToDate').val());
         $('#txtFromDatePicker').on('change', function () {
-            $('#txtFromDate').val(militaryDateToDisplay(this.value));
+            var displayDate = militaryDateToDisplay(this.value);
+            if (!displayDate) {
+                alert('Ngày FROM không hợp lệ. Vui lòng nhập theo dd-MM-yyyy.');
+                this.value = $('#txtFromDate').val();
+                return;
+            }
+            $('#txtFromDate').val(displayDate);
         });
         $('#txtToDatePicker').on('change', function () {
-            $('#txtToDate').val(militaryDateToDisplay(this.value));
+            var displayDate = militaryDateToDisplay(this.value);
+            if (!displayDate) {
+                alert('Ngày TO không hợp lệ. Vui lòng nhập theo dd-MM-yyyy.');
+                this.value = $('#txtToDate').val();
+                return;
+            }
+            $('#txtToDate').val(displayDate);
         });
         LoadDataGrid();
         $('#txtDATE_OLD').multiDate();
