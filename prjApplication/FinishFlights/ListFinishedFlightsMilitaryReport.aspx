@@ -1040,7 +1040,7 @@
                 + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtREMARK" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                 + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETD" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                 + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETA" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
-                + "<td style=\"white-space: nowrap;background-color:darkkhaki;\"><div class=\"action-buttons\"><a data-toggle=\"tooltip\" title=\"Delete\"><i id=\"btnDelete_" + c + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"var ax = confirm('Do you want delete?'); if(ax){$('#_" + c + "').remove();}\"></i></a></div></td>"
+                + "<td style=\"white-space: nowrap;background-color:darkkhaki;\"><div class=\"action-buttons\"><a data-toggle=\"tooltip\" title=\"Delete\"><i id=\"btnDelete_" + c + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"var ax = confirm('Do you want delete?'); if(ax){$('#_" + c + "').remove();}\"></i></a><a data-toggle=\"tooltip\" onclick=\"btnInsertList_Onclick();\" title=\"Insert\"><i class=\"glyphicon glyphicon glyphicon-plus\"></i></a></div></td>"
                 + "</tr>";
 
             $('#tblSource tbody').append(_tr);
