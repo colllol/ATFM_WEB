@@ -1012,13 +1012,9 @@
     <script>
         function AddNews() {
             var c = $('#tblSource tr').length;
-            var dateParts = String($('#txtFromDate').val() || '').match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
-            var newFlightDate = $('#txtFromDate').val();
-            if (dateParts) {
-                var nextDate = new Date(parseInt(dateParts[3], 10), parseInt(dateParts[2], 10) - 1, parseInt(dateParts[1], 10));
-                nextDate.setDate(nextDate.getDate() + 1);
-                newFlightDate = ('0' + nextDate.getDate()).slice(-2) + '-' + ('0' + (nextDate.getMonth() + 1)).slice(-2) + '-' + nextDate.getFullYear();
-            }
+            var dateParts = String($('#txtFromDatePicker').val() || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (!dateParts) { alert('Vui lòng chọn ngày FROM.'); return; }
+            var newFlightDate = dateParts[3] + '-' + dateParts[2] + '-' + dateParts[1];
             var _tr = "<tr id='_" + c + "' data-isInsert='true' onmouseover=\"rowId=$(this).prop('id');\" onmouseout='rowId=0;' style='background-color:darkkhaki;'>"
                 + "<td id='b_" + c + "'>" + (c - 1) + "</td>"
                 + "<td><input type=\"checkbox\" id='chk_" + c + "' /></td>"
