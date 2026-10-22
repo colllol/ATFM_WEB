@@ -2164,7 +2164,8 @@
     <script>
         function AddNews() {
             var c = $('#tblSource tr').length;
-            var newFlightDate = militaryAddDays($('#txtFromDate').val(), 1);
+            var newFlightDate = militaryDateToDisplay(militaryDateToIso($('#txtFromDatePicker').val()));
+            if (!newFlightDate) { alert('Vui lòng chọn ngày FROM.'); return; }
             var _tr = "<tr id='_" + c + "' data-isInsert='true' onmouseover=\"rowId=$(this).prop('id');\" onmouseout='rowId=0;' style='background-color:darkkhaki;'>"
 
 
