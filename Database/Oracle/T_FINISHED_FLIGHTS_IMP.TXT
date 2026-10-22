@@ -35,11 +35,11 @@ Kiem tra danh tinh DB dich va du lieu se bi thay the:
          MIN(FLIGHTDATE) AS min_flightdate,
          MAX(FLIGHTDATE) AS max_flightdate
   FROM T_FINISHED_FLIGHTS
-  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
 
   SELECT TRUNC(FLIGHTDATE) AS flight_day, COUNT(*) AS row_count
   FROM T_FINISHED_FLIGHTS
-  WHERE FLIGHTDATE >= DATE '2026-10-01'
+  WHERE FLIGHTDATE >= DATE '2026-07-01'
   GROUP BY TRUNC(FLIGHTDATE)
   ORDER BY flight_day;
 
@@ -64,19 +64,19 @@ Thuc hien tren DB dich sau khi da xac nhan dung DB:
   CREATE TABLE T_FINISHED_FLIGHTS_BAK_202610 AS
   SELECT *
   FROM T_FINISHED_FLIGHTS
-  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
 
   SELECT COUNT(*) AS backup_rows
   FROM T_FINISHED_FLIGHTS_BAK_202610;
 
   DELETE FROM T_FINISHED_FLIGHTS
-  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
 
   COMMIT;
 
   SELECT COUNT(*) AS remaining_rows_from_october
   FROM T_FINISHED_FLIGHTS
-  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
 
 Ket qua remaining_rows_from_october phai bang 0 truoc khi import.
 
@@ -99,7 +99,7 @@ DUMPFILE=t_finished_flights_ge_20261001_%U.dmp
 LOGFILE=exp_t_finished_flights_ge_20261001.log
 TABLES=ATFM.T_FINISHED_FLIGHTS
 CONTENT=DATA_ONLY
-QUERY=ATFM.T_FINISHED_FLIGHTS:"WHERE FLIGHTDATE >= DATE '2026-10-01'"
+QUERY=ATFM.T_FINISHED_FLIGHTS:"WHERE FLIGHTDATE >= DATE '2026-07-01'"
 FLASHBACK_TIME=SYSTIMESTAMP
 METRICS=Y
 LOGTIME=ALL
@@ -145,7 +145,7 @@ Chay import tren Oracle dich (se hoi password cua ATFM):
 
   impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_finished_202610.par
 
-TABLE_EXISTS_ACTION=APPEND la bat buoc de giu du lieu truoc 01/10/2026.
+TABLE_EXISTS_ACTION=APPEND la bat buoc de giu du lieu truoc 01/07/2026.
 Khong dung TABLE_EXISTS_ACTION=TRUNCATE hoac REPLACE trong phuong an nay.
 
 5. DOI SOAT SAU IMPORT
@@ -156,13 +156,19 @@ Chay ca tren Oracle nguon va dich, sau do so sanh ket qua:
          MIN(FLIGHTDATE) AS min_flightdate,
          MAX(FLIGHTDATE) AS max_flightdate
   FROM T_FINISHED_FLIGHTS
-  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
 
   SELECT TRUNC(FLIGHTDATE) AS flight_day, COUNT(*) AS row_count
   FROM T_FINISHED_FLIGHTS
-  WHERE FLIGHTDATE >= DATE '2026-10-01'
+  WHERE FLIGHTDATE >= DATE '2026-07-01'
   GROUP BY TRUNC(FLIGHTDATE)
   ORDER BY flight_day;
 
 Xac nhan log imp_t_finished_flights_ge_20261001.log khong co loi ORA-.
 
+UPDATE T_FINISHED_FLIGHTS
+SET ISACCEPTED = 1
+WHERE FLIGHTDATE >= DATE '2026-07-01'
+  AND ISACCEPTED = 0;
+
+COMMIT;

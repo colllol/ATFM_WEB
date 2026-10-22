@@ -29,7 +29,7 @@ Xac nhan DB dich va du lieu se thay the:
          MIN(FLIGHTDATE) AS min_flightdate,
          MAX(FLIGHTDATE) AS max_flightdate
   FROM T_DAY_FLIGHTS
-  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
 
 Kiem ke trigger. Luu ket qua vao bien ban truoc khi thao tac:
 
@@ -54,7 +54,7 @@ Sao luu du lieu dich:
 
   CREATE TABLE T_DAY_FLIGHTS_BAK_202610 AS
   SELECT * FROM T_DAY_FLIGHTS
-  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
 
   SELECT COUNT(*) AS backup_rows FROM T_DAY_FLIGHTS_BAK_202610;
 
@@ -65,12 +65,12 @@ Neu co trigger duoc phe duyet tam dung, chay tung lenh da ra soat:
 Xoa du lieu dich:
 
   DELETE FROM T_DAY_FLIGHTS
-  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
   COMMIT;
 
   SELECT COUNT(*) AS remaining_rows_from_october
   FROM T_DAY_FLIGHTS
-  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
 
 Ket qua remaining_rows_from_october phai bang 0 truoc khi import.
 
@@ -90,7 +90,7 @@ DUMPFILE=t_day_flights_ge_20261001_%U.dmp
 LOGFILE=exp_t_day_flights_ge_20261001.log
 TABLES=ATFM.T_DAY_FLIGHTS
 CONTENT=DATA_ONLY
-QUERY=ATFM.T_DAY_FLIGHTS:"WHERE FLIGHTDATE >= DATE '2026-10-01'"
+QUERY=ATFM.T_DAY_FLIGHTS:"WHERE FLIGHTDATE >= DATE '2026-07-01'"
 FLASHBACK_TIME=SYSTIMESTAMP
 METRICS=Y
 LOGTIME=ALL

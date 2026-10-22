@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kiểm tra API GroupAddress_GetAll</title>
+    <script src="../Scripts/jquery.min.js"></script>
+    <style>
+        body { font: 15px Arial, sans-serif; margin: 24px; color: #243447; }
+        main { max-width: 900px; margin: auto; }
+        label { display: block; margin: 12px 0 5px; font-weight: 600; }
+        input { box-sizing: border-box; width: 100%; padding: 9px; }
+        button { margin-top: 14px; padding: 9px 16px; cursor: pointer; }
+        #status { margin: 14px 0; white-space: pre-wrap; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { border: 1px solid #cbd5df; padding: 8px; text-align: left; }
+        th { background: #eaf3f9; }
+        code { background: #f2f4f6; padding: 2px 4px; }
+    </style>
+</head>
+<body>
+<main>
+    <h2>Danh sách nhóm địa chỉ</h2>
+    <p>Trang này gọi <code>MESSAGE_PKG.GroupAddress_GetAll</code> qua API hiện có.</p>
+
+    <label for="apiRoot">ApplicationPath.API</label>
+    <input id="apiRoot" value="http://172.29.187.90:8888/ATFM_API/" spellcheck="false">
+    <button id="btnLoad" type="button">Tải danh sách</button>
+    <div id="status" role="status" aria-live="polite"></div>
+
+    <table>
+        <thead><tr><th>ID</th><th>Tên nhóm</th></tr></thead>
+        <tbody id="groups"><tr><td colspan="2">Chưa tải dữ liệu.</td></tr></tbody>
+    </table>
+</main>
+
+<script>
+    (function () {
+        function htmlEncode(value) {
+            return $('<div>').text(value == null ? '' : value).html();
+        }
+
+        $('#btnLoad').on('click', function () {
+            var apiRoot = $.trim($('#apiRoot').val());
+            if (!apiRoot) {
+                $('#status').text('Vui lòng nhập ApplicationPath.API.');
+                return;
+            }
+
+            apiRoot = apiRoot.replace(/\/+$/, '') + '/';
+            var endpoint = apiRoot + 'api/ApiExtension/ExcuteTable'
+                + '?packageName=MESSAGE_PKG&storeName=GroupAddress_GetAll';
+
+            $('#btnLoad').prop('disabled', true);
+            $('#status').text('Đang tải...');
+            $('#groups').empty();
+
+            $.ajax({
+                method: 'PUT',
+                url: endpoint,
+                data: {}
+            }).done(function (data) {
+                var list = data && data.ListValue;
+                if (!Array.isArray(list) || list.length === 0) {
+                    $('#status').text('API không trả về nhóm địa chỉ nào.');
+                    $('#groups').html('<tr><td colspan="2">Không có dữ liệu.</td></tr>');
+                    return;
+                }
+
+                var rows = list.map(function (item) {
+                    return '<tr><td>' + htmlEncode(item.ID) + '</td><td>'
+                        + htmlEncode(item.GROUP_NAME) + '</td></tr>';
+                }).join('');
+                $('#groups').html(rows);
+                $('#status').text('Đã tải ' + list.length + ' nhóm.');
+                console.log(list);
+            }).fail(function (xhr, textStatus, errorThrown) {
+                var detail = xhr.responseText || errorThrown || textStatus;
+                $('#status').text('Gọi API thất bại: ' + detail
+                    + '\nNếu mở file trực tiếp hoặc khác domain, hãy chạy trang từ IIS cùng môi trường và kiểm tra CORS/API.');
+                $('#groups').html('<tr><td colspan="2">Lỗi khi tải dữ liệu.</td></tr>');
+            }).always(function () {
+                $('#btnLoad').prop('disabled', false);
+            });
+        });
+    }());
+</script>
+</body>
+</html>

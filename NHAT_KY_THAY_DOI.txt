@@ -2114,3 +2114,4 @@ Quy ước:
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Dat ngay mac dinh cho txtFromDatePicker va txtToDatePicker la ngay hien tai; dong bo cung gia tri ngay an dung cho tim kiem.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Them nut Send Mess tren thanh thao tac, dieu huong den MessManagement/MessManagementQS.aspx.
 2026-10-22 | prjApplication/MessManagement/MessManagementFire.aspx; prjApplication/MessManagement/MessManagement.aspx.cs; prjApplication/prjApplication.csproj | Tao form gui LIVE FIRE MESSAGE tu giao dien QS; loc danh sach theo MESS_TYPE='LIVE FIRE MESSAGE', an chon loai tin chung va chi giu gui dien van dang chon, dang ky file moi vao project.
+2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryReport.aspx | Them nut Add New de tao dong nhap chuyen bay va nut Update All de luu cac dong moi tren form report, theo luong cua ListFinishedFlightsMilitary.

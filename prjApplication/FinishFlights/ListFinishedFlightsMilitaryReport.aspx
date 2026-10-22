@@ -239,6 +239,10 @@
                 Search</button>
             <button type="button" id="btnExportExcel" class="btn btn-sm btn-primary" onclick="btnExportexcel_OnClick()">
                 Export Excel</button>
+            <button type="button" id="btnNews" class="btn btn-sm btn-primary" style="width: 100px" onclick="AddNews()">
+                Add New</button>
+            <button type="button" id="btnUpdateAll" class="btn btn-sm btn-primary" style="width: 100px" onclick="btnInsertList_Onclick()">
+                Update All</button>
         </div>
 
         <!--
@@ -1007,6 +1011,41 @@
     </script>
 
     <script>
+        function AddNews() {
+            var c = $('#tblSource tr').length;
+            var newFlightDate = militaryAddDays($('#txtFromDate').val(), 1);
+            var _tr = "<tr id='_" + c + "' data-isInsert='true' onmouseover=\"rowId=$(this).prop('id');\" onmouseout='rowId=0;' style='background-color:darkkhaki;'>"
+                + "<td id='b_" + c + "'>" + (c - 1) + "</td>"
+                + "<td><input type=\"checkbox\" id='chk_" + c + "' /></td>"
+                + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' style='background-color:darkkhaki;' id='txtOper" + c + "' value='QSU' onblur='checkIsUpdate(this)' /></td>"
+                + "<td><input type='text' data-control='_updateAll' data-minlenght='1' maxlength=\"10\" data-CheckDate='true' class='sInput' style='background-color:darkkhaki;' id='txtFLIGHTDATE" + c + "' value='" + newFlightDate + "' onblur='checkInputDate1(this);checkIsUpdate(this)' /></td>"
+                + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' style='background-color:darkkhaki;' id='txtCALLSIGN" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRegis" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRcraf" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtFcraf" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtPurpose" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtP_TYPE" + c + "' value='LD' onblur='checkIsUpdate(this)' /></td>"
+                + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtFROM_AIRP" + c + "' value='' onfocusin='binAutocomplete(this,\"AERO\")' onblur='checkIsUpdate(this)' /></td>"
+                + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' value='' onfocusin='binAutocomplete(this,\"AERO\")' onblur='checkIsUpdate(this)'/></td>"
+                + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATD" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATA" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtFPLVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtREMARK" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETD" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETA" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                + "<td style=\"white-space: nowrap;background-color:darkkhaki;\"><div class=\"action-buttons\"><a data-toggle=\"tooltip\" title=\"Delete\"><i id=\"btnDelete_" + c + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"var ax = confirm('Do you want delete?'); if(ax){$('#_" + c + "').remove();}\"></i></a></div></td>"
+                + "</tr>";
+
+            $('#tblSource tbody').append(_tr);
+            $('#_' + c + ' input[data-control="_updateAll"]').each(function (a, b) {
+                $(b).mouseover(function () { onmouseoverInput(b.id); });
+                $(b).mouseout(function () { onmouseoutInput(b.id); });
+                $(b).ValidateTip();
+            });
+            $('#_' + c + ' input')[0].focus();
+        }
+
         function btnInsertFlight_Onclick() {
             var $lis = $('tr[isInsertFlight="true"]');
             if ($lis.length == 0) { alert('No Insert.'); return; };

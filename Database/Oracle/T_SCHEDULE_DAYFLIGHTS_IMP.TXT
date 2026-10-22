@@ -84,10 +84,27 @@ Ket qua remaining_rows_from_october phai bang 0 truoc khi import.
 DBA tao hoac kiem tra DIRECTORY tren Oracle nguon. Duong dan la duong dan tren
 may chu Oracle nguon, vi du /u01/oracle/dpump:
 
-  CREATE OR REPLACE DIRECTORY DP_MIG AS '/u01/oracle/dpump';
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
   GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
 
-Tao file /u01/oracle/dpump/exp_t_schedule_202610.par:
+Tao file /home/oracle/backup/exp_t_schedule_202610.par:
+mkdir -p /home/oracle/backup
+
+cat > /home/oracle/backup/exp_t_schedule_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_schedule_dayflights_ge_20261001_%U.dmp
+LOGFILE=exp_t_schedule_dayflights_ge_20261001.log
+TABLES=ATFM.T_SCHEDULE_DAYFLIGHTS
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_SCHEDULE_DAYFLIGHTS:"WHERE FLIGHTDATE >= DATE '2026-10-01'"
+FLASHBACK_TIME=SYSTIMESTAMP
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+chmod 640 /home/oracle/backup/exp_t_schedule_202610.par
+
+cat /home/oracle/backup/exp_t_schedule_202610.par
 
   DIRECTORY=DP_MIG
   DUMPFILE=t_schedule_dayflights_ge_20261001_%U.dmp
@@ -101,7 +118,7 @@ Tao file /u01/oracle/dpump/exp_t_schedule_202610.par:
 
 Chay tren Red Hat (se hoi password cua ATFM):
 
-  expdp ATFM@PDBORCL parfile=/u01/oracle/dpump/exp_t_schedule_202610.par
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_t_schedule_202610.par
 
 Kiem tra file dump va log duoc tao thanh cong. Chep tat ca file
 t_schedule_dayflights_ge_20261001_*.dmp sang thu muc Data Pump tren Oracle dich.
@@ -110,10 +127,27 @@ t_schedule_dayflights_ge_20261001_*.dmp sang thu muc Data Pump tren Oracle dich.
 --------------------------
 DBA tao hoac kiem tra DIRECTORY tren Oracle dich, tro dung thu muc vat ly chua dump:
 
-  CREATE OR REPLACE DIRECTORY DP_MIG AS '<DUONG_DAN_DUMP_TREN_ORACLE_DICH>';
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
   GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
 
 Tao file imp_t_schedule_202610.par tren may Oracle dich:
+
+mkdir -p /home/oracle/backup
+
+cat > /home/oracle/backup/imp_t_schedule_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_schedule_dayflights_ge_20261001_%U.dmp
+LOGFILE=imp_t_schedule_dayflights_ge_20261001.log
+TABLES=ATFM.T_SCHEDULE_DAYFLIGHTS
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+chmod 640 /home/oracle/backup/imp_t_schedule_202610.par
+
+cat /home/oracle/backup/imp_t_schedule_202610.par
 
   DIRECTORY=DP_MIG
   DUMPFILE=t_schedule_dayflights_ge_20261001_%U.dmp
@@ -126,7 +160,7 @@ Tao file imp_t_schedule_202610.par tren may Oracle dich:
 
 Chay import (se hoi password cua ATFM):
 
-  impdp ATFM@//<LOCAL_ORACLE_HOST>:1521/PDBORCL parfile=<DUONG_DAN_FILE_PAR>
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_schedule_202610.par
 
 TABLE_EXISTS_ACTION=APPEND la bat buoc de giu du lieu truoc 01/10/2026.
 Khong dung TABLE_EXISTS_ACTION=TRUNCATE hoac REPLACE trong phuong an nay.
