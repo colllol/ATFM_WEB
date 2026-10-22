@@ -67,6 +67,7 @@
         </select>
         <button id="btnSend" onclick="btnOnclick()" class="btn btn-primary btn-sm" type="button">Send</button>
         <button id="btnSendAll" onclick="btnOnclickAll()"  class="btn btn-primary btn-sm" type="button">Send All</button>
+		<button id="btnSendAMHS" onclick="btnOnAMHSclick()" class="btn btn-primary btn-sm" type="button">Send AMHS</button>
 		<button id="btnExport" onclick="btnExportMess()" class="btn btn-primary btn-sm" type="button">Export</button>
     </div>
         <div class="row">
@@ -231,6 +232,25 @@
                 return false;
             }
         }
+        function btnOnAMHSclick() {
+            if (partNo == ' ' || partNo == '' || !messType) {
+                alert('Vui lòng chọn điện văn cần gửi AMHS.');
+                return false;
+            }
+
+            var validLength = checkMaxlength();
+            if (!validLength) return false;
+            var validContent = checkValidCustomMinlenght('mCheck');
+            if (!validContent) return false;
+
+            if (!confirm('Bạn có chắc muốn gửi điện văn đang chọn qua AMHS?')) return false;
+
+            GetArgWithPostBack(
+                partNo + phanCach + messType + phanCach + $('#txtAddress').val()
+                + phanCach + $('#txtContent').val() + phanCach + $('#txtOrigin').val()
+                + phanCachArg + 'btnSendAMHS_Onclick',
+                'btnSendAMHS_Onclick');
+        }
         function checkMaxlength() {
             if ($('#txtAddress').val().length >= 3800) {
                 alert('Address long >3800 ky tu!');
@@ -277,6 +297,9 @@
                 $('#txtAddress').val('FF ' + resulf);
             }
             else if (context == 'btnSend_Onclick') {
+                alert(resulf);
+            }
+            else if (context == 'btnSendAMHS_Onclick') {
                 alert(resulf);
             }
             else if (context == 'RenderTopBarInfo') {

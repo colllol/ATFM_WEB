@@ -2109,3 +2109,4 @@ Quy ước:
 2026-10-22 | prjApplication/SendMessage/SendMessageFlight.aspx; prjApplication/SendMessage/SendMessageFlight.aspx.cs | Chan alert AMHS trang: hien thong bao chan doan khi callback tra rong va kiem tra so tham so callback truoc khi goi handler.
 2026-10-22 | prjApplication/SendMessage/SendMessageFlight.aspx | Can chinh noi dung form gui dien van sang phai nhe, bo margin am cua cac hang Bootstrap trong pham vi trang va gioi han chieu rong textarea de tranh bi cat thong tin ben trai/tran ngang.
 2026-10-22 | prjApplication/SendMessage/SendMessageFlight.aspx | Chinh margin cac hang row rieng cua form gui dien van theo xac nhan: left 2px, right -12px.
+2026-10-22 | prjApplication/MessManagement/MessManagementAirPort.aspx; prjApplication/MessManagement/MessManagementAirPort.aspx.cs | Them nut Send AMHS canh Send All de gui dien van dang chon qua MESSAGE_PKG.message_send_one_amhs, dung MESS_TYPE lam P_HEADER va chi cap nhat trang thai khi AMHS tra thanh cong.
