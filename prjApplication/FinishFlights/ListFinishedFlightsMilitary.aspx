@@ -299,10 +299,10 @@
             <button type="button" id="btnAccepted" class="btn btn-sm btn-success" style="width: 100px"
                 onclick="btnAccepted_OnClick()">
                 Accepted</button>
-            <button type="button" id="btnExportQsMessage" class="btn btn-sm btn-primary" disabled="disabled"
+            <button type="button" id="btnExportQsMessage" class="btn btn-sm btn-primary" style="display: none;" disabled="disabled"
                 onclick="btnExportQsMessage_OnClick()">
                 Export Message</button>
-            <button type="button" id="btnSendMess" class="btn btn-sm btn-primary"
+            <button type="button" id="btnSendMess" class="btn btn-sm btn-primary" style="display: none;"
                 onclick="window.location.href='../MessManagement/MessManagementQS.aspx'">
                 Send Mess</button>
             <button type="button" id="btnNews" class="btn btn-sm btn-primary" style="width: 100px" onclick="AddNews()">
@@ -504,6 +504,10 @@
             if (data.ListValue == null) return '';
 	        
             $.each(data.ListValue, function (a, b) {
+                var isAcceptedFlight = Number(b.ISACCEPTED) === 1 || $('#ddlAcceptedStatus').val() === '1';
+                var deleteAction = isAcceptedFlight
+                    ? ''
+                    : "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + ");\"></i>";
                  
                 kq += "<tr id='" + b.FLIGHT_ID + "' data-isUpdate='false' onmouseover='rowId=" + b.FLIGHT_ID + ";' onmouseout='rowId=0;'>"
 
@@ -534,7 +538,7 @@
 
                         + "<td style=\"white-space: nowrap;\">"
                         + "<div class=\"action-buttons\">"
-                        + "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + ");\"></i>"
+                        + deleteAction
                        
                         + "</td>"
                         + "</tr>";
