@@ -1924,7 +1924,7 @@
                         <div><label for="advCallsign">CallSign</label><input id="advCallsign" type="text" /></div>
                         <div><label for="advFrom">FROM</label><input id="advFrom" type="text" /></div>
                         <div><label for="advTo">TO</label><input id="advTo" type="text" /></div>
-                        <div><label for="advEtd">ETD</label><input id="advEtd" type="text" maxlength="6" /></div>
+                        <div><label for="advEtd">ETD</label><input id="advEtd" type="text" maxlength="9" placeholder="0800 0900" title="Nhập giờ ETD hoặc khoảng giờ, ví dụ: 0800 0900" /></div>
                         <div><label for="advEta">ETA</label><input id="advEta" type="text" maxlength="7" /></div>
                         <div><label for="advAtd">ATD</label><input id="advAtd" type="text" maxlength="6" /></div>
                         <div><label for="advAta">ATA</label><input id="advAta" type="text" maxlength="6" /></div>
