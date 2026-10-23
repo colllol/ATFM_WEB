@@ -2134,3 +2134,4 @@ Quy ước:
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | An Export Message va Send Mess; an icon xoa tren cac dong da Accepted, giu xoa cho chuyen chua Accepted.
 2026-10-23 | prjApplication/Day_Flights/DaylyFlight.aspx | Hien thi lai cac o loc ETD, EOBT (txtPtd), ETA, ATD va ATA tren hang tieu de.
 2026-10-23 | Database/Oracle/20261020_FLIGHT_DAYFLIGHT_GetDaylyFlight_GetAll_full.sql | Bo sung loc ETD theo chuoi con bang LIKE vao cac nhanh dem va tra ket qua, giu nguyen loc khung gio va bo qua gia tri sentinel ETD.
+2026-10-23 | Database/Oracle/20261020_FLIGHT_DAYFLIGHT_GetDaylyFlight_GetAll_full.sql | Bo sung loc LIKE cho EOBT (txtPtd), ETA, ATD va ATA tren tat ca nhanh dem/tra ket qua; them tham so p_PTD va giu nguyen loc khung gio, cac sentinel ETA/ATD/ATA.
