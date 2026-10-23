@@ -2132,3 +2132,4 @@ Quy ước:
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryApp.aspx | An nut Accepted va bat san nut Export Message ngay khi mo trang danh sach da accepted.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitaryApp.aspx | An nut Add New tren form danh sach da Accepted.
 2026-10-22 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | An Export Message va Send Mess; an icon xoa tren cac dong da Accepted, giu xoa cho chuyen chua Accepted.
+2026-10-23 | prjApplication/Day_Flights/DaylyFlight.aspx | Hien thi lai cac o loc ETD, EOBT (txtPtd), ETA, ATD va ATA tren hang tieu de.

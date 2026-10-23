@@ -1376,18 +1376,18 @@
                             <input id="ddlTO_AIRP" type="text" class="sControl" style="width: 60px;" />
                         </td>
                         <td class="headSpec">
-                            <input id="txtETD" type="text" class="sControl" maxlength="6" inputmode="numeric" style="display: none; width: 58px;" title="Tìm theo ETD" />
+                            <input id="txtETD" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ETD" />
                         </td>
                         <td class="headSpec">
-                            <input id="txtPtd" type="text" class="sControl" maxlength="6" inputmode="numeric" style="display: none; width: 58px;" title="Tìm theo EOBT" /></td>
+                            <input id="txtPtd" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo EOBT" /></td>
                         <td class="headSpec">
-                            <input id="txtETA" type="text" class="sControl" maxlength="6" inputmode="numeric" style="display: none; width: 58px;" title="Tìm theo ETA" />
+                            <input id="txtETA" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ETA" />
                         </td>
 
                         <td class="headSpec">
-                            <input id="txtAtd" type="text" class="sControl" maxlength="6" inputmode="numeric" style="display: none; width: 58px;" title="Tìm theo ATD" /></td>
+                            <input id="txtAtd" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ATD" /></td>
                         <td class="headSpec">
-                            <input id="txtATA" type="text" class="sControl" maxlength="6" inputmode="numeric" style="display: none; width: 58px;" title="Tìm theo ATA" /></td>
+                            <input id="txtATA" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ATA" /></td>
                         <td class="headSpec">
                             <input id="txtROUTE" type="text" class="sControl" style="width: 120px;" /></td>
                         <td class="headSpec">
