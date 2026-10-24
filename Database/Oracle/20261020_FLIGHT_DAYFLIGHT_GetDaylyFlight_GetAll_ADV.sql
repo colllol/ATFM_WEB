@@ -117,6 +117,7 @@ BEGIN
         '    PROCEDURE GetDaylyFlight_GetAll_ADV(' || CHR(10) ||
         '        P_STARTDATE IN DATE, P_FINISHDATE IN DATE,' || CHR(10) ||
         '        P_PERMNBR IN VARCHAR2 DEFAULT NULL,' || CHR(10) ||
+        '        P_LETTER_TYPE IN VARCHAR2 DEFAULT NULL,' || CHR(10) ||
         '        P_REGISTRATION IN VARCHAR2 DEFAULT NULL,' || CHR(10) ||
         '        P_FLIGHTNBR IN VARCHAR2 DEFAULT NULL,' || CHR(10) ||
         '        P_FROM_AIRP IN VARCHAR2 DEFAULT NULL, P_TO_AIRP IN VARCHAR2 DEFAULT NULL,' || CHR(10) ||
@@ -133,6 +134,7 @@ BEGIN
     PROCEDURE GetDaylyFlight_GetAll_ADV(
         P_STARTDATE IN DATE, P_FINISHDATE IN DATE,
         P_PERMNBR IN VARCHAR2,
+        P_LETTER_TYPE IN VARCHAR2,
         P_REGISTRATION IN VARCHAR2,
         P_FLIGHTNBR IN VARCHAR2,
         P_FROM_AIRP IN VARCHAR2, P_TO_AIRP IN VARCHAR2,
@@ -168,6 +170,7 @@ BEGIN
                              WHERE a.FLIGHTDATE >= TRUNC(P_STARTDATE)
                                AND a.FLIGHTDATE < TRUNC(P_FINISHDATE) + 1
                                AND (TRIM(P_PERMNBR) IS NULL OR UPPER(a.PERMNBR) LIKE '%' || UPPER(TRIM(P_PERMNBR)) || '%')
+                               AND (TRIM(P_LETTER_TYPE) IS NULL OR UPPER(a.LETTER_TYPE) LIKE '%' || UPPER(TRIM(P_LETTER_TYPE)) || '%')
                                AND (TRIM(P_REGISTRATION) IS NULL OR UPPER(a.REGISTRATION) LIKE '%' || UPPER(TRIM(P_REGISTRATION)) || '%')
                                AND (TRIM(P_FLIGHTNBR) IS NULL OR UPPER(a.FLIGHTNBR) LIKE '%' || UPPER(TRIM(P_FLIGHTNBR)) || '%')
                                AND (TRIM(P_FROM_AIRP) IS NULL OR UPPER(TRIM(a.FROM_AIRP)) LIKE '%' || UPPER(TRIM(P_FROM_AIRP)) || '%')

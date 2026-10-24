@@ -117,6 +117,7 @@ namespace prjInfo
         public DateTime? STARTDATE { get; set; }
         public DateTime? FINISHDATE { get; set; }
         public string PERMNBR { get; set; }
+        public string LETTER_TYPE { get; set; }
         public string REGISTRATION { get; set; }
         public string FLIGHTNBR { get; set; }
         public string FROM_AIRP { get; set; }

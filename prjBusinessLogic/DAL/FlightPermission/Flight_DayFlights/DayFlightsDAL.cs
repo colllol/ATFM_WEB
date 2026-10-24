@@ -109,6 +109,7 @@ namespace prjBusinessLogic
                     P_STARTDATE = obj.STARTDATE,
                     P_FINISHDATE = obj.FINISHDATE,
                     P_PERMNBR = obj.PERMNBR,
+                    P_LETTER_TYPE = obj.LETTER_TYPE,
                     P_REGISTRATION = obj.REGISTRATION,
                     P_FLIGHTNBR = obj.FLIGHTNBR,
                     P_FROM_AIRP = obj.FROM_AIRP,

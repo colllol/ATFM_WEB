@@ -1920,6 +1920,7 @@
                         <div><label for="advFlightType">OPER</label><select id="advFlightType"><option value="0">-All-</option><option value="QN">OPER QN</option><option value="QT">OPER QT</option></select></div>
                         <div><label for="advPermType">PERMTYPE</label><select id="advPermType"><option value="">All</option><option value="LD">LD</option><option value="O/F">OF</option></select></div>
                         <div><label for="advPerm">PERM</label><input id="advPerm" type="text" /></div>
+                        <div><label for="advLetter">LETTER</label><input id="advLetter" type="text" title="Tìm gần đúng theo LETTER" /></div>
                         <div><label for="advRegis">REGIS</label><input id="advRegis" type="text" /></div>
                         <div><label for="advCallsign">CallSign</label><input id="advCallsign" type="text" /></div>
                         <div><label for="advFrom">FROM</label><input id="advFrom" type="text" /></div>
@@ -2414,6 +2415,7 @@
                 STARTDATE: formatAdvancedDateIso(startDate),
                 FINISHDATE: formatAdvancedDateIso(finishDate),
                 PERMNBR: $.trim($('#advPerm').val()),
+                LETTER_TYPE: $.trim($('#advLetter').val()),
                 REGISTRATION: $.trim($('#advRegis').val()),
                 FLIGHTNBR: $.trim($('#advCallsign').val()),
                 FROM_AIRP: $.trim($('#advFrom').val()),
