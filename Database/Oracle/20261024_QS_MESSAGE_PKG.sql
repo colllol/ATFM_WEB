@@ -3,6 +3,21 @@
 -- The procedure replaces only unsent QS MESSAGE records in the selected date range.
 
 CREATE OR REPLACE PACKAGE QS_MESSAGE_PKG AS
+    TYPE T_CURSOR IS REF CURSOR;
+
+    PROCEDURE GET_QS_MESSAGES
+    (
+        p_Date       IN VARCHAR2,
+        p_Out_Cursor OUT T_CURSOR
+    );
+
+    PROCEDURE GET_QS_MESSAGE_DETAIL
+    (
+        p_Date       IN VARCHAR2,
+        p_Id         IN VARCHAR2,
+        p_Out_Cursor OUT T_CURSOR
+    );
+
     PROCEDURE EXPORT_QS_PLAN_MESSAGE
     (
         p_StartDate  IN VARCHAR2,
@@ -19,7 +34,12 @@ CREATE OR REPLACE PACKAGE BODY QS_MESSAGE_PKG AS
         RETURN TO_DATE(TRIM(p_value), 'FXDD-MM-YYYY');
     EXCEPTION
         WHEN OTHERS THEN
-            RETURN TO_DATE(TRIM(p_value), 'FXYYYY/MM/DD');
+            BEGIN
+                RETURN TO_DATE(TRIM(p_value), 'FXDD/MM/YYYY');
+            EXCEPTION
+                WHEN OTHERS THEN
+                    RETURN TO_DATE(TRIM(p_value), 'FXYYYY/MM/DD');
+            END;
     END PARSE_DATE;
 
     PROCEDURE WRITE_ERROR(p_action IN VARCHAR2) IS
@@ -75,6 +95,45 @@ CREATE OR REPLACE PACKAGE BODY QS_MESSAGE_PKG AS
         END IF;
         RETURN CHR(10) || '        ' || v_to;
     END FORMAT_TO;
+
+    PROCEDURE GET_QS_MESSAGES
+    (
+        p_Date       IN VARCHAR2,
+        p_Out_Cursor OUT T_CURSOR
+    )
+    IS
+        v_flight_date DATE;
+    BEGIN
+        v_flight_date := PARSE_DATE(p_Date);
+        OPEN p_Out_Cursor FOR
+            SELECT ID,
+                   PART_NO,
+                   MESS_TYPE,
+                   CASE STATUS WHEN 1 THEN 'Red' ELSE '#000' END AS STATUS
+              FROM T_PLAN_MESSAGE
+             WHERE TRUNC(FLIGHTDATE) = v_flight_date
+               AND MESS_TYPE = 'QS MESSAGE'
+             ORDER BY PART_NO, ID;
+    END GET_QS_MESSAGES;
+
+    PROCEDURE GET_QS_MESSAGE_DETAIL
+    (
+        p_Date       IN VARCHAR2,
+        p_Id         IN VARCHAR2,
+        p_Out_Cursor OUT T_CURSOR
+    )
+    IS
+        v_flight_date DATE;
+    BEGIN
+        v_flight_date := PARSE_DATE(p_Date);
+        OPEN p_Out_Cursor FOR
+            SELECT CONTENT
+              FROM T_PLAN_MESSAGE
+             WHERE TRUNC(FLIGHTDATE) = v_flight_date
+               AND ID = TO_NUMBER(TRIM(p_Id))
+               AND MESS_TYPE = 'QS MESSAGE'
+             ORDER BY ID;
+    END GET_QS_MESSAGE_DETAIL;
 
     PROCEDURE EXPORT_QS_PLAN_MESSAGE
     (

@@ -65,7 +65,10 @@ namespace prjApplication.MessManagement
         }
         void LoadData(string _date)
         {
-            DataTable dt = new DayFlightsDAL().GetTableWithPartNo(_date);
+            DayFlightsDAL dayFlightsDal = new DayFlightsDAL();
+            DataTable dt = string.Equals(FixedMessageTypePage, "QS MESSAGE", StringComparison.OrdinalIgnoreCase)
+                ? dayFlightsDal.GetQsTableWithPartNo(_date)
+                : dayFlightsDal.GetTableWithPartNo(_date);
             dt = FilterFixedMessageType(dt);
 
             if (dt.Rows.Count > 0)
@@ -142,7 +145,10 @@ namespace prjApplication.MessManagement
 
         protected string LoadDataDetail(string _partNo, string messType)
         {
-            DataTable dt = new DayFlightsDAL().GetTableWithPartNoID(txtBEGINDATE.Value, _partNo, messType);
+            DayFlightsDAL dayFlightsDal = new DayFlightsDAL();
+            DataTable dt = string.Equals(FixedMessageTypePage, "QS MESSAGE", StringComparison.OrdinalIgnoreCase)
+                ? dayFlightsDal.GetQsTableWithPartNoID(txtBEGINDATE.Value, _partNo)
+                : dayFlightsDal.GetTableWithPartNoID(txtBEGINDATE.Value, _partNo, messType);
             string kq = "";
             if (dt != null && dt.Rows.Count > 0)
             {

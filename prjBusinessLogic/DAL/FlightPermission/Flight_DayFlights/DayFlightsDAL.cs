@@ -195,6 +195,10 @@ namespace prjBusinessLogic
         {
             return new clsResuftAPI().GetPostTableApiExtension("FLIGHT_DAYFLIGHT", "View_Message", new { P_DATE = _date});           
         }
+        public System.Data.DataTable GetQsTableWithPartNo(string _date)
+        {
+            return new clsResuftAPI().GetPostTableApiExtension("QS_MESSAGE_PKG", "GET_QS_MESSAGES", new { P_DATE = _date });
+        }
         public System.Data.DataTable GetTableGroupAddressWithPartNoID(string p_value)
         {
             return new clsResuftAPI().GetPostTableApiExtension("MESSAGE_PKG", "GroupAddress_GetbyID", new { P_VALUE = p_value});
@@ -203,6 +207,10 @@ namespace prjBusinessLogic
         {
             
             return new clsResuftAPI().GetPostTableApiExtension("FLIGHT_DAYFLIGHT", "View_MessageDetail", new { P_DATE = _date, P_PARTNO = _partNo, P_MESSTYPE = _messType });
+        }
+        public System.Data.DataTable GetQsTableWithPartNoID(string _date, string _partNo)
+        {
+            return new clsResuftAPI().GetPostTableApiExtension("QS_MESSAGE_PKG", "GET_QS_MESSAGE_DETAIL", new { P_DATE = _date, P_ID = _partNo });
         }
 
         public System.Data.DataTable GetTableWithPartNo_Cancel(string _date)
