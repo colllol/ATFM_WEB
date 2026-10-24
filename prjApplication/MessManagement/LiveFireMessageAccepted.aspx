@@ -3,8 +3,8 @@
     Inherits="prjApplication.MessManagement.LiveFireMessageAccepted" %>
 
 <asp:Content ID="Main" ContentPlaceHolderID="MainContent" runat="server">
-    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessage.css?v=20260809-2") %>" />
-    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessageAccepted.css?v=20260809-1") %>" />
+    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessage.css?v=20261024-2") %>" />
+    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessageAccepted.css?v=20261024-1") %>" />
 
     <section class="lf-app">
         <div class="lf-toolbar">
@@ -39,11 +39,10 @@
         <div class="lf-grid-wrap">
             <table id="lfaGrid" class="lf-grid" data-page="1" data-total="0">
                 <thead><tr>
-                    <th>NO</th><th>NGÀY ĐIỆN VĂN</th><th>MÃ</th><th>TIÊU ĐỀ</th>
-                    <th>ĐỊA ĐIỂM BẮN</th><th>TRẠNG THÁI</th><th>NGƯỜI NHẬP</th>
-                    <th>NGƯỜI DUYỆT</th><th>THAO TÁC</th>
+                    <th>NO</th><th>NGÀY ĐIỆN VĂN</th><th>NỘI DUNG</th><th>TRẠNG THÁI</th>
+                    <th>NGƯỜI NHẬP</th><th>NGƯỜI DUYỆT</th><th>THAO TÁC</th>
                 </tr></thead>
-                <tbody><tr><td colspan="9" class="lf-empty">Đang tải dữ liệu...</td></tr></tbody>
+                <tbody><tr><td colspan="7" class="lf-empty">Đang tải dữ liệu...</td></tr></tbody>
             </table>
         </div>
         <div class="lf-pager">
@@ -64,26 +63,12 @@
                 <input id="lfaVersion" type="hidden" value="0" />
                 <input id="lfaCurrentStatus" type="hidden" value="2" />
 
-                <div class="lfa-meta">
-                    <div><b>Ngày điện văn</b><span id="lfaMessageDate"></span></div>
-                    <div><b>Mã điện văn</b><span id="lfaMessageCode"></span></div>
-                    <div><b>Tiêu đề</b><span id="lfaSubject"></span></div>
-                    <div><b>Trạng thái</b><span id="lfaStatusText"></span></div>
-                    <div class="lfa-wide"><b>Địa điểm bắn</b><span id="lfaLocation"></span></div>
-                    <div class="lfa-wide"><b>Tọa độ</b><pre id="lfaCoordinates"></pre></div>
-                    <div><b>Phương vị</b><span id="lfaDirection"></span></div>
-                    <div><b>Độ cao đường đạn</b><span id="lfaHeight"></span></div>
-                    <div><b>Cự ly đường đạn</b><span id="lfaRange"></span></div>
-                    <div class="lfa-wide"><b>Thời gian bắn</b><pre id="lfaSchedules"></pre></div>
-                    <div><b>Người nhập</b><span id="lfaCreatedBy"></span></div>
-                    <div><b>Người gửi duyệt</b><span id="lfaSubmittedBy"></span></div>
-                    <div><b>Người duyệt</b><span id="lfaApprovedBy"></span></div>
-                    <div><b>Người export</b><span id="lfaExportedBy"></span></div>
-                </div>
-
                 <fieldset>
-                    <legend>Nội dung điện văn</legend>
-                    <textarea id="lfaPreview" rows="20" readonly="readonly"></textarea>
+                    <legend>Thông tin điện văn</legend>
+                    <div class="lf-fields lf-simple-fields">
+                        <label>Ngày điện văn<input id="lfaMessageDate" type="text" readonly="readonly" /></label>
+                        <label>Nội dung<textarea id="lfaPreview" rows="15" readonly="readonly"></textarea></label>
+                    </div>
                     <div id="lfaRejectInfo" class="lf-reject-info"></div>
                 </fieldset>
             </div>
@@ -103,5 +88,5 @@
             canPublish: <%= (_Role != null && _Role.R_Pub).ToString().ToLowerInvariant() %>
         };
     </script>
-    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessageAccepted.js?v=20261018-1") %>"></script>
+    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessageAccepted.js?v=20261024-1") %>"></script>
 </asp:Content>

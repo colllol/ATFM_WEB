@@ -32,6 +32,10 @@
         return map[parseInt(status, 10)] || ['KHÔNG XÁC ĐỊNH', 'lf-s0'];
     }
     function rows(data) { return data && $.isArray(data.ListValue) ? data.ListValue : []; }
+    function listContent(value) {
+        var text = $.trim(String(value == null ? '' : value)).replace(/\s+/g, ' ');
+        return text.length > 100 ? text.substring(0, 100) + '...' : text;
+    }
     function apiTable(store, data) {
         return $.ajax({ method: 'PUT', url: tableUrl + store, contentType: 'application/json; charset=utf-8', dataType: 'json', data: JSON.stringify(data || {}) });
     }
@@ -62,13 +66,13 @@
         $.each(list, function (index, item) {
             var state = statusInfo(item.STATUS);
             html += '<tr><td>' + (((page - 1) * size) + index + 1) + '</td>' +
-                '<td>' + encode(item.MESSAGE_DATE) + '</td><td>' + encode(item.MESSAGE_CODE) + '</td>' +
-                '<td>' + encode(item.SUBJECT) + '</td><td>' + encode(item.LOCATION_TEXT) + '</td>' +
+                '<td>' + encode(item.MESSAGE_DATE) + '</td>' +
+                '<td class="lf-content-cell" title="' + encode(item.SUBJECT) + '">' + encode(listContent(item.SUBJECT)) + '</td>' +
                 '<td><span class="lf-status ' + state[1] + '">' + state[0] + '</span></td>' +
                 '<td>' + encode(item.CREATED_BY) + '</td><td>' + encode(item.APPROVED_BY) + '</td>' +
                 '<td><button type="button" class="lf-view" data-id="' + item.ID + '">XEM</button></td></tr>';
         });
-        if (!html) html = '<tr><td colspan="9" class="lf-empty">Không có dữ liệu phù hợp.</td></tr>';
+        if (!html) html = '<tr><td colspan="7" class="lf-empty">Không có dữ liệu phù hợp.</td></tr>';
         $('#lfaGrid tbody').html(html);
         $('#lfaGrid').attr('data-total', total);
         $('#lfaTotal').text('TỔNG SỐ: ' + total);
@@ -131,14 +135,7 @@
             if (!list.length) { alert('Không tìm thấy điện văn.'); closeModal(); search(false); return; }
             item = list[0]; state = statusInfo(item.STATUS);
             $('#lfaId').val(item.ID); $('#lfaVersion').val(item.VERSION_NO); $('#lfaCurrentStatus').val(item.STATUS);
-            text('#lfaMessageDate', item.MESSAGE_DATE); text('#lfaMessageCode', item.MESSAGE_CODE);
-            text('#lfaSubject', item.SUBJECT); text('#lfaStatusText', state[0]); text('#lfaLocation', item.LOCATION_TEXT);
-            text('#lfaCoordinates', item.COORDINATES_TEXT); text('#lfaSchedules', item.SCHEDULE_TEXT);
-            text('#lfaDirection', item.FIRING_DIRECTION); text('#lfaHeight', item.TRAJECTORY_HEIGHT); text('#lfaRange', item.TRAJECTORY_RANGE);
-            text('#lfaCreatedBy', item.CREATED_BY + (item.CREATED_DATE ? ' - ' + item.CREATED_DATE : ''));
-            text('#lfaSubmittedBy', (item.SUBMITTED_BY || '-') + (item.SUBMITTED_DATE ? ' - ' + item.SUBMITTED_DATE : ''));
-            text('#lfaApprovedBy', (item.APPROVED_BY || '-') + (item.APPROVED_DATE ? ' - ' + item.APPROVED_DATE : ''));
-            text('#lfaExportedBy', (item.EXPORTED_BY || '-') + (item.EXPORTED_DATE ? ' - ' + item.EXPORTED_DATE : ''));
+            $('#lfaMessageDate').val(item.MESSAGE_DATE || '');
             $('#lfaPreview').val(item.APPROVED_CONTENT || item.DRAFT_CONTENT || '');
             if (item.REJECT_REASON) $('#lfaRejectInfo').text('Lý do từ chối: ' + item.REJECT_REASON).show();
             else $('#lfaRejectInfo').hide().empty();
