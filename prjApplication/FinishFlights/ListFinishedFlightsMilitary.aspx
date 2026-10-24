@@ -560,6 +560,7 @@
                 var deleteAction = isAcceptedFlight
                     ? ''
                     : "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + ");\"></i>";
+                var editAction = "<a data-toggle=\"tooltip\" onclick=\"editMilitaryAddExt(this);\" title=\"Edit\"><i class=\"ace-icon fa fa-pencil bigger-130\"></i></a>";
                  
                 kq += "<tr id='" + b.FLIGHT_ID + "' data-isUpdate='false' onmouseover='rowId=" + b.FLIGHT_ID + ";' onmouseout='rowId=0;'>"
 
@@ -577,7 +578,7 @@
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtP_TYPE" + a + "' data-oldValue='" + returnEmpty(b.P_TYPE) + "' value='" + returnEmpty(b.P_TYPE) + "' onblur='checkIsUpdate(this)'/></td>"
 
                         + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' id='txtFROM_AIRP" + a + "' data-oldValue='" + returnEmpty(b.FROM_AIRP) + "' value='" + returnEmpty(b.FROM_AIRP) + "' onblur='checkIsUpdate(this)' /></td>"
-                        + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtTO_AIRP" + a + "' data-oldValue='" + returnEmpty(b.TO_AIRP) + "' value='" + returnEmpty(b.TO_AIRP) + "' onblur='checkIsUpdate(this)'/></td>"
+                        + "<td><textarea data-control='_updateAll' class='sInput' id='txtTO_AIRP" + a + "' maxlength='1000' data-oldValue='" + returnEmpty(b.TO_AIRP) + "' onblur='checkIsUpdate(this)'>" + returnEmpty(b.TO_AIRP) + "</textarea></td>"
                        + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtATD" + a + "' data-oldValue='" + returnEmpty(b.ATD) + "'  value='" + returnEmpty(b.ATD) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtATA" + a + "' data-oldValue='" + returnEmpty(b.ATA) + "'  value='" + returnEmpty(b.ATA) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtVIA" + a + "' data-oldValue='" + returnEmpty(b.VIA) + "' value='" + returnEmpty(b.VIA) + "' onblur='checkIsUpdate(this)'/></td>"
@@ -590,8 +591,9 @@
 
                         + "<td style=\"white-space: nowrap;\">"
                         + "<div class=\"action-buttons\">"
+                        + editAction
                         + deleteAction
-                       
+                        + "</div>"
                         + "</td>"
                         + "</tr>";
                 stt++;
@@ -2224,7 +2226,7 @@
             txtRegis: '#extRegis', txtRcraf: '#extRCraft', txtFcraf: '#extFCraft',
             txtPurpose: '#extPurpose', txtP_TYPE: '#extPType', txtFROM_AIRP: '#extFrom',
             txtTO_AIRP: '#extTo', txtATD: '#extAtd', txtATA: '#extAta', txtVia: '#extVia',
-            txtFPLVia: '#extFplVia', txtREMARK: '#extRemark', txtETD: '#extEtd', txtETA: '#extEta'
+            txtFPLVia: '#extFplVia', txtREMARK: '#extRemark', txtETD: '#extEtd'
         };
 
         function showMilitaryAddExt($row) {
@@ -2242,7 +2244,7 @@
             $modal.removeData('editRow');
             if ($row && $row.length) {
                 $.each(militaryAddExtFields, function (inputPrefix, modalField) {
-                    $(modalField).val($row.find('[id^="' + inputPrefix + '"]').val());
+                    $(modalField).val(militaryAddExtRowControl($row, inputPrefix).val());
                 });
                 $modal.data('editRow', $row);
             } else {
@@ -2261,6 +2263,16 @@
             showMilitaryAddExt($(element).closest('tr'));
         }
 
+        function militaryAddExtRowControl($row, inputPrefix) {
+            var $control = $row.find('[id^="' + inputPrefix + '"]');
+            if ($control.length) return $control;
+
+            var aliases = { txtRcraf: 'txtRCRAFT', txtFcraf: 'txtFCRAFT', txtFPLVia: 'txtFPLVIA' };
+            return aliases[inputPrefix]
+                ? $row.find('[id^="' + aliases[inputPrefix] + '"]')
+                : $control;
+        }
+
         function createMilitaryAddExt() {
             var flightDate = $.trim($('#extFlightDate').val());
             if (!/^\d{2}-\d{2}-\d{4}$/.test(flightDate)) {
@@ -2276,8 +2288,9 @@
                 $row = $('#tblSource tbody tr[data-isInsert="true"]').last();
             }
             $.each(militaryAddExtFields, function (inputPrefix, modalField) {
-                $row.find('[id^="' + inputPrefix + '"]').val($(modalField).val());
+                militaryAddExtRowControl($row, inputPrefix).val($(modalField).val());
             });
+            if (!$row.is('[data-isInsert="true"]')) $row.attr('data-isUpdate', 'true');
             $modal.removeData('editRow').modal('hide');
             $row.find('[id^="txtCALLSIGN"]').focus();
         }
