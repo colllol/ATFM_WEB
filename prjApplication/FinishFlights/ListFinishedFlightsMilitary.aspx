@@ -206,6 +206,15 @@
             padding-bottom: 0px;
             padding-top: 0px;
         }
+
+        #popMilitaryAddExt .form-control {
+            border: 1px solid #8eb9d6 !important;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        #popMilitaryAddExt .form-group { margin-bottom: 12px; }
+        #popMilitaryAddExt .control-label { color: #315a77; font-size: 12px; }
     </style>
     <style>
         .preloader {
@@ -468,6 +477,41 @@
             <tbody></tbody>
         </table>
 
+    </div>
+    <div id="popMilitaryAddExt" class="modal fade" role="dialog" tabindex="-1" aria-labelledby="militaryAddExtTitle">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Đóng"><span aria-hidden="true">&times;</span></button>
+                    <h4 id="militaryAddExtTitle" class="modal-title">Add New Flight</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extOper">OPER</label><input id="extOper" class="form-control" type="text" maxlength="8" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extFlightDate">FLIGHTDATE</label><input id="extFlightDate" class="form-control" type="text" maxlength="10" placeholder="dd-MM-yyyy" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extCallsign">CALLSIGN</label><input id="extCallsign" class="form-control" type="text" maxlength="8" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extRegis">REGIS</label><input id="extRegis" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extRCraft">R_CRAFT</label><input id="extRCraft" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extFCraft">F_CRAFT</label><input id="extFCraft" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extPurpose">PURPOSE</label><input id="extPurpose" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extPType">P_TYPE</label><input id="extPType" class="form-control" type="text" maxlength="6" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extFrom">FROM</label><input id="extFrom" class="form-control" type="text" maxlength="8" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extTo">TO</label><input id="extTo" class="form-control" type="text" maxlength="8" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extAtd">ATD</label><input id="extAtd" class="form-control" type="text" maxlength="6" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extAta">ATA</label><input id="extAta" class="form-control" type="text" maxlength="6" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extVia">VIA</label><input id="extVia" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extFplVia">FPL_VIA</label><input id="extFplVia" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extRemark">REMARK</label><input id="extRemark" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extEtd">ETD</label><input id="extEtd" class="form-control" type="text" maxlength="6" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extEta">ETA</label><input id="extEta" class="form-control" type="text" maxlength="6" /></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" onclick="createMilitaryAddExt()"><i class="glyphicon glyphicon-plus"></i> Add</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                </div>
+            </div>
+        </div>
     </div>
     <br />
     <asp:HiddenField ID="hfGridHtml" runat="server" />
@@ -2169,8 +2213,38 @@
     </script>
     <script>
         function AddNewsExt() {
-            // Keep the extended entry action in sync with the existing Add New form.
+            var newFlightDate = militaryDateToDisplay(militaryDateToIso($('#txtFromDatePicker').val()));
+            if (!newFlightDate) { alert('Vui lòng chọn ngày FROM.'); return; }
+
+            $('#popMilitaryAddExt input').val('');
+            $('#extOper').val('QSU');
+            $('#extPType').val('LD');
+            $('#extFlightDate').val(newFlightDate);
+            $('#popMilitaryAddExt').modal('show');
+        }
+
+        function createMilitaryAddExt() {
+            var flightDate = $.trim($('#extFlightDate').val());
+            if (!/^\d{2}-\d{2}-\d{4}$/.test(flightDate)) {
+                alert('FLIGHTDATE phải theo định dạng dd-MM-yyyy.');
+                $('#extFlightDate').focus();
+                return;
+            }
+
             AddNews();
+            var $row = $('#tblSource tbody tr[data-isInsert="true"]').last();
+            var fields = {
+                txtOper: '#extOper', txtFLIGHTDATE: '#extFlightDate', txtCALLSIGN: '#extCallsign',
+                txtRegis: '#extRegis', txtRcraf: '#extRCraft', txtFcraf: '#extFCraft',
+                txtPurpose: '#extPurpose', txtP_TYPE: '#extPType', txtFROM_AIRP: '#extFrom',
+                txtTO_AIRP: '#extTo', txtATD: '#extAtd', txtATA: '#extAta', txtVia: '#extVia',
+                txtFPLVia: '#extFplVia', txtREMARK: '#extRemark', txtETD: '#extEtd', txtETA: '#extEta'
+            };
+            $.each(fields, function (inputPrefix, modalField) {
+                $row.find('[id^="' + inputPrefix + '"]').val($(modalField).val());
+            });
+            $('#popMilitaryAddExt').modal('hide');
+            $row.find('[id^="txtCALLSIGN"]').focus();
         }
 
         function AddNews() {
