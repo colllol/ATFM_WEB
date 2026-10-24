@@ -2151,3 +2151,4 @@ Quy ước:
 2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Hiển thị lại cột TO trong danh sách và đổi tiêu đề FROM_TO thành FROM.
 2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Thêm icon Edit cạnh Insert ở dòng thêm mới; mở popup để sửa dữ liệu và Save cập nhật đúng dòng đang chọn.
 2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Hiển thị icon Edit cho cả dữ liệu tải khi mở trang; popup đọc đúng các ID cột hiện có, giữ TO nhiều dòng và đánh dấu dòng sửa để cập nhật.
+2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Hiển thị lại nút Export Message và Send Mess trên danh sách chuyến bay quân sự; Export Message vẫn chỉ khả dụng khi lọc danh sách đã accepted.

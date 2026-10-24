@@ -315,10 +315,10 @@
             <button type="button" id="btnAccepted" class="btn btn-sm btn-success" style="width: 100px"
                 onclick="btnAccepted_OnClick()">
                 Accepted</button>
-            <button type="button" id="btnExportQsMessage" class="btn btn-sm btn-primary" style="display: none;" disabled="disabled"
+            <button type="button" id="btnExportQsMessage" class="btn btn-sm btn-primary" disabled="disabled"
                 onclick="btnExportQsMessage_OnClick()">
                 Export Message</button>
-            <button type="button" id="btnSendMess" class="btn btn-sm btn-primary" style="display: none;"
+            <button type="button" id="btnSendMess" class="btn btn-sm btn-primary"
                 onclick="window.location.href='../MessManagement/MessManagementQS.aspx'">
                 Send Mess</button>
             <button type="button" id="btnNews" class="btn btn-sm btn-primary" style="width: 100px" onclick="AddNews()">
