@@ -18,6 +18,13 @@ CREATE OR REPLACE PACKAGE QS_MESSAGE_PKG AS
         p_Out_Cursor OUT T_CURSOR
     );
 
+    PROCEDURE MARK_QS_MESSAGE_SENT
+    (
+        p_Id         IN VARCHAR2,
+        p_Date       IN VARCHAR2,
+        p_ReturnCode OUT NUMBER
+    );
+
     PROCEDURE EXPORT_QS_PLAN_MESSAGE
     (
         p_StartDate  IN VARCHAR2,
@@ -134,6 +141,44 @@ CREATE OR REPLACE PACKAGE BODY QS_MESSAGE_PKG AS
                AND MESS_TYPE = 'QS MESSAGE'
              ORDER BY ID;
     END GET_QS_MESSAGE_DETAIL;
+
+    PROCEDURE MARK_QS_MESSAGE_SENT
+    (
+        p_Id         IN VARCHAR2,
+        p_Date       IN VARCHAR2,
+        p_ReturnCode OUT NUMBER
+    )
+    IS
+        v_flight_date DATE;
+        v_id          NUMBER;
+    BEGIN
+        p_ReturnCode := -1;
+        v_flight_date := PARSE_DATE(p_Date);
+        v_id := TO_NUMBER(TRIM(p_Id));
+
+        -- The QS screen uses T_PLAN_MESSAGE.ID as the selected record key,
+        -- not PART_NO.  Mark exactly that exported QS message as sent only
+        -- after the AMHS outbox insert has succeeded.
+        UPDATE T_PLAN_MESSAGE
+           SET STATUS = 1
+         WHERE ID = v_id
+           AND TRUNC(FLIGHTDATE) = v_flight_date
+           AND MESS_TYPE = 'QS MESSAGE';
+
+        IF SQL%ROWCOUNT = 0 THEN
+            ROLLBACK;
+            p_ReturnCode := -2;
+            RETURN;
+        END IF;
+
+        COMMIT;
+        p_ReturnCode := v_id;
+    EXCEPTION
+        WHEN OTHERS THEN
+            ROLLBACK;
+            WRITE_ERROR('MARK_QS_MESSAGE_SENT');
+            p_ReturnCode := -1;
+    END MARK_QS_MESSAGE_SENT;
 
     PROCEDURE EXPORT_QS_PLAN_MESSAGE
     (

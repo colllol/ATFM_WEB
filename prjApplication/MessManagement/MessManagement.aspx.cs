@@ -461,8 +461,23 @@ namespace prjApplication.MessManagement
                         : "Gửi AMHS không thành công. Mã kết quả: " + resultCode + ".";
                 }
 
-                // Chỉ đánh dấu điện văn đã gửi sau khi MESSAGE_PKG xác nhận ghi Outbox thành công.
-                bool statusUpdated = new QlbOutBoxDAL().UpdateStatus(txtBEGINDATE.Value, partNo, messType);
+                // QS uses T_PLAN_MESSAGE.ID in the UI, while the legacy
+                // UpdateStatus method works with PART_NO.  Use the dedicated
+                // package procedure so the correct QS record is marked sent.
+                bool statusUpdated;
+                if (string.Equals(FixedMessageTypePage, "QS MESSAGE", StringComparison.OrdinalIgnoreCase))
+                {
+                    object updateResult = new clsResuftAPI().GetValueApiExtension(
+                        "QS_MESSAGE_PKG",
+                        "MARK_QS_MESSAGE_SENT",
+                        new { P_ID = partNo, P_DATE = txtBEGINDATE.Value });
+                    long updatedId;
+                    statusUpdated = Int64.TryParse(Convert.ToString(updateResult), out updatedId) && updatedId > 0;
+                }
+                else
+                {
+                    statusUpdated = new QlbOutBoxDAL().UpdateStatus(txtBEGINDATE.Value, partNo, messType);
+                }
                 if (!statusUpdated)
                 {
                     return "Gửi AMHS thành công, nhưng chưa cập nhật được trạng thái điện văn nguồn.";
