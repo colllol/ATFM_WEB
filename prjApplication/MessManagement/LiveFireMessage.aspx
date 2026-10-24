@@ -3,7 +3,7 @@
     Inherits="prjApplication.MessManagement.LiveFireMessage" %>
 
 <asp:Content ID="Main" ContentPlaceHolderID="MainContent" runat="server">
-    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessage.css?v=20261024-1") %>" />
+    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessage.css?v=20261024-2") %>" />
 
     <section class="lf-app">
         <div class="lf-toolbar">
@@ -49,9 +49,7 @@
                     <tr>
                         <th>NO</th>
                         <th>NGÀY ĐIỆN VĂN</th>
-                        <th>MÃ</th>
-                        <th>TIÊU ĐỀ</th>
-                        <th>ĐỊA ĐIỂM BẮN</th>
+                        <th>NỘI DUNG</th>
                         <th>TRẠNG THÁI</th>
                         <th>NGƯỜI NHẬP</th>
                         <th>NGƯỜI DUYỆT</th>
@@ -59,7 +57,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr><td colspan="9" class="lf-empty">Nhấn Tìm kiếm để tải dữ liệu.</td></tr>
+                    <tr><td colspan="7" class="lf-empty">Nhấn Tìm kiếm để tải dữ liệu.</td></tr>
                 </tbody>
             </table>
         </div>
@@ -109,5 +107,5 @@
             canPublish: <%= (_Role != null && _Role.R_Pub).ToString().ToLowerInvariant() %>
         };
     </script>
-    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessage.js?v=20261024-1") %>"></script>
+    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessage.js?v=20261024-2") %>"></script>
 </asp:Content>

@@ -217,6 +217,11 @@
         return data && $.isArray(data.ListValue) ? data.ListValue : [];
     }
 
+    function listContent(value) {
+        var text = $.trim(String(value == null ? '' : value)).replace(/\s+/g, ' ');
+        return text.length > 100 ? text.substring(0, 100) + '...' : text;
+    }
+
     function renderList(data) {
         var rows = resultRows(data);
         var page = parseInt($('#lfGrid').attr('data-page'), 10) || 1;
@@ -234,15 +239,13 @@
             }
             html += '<tr><td>' + (((page - 1) * size) + index + 1) + '</td>' +
                 '<td>' + encode(item.MESSAGE_DATE) + '</td>' +
-                '<td>' + encode(item.MESSAGE_CODE) + '</td>' +
-                '<td>' + encode(item.SUBJECT) + '</td>' +
-                '<td>' + encode(item.LOCATION_TEXT) + '</td>' +
+                '<td class="lf-content-cell" title="' + encode(item.SUBJECT) + '">' + encode(listContent(item.SUBJECT)) + '</td>' +
                 '<td><span class="lf-status ' + state[1] + '">' + state[0] + '</span></td>' +
                 '<td>' + encode(item.CREATED_BY) + '</td>' +
                 '<td>' + encode(item.APPROVED_BY) + '</td>' +
                 '<td>' + actions + '</td></tr>';
         });
-        if (!html) html = '<tr><td colspan="9" class="lf-empty">Không có dữ liệu phù hợp.</td></tr>';
+        if (!html) html = '<tr><td colspan="7" class="lf-empty">Không có dữ liệu phù hợp.</td></tr>';
         $('#lfGrid tbody').html(html);
         $('#lfGrid').attr('data-total', total);
         $('#lfTotal').text('TỔNG SỐ: ' + total);
