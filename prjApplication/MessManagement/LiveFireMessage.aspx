@@ -3,7 +3,7 @@
     Inherits="prjApplication.MessManagement.LiveFireMessage" %>
 
 <asp:Content ID="Main" ContentPlaceHolderID="MainContent" runat="server">
-    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessage.css?v=20261018-2") %>" />
+    <link rel="stylesheet" href="<%= ResolveUrl("~/MessManagement/LiveFireMessage.css?v=20261024-1") %>" />
 
     <section class="lf-app">
         <div class="lf-toolbar">
@@ -83,61 +83,11 @@
                 <input id="lfCurrentStatus" type="hidden" value="0" />
 
                 <fieldset>
-                    <legend>1. Thông tin chung</legend>
-                    <div class="lf-fields lf-fields-4">
+                    <legend>Thông tin điện văn</legend>
+                    <div class="lf-fields lf-simple-fields">
                         <label>Ngày điện văn (*)<input id="lfMessageDate" type="text" inputmode="numeric" maxlength="10" placeholder="dd/MM/yyyy" autocomplete="off" /></label>
-                        <label>Mã điện văn<input id="lfMessageCode" type="text" maxlength="100" /></label>
-                        <label class="lf-span-2">Tiêu đề (*)<input id="lfSubject" type="text" maxlength="300" value="THONG BAO BAN DAN THAT" /></label>
-                        <label class="lf-span-4">Nội dung mở đầu<textarea id="lfIntro" rows="2" maxlength="2000"></textarea></label>
-                        <label class="lf-span-4">Địa điểm bắn (*)<textarea id="lfLocation" rows="2" maxlength="1000"></textarea></label>
+                        <label>Tiêu đề (*)<textarea id="lfSubject" class="lf-message-content" rows="15" maxlength="4000" placeholder="Nhập toàn bộ nội dung điện văn"></textarea></label>
                     </div>
-                </fieldset>
-
-                <fieldset>
-                    <legend>2. Tọa độ khu vực bắn</legend>
-                    <table class="lf-subgrid" id="lfCoordinates">
-                        <thead><tr><th>Điểm</th><th>Vĩ độ</th><th>Kinh độ</th><th></th></tr></thead>
-                        <tbody></tbody>
-                    </table>
-                    <button id="lfAddCoordinate" type="button" class="lf-btn lf-light">+ THÊM TỌA ĐỘ</button>
-                </fieldset>
-
-                <fieldset>
-                    <legend>3. Thông số bắn</legend>
-                    <div class="lf-fields lf-fields-3">
-                        <label>Phương vị bắn<input id="lfDirection" type="text" maxlength="300" /></label>
-                        <label>Độ cao đường đạn<input id="lfHeight" type="text" maxlength="100" /></label>
-                        <label>Cự ly đường đạn<input id="lfRange" type="text" maxlength="100" /></label>
-                    </div>
-                </fieldset>
-
-                <fieldset>
-                    <legend>4. Thời gian bắn</legend>
-                    <table class="lf-subgrid" id="lfSchedules">
-                        <thead><tr><th>Từ giờ</th><th>Đến giờ</th><th>Ngày</th><th>Độ cao</th><th></th></tr></thead>
-                        <tbody></tbody>
-                    </table>
-                    <button id="lfAddSchedule" type="button" class="lf-btn lf-light">+ THÊM KHUNG GIỜ</button>
-                </fieldset>
-
-                <fieldset>
-                    <legend>5. Chỉ huy và ký điện</legend>
-                    <div class="lf-fields lf-fields-3">
-                        <label>Cấp bậc chỉ huy<input id="lfCommanderRank" type="text" maxlength="100" /></label>
-                        <label>Họ tên chỉ huy<input id="lfCommanderName" type="text" maxlength="200" /></label>
-                        <label>Số điện thoại<input id="lfCommanderPhone" type="text" maxlength="50" /></label>
-                        <label>Cấp bậc người thay thế<input id="lfReplacementRank" type="text" maxlength="100" /></label>
-                        <label>Họ tên người thay thế<input id="lfReplacementName" type="text" maxlength="200" /></label>
-                        <label>Số điện thoại<input id="lfReplacementPhone" type="text" maxlength="50" /></label>
-                        <label class="lf-span-3">Nội dung hạn chế/cấm bay<textarea id="lfRestriction" rows="2" maxlength="2000"></textarea></label>
-                        <label class="lf-span-2">Chức danh người ký<input id="lfSignatoryTitle" type="text" maxlength="300" /></label>
-                        <label>Họ tên người ký<input id="lfSignatoryName" type="text" maxlength="200" /></label>
-                    </div>
-                </fieldset>
-
-                <fieldset>
-                    <legend>6. Xem trước điện văn</legend>
-                    <textarea id="lfPreview" rows="15" readonly="readonly"></textarea>
                     <div id="lfRejectInfo" class="lf-reject-info"></div>
                 </fieldset>
             </div>
@@ -159,5 +109,5 @@
             canPublish: <%= (_Role != null && _Role.R_Pub).ToString().ToLowerInvariant() %>
         };
     </script>
-    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessage.js?v=20261018-5") %>"></script>
+    <script src="<%= ResolveUrl("~/MessManagement/LiveFireMessage.js?v=20261024-1") %>"></script>
 </asp:Content>

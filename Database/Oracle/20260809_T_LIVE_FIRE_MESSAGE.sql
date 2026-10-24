@@ -17,7 +17,7 @@ BEGIN
                 ID                    NUMBER(18)       NOT NULL,
                 MESSAGE_DATE          DATE             NOT NULL,
                 MESSAGE_CODE          VARCHAR2(100),
-                SUBJECT               VARCHAR2(300)    NOT NULL,
+                SUBJECT               VARCHAR2(4000)   NOT NULL,
                 INTRO_TEXT            VARCHAR2(2000),
                 LOCATION_TEXT         VARCHAR2(1000)   NOT NULL,
                 COORDINATES_JSON      CLOB,
@@ -384,8 +384,7 @@ CREATE OR REPLACE PACKAGE BODY LIVE_FIRE_MESSAGE_PKG AS
         v_id           NUMBER;
         v_message_date DATE;
     BEGIN
-        IF TRIM(p_SUBJECT) IS NULL OR TRIM(p_LOCATION_TEXT) IS NULL
-           OR TRIM(p_DRAFT_CONTENT) IS NULL THEN
+        IF TRIM(p_SUBJECT) IS NULL OR TRIM(p_DRAFT_CONTENT) IS NULL THEN
             p_ReturnCode := -4;
             RETURN;
         END IF;

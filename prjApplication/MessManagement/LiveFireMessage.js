@@ -169,31 +169,7 @@
     }
 
     function buildPreview() {
-        var coords = coordinates();
-        var times = schedules();
-        var lines = [];
-        var intro = normalizeText($('#lfIntro').val());
-        var subject = normalizeText($('#lfSubject').val()) || 'THONG BAO BAN DAN THAT';
-        var restriction = normalizeText($('#lfRestriction').val());
-
-        if (intro) lines.push(intro, '');
-        lines.push('        ' + subject, '');
-        lines.push(' BTTM DONG Y CHO DON VI BAN DAN THAT THEO KE HOACH SAU:');
-        lines.push('1.DIA DIEM BAN:' + normalizeText($('#lfLocation').val()));
-        if (coords.length) lines.push(' CO TOA DO:', coordinateText(coords));
-        lines.push('2.PHUONG VI BAN:' + (normalizeText($('#lfDirection').val()) || '-'));
-        lines.push('3.DO CAO DUONG DAN:' + (normalizeText($('#lfHeight').val()) || '-'));
-        lines.push('4.CU LY DUONG DAN:' + (normalizeText($('#lfRange').val()) || '-'));
-        lines.push('5.THOI GIAN BAN:');
-        lines.push(times.length ? scheduleText(times) : '  -');
-        lines.push('6.CHI HUY BAN:');
-        lines.push('-' + [normalizeText($('#lfCommanderRank').val()), normalizeText($('#lfCommanderName').val())].filter(Boolean).join(':') + (normalizeText($('#lfCommanderPhone').val()) ? ' SDT ' + normalizeText($('#lfCommanderPhone').val()) : ''));
-        lines.push('-NGUOI THAY THE:' + [normalizeText($('#lfReplacementRank').val()), normalizeText($('#lfReplacementName').val())].filter(Boolean).join(' ') + (normalizeText($('#lfReplacementPhone').val()) ? ' SDT ' + normalizeText($('#lfReplacementPhone').val()) : ''));
-        if (restriction) lines.push(' +' + restriction);
-        lines.push('                       KI DIEN');
-        if (normalizeText($('#lfSignatoryTitle').val())) lines.push('                    ' + normalizeText($('#lfSignatoryTitle').val()));
-        if (normalizeText($('#lfSignatoryName').val())) lines.push('', '                  ' + normalizeText($('#lfSignatoryName').val()));
-        return lines.join('\n').replace(/[ \t]+\n/g, '\n');
+        return $.trim(String($('#lfSubject').val() || ''));
     }
 
     function refreshPreview() {
@@ -205,11 +181,8 @@
         $('#lfVersion').val('0');
         $('#lfCurrentStatus').val('0');
         $('#lfEditor input:not([type=hidden]), #lfEditor textarea').val('');
-        $('#lfSubject').val('THONG BAO BAN DAN THAT');
+        $('#lfSubject').val('');
         $('#lfMessageDate').val(serverDateToDmy(todayIso()));
-        $('#lfCoordinates tbody, #lfSchedules tbody').empty();
-        addCoordinate(); addCoordinate(); addCoordinate(); addCoordinate();
-        addSchedule({ date: todayIso() });
         $('#lfRejectInfo').hide().empty();
         editorDirty = true;
         refreshPreview();
@@ -336,22 +309,9 @@
             $('#lfVersion').val(item.VERSION_NO);
             $('#lfCurrentStatus').val(item.STATUS);
             $('#lfMessageDate').val(serverDateToDmy(item.MESSAGE_DATE));
-            $('#lfMessageCode').val(item.MESSAGE_CODE || '');
-            $('#lfSubject').val(item.SUBJECT || '');
-            $('#lfIntro').val(item.INTRO_TEXT || '');
-            $('#lfLocation').val(item.LOCATION_TEXT || '');
-            $('#lfDirection').val(item.FIRING_DIRECTION || '');
-            $('#lfHeight').val(item.TRAJECTORY_HEIGHT || '');
-            $('#lfRange').val(item.TRAJECTORY_RANGE || '');
-            $('#lfCommanderRank').val(item.COMMANDER_RANK || '');
-            $('#lfCommanderName').val(item.COMMANDER_NAME || '');
-            $('#lfCommanderPhone').val(item.COMMANDER_PHONE || '');
-            $('#lfReplacementRank').val(item.REPLACEMENT_RANK || '');
-            $('#lfReplacementName').val(item.REPLACEMENT_NAME || '');
-            $('#lfReplacementPhone').val(item.REPLACEMENT_PHONE || '');
-            $('#lfRestriction').val(item.RESTRICTION_TEXT || '');
-            $('#lfSignatoryTitle').val(item.SIGNATORY_TITLE || '');
-            $('#lfSignatoryName').val(item.SIGNATORY_NAME || '');
+            $('#lfSubject').val(item.STATUS === 1 || item.STATUS === 4
+                ? (item.APPROVED_CONTENT || item.DRAFT_CONTENT || item.SUBJECT || '')
+                : (item.DRAFT_CONTENT || item.SUBJECT || ''));
             coords = parseJson(item.COORDINATES_JSON, []);
             times = parseJson(item.SCHEDULE_JSON, []);
             $('#lfCoordinates tbody, #lfSchedules tbody').empty();
@@ -360,11 +320,6 @@
                 if (time.date && /^\d{2}-\d{2}-\d{4}$/.test(time.date)) time.date = displayToIso(time.date);
                 addSchedule(time);
             });
-            if (!coords.length) addCoordinate();
-            if (!times.length) addSchedule({ date: (parseFilterDate($('#lfMessageDate').val()) || {}).isoValue });
-            $('#lfPreview').val(item.STATUS === 1 || item.STATUS === 4
-                ? (item.APPROVED_CONTENT || item.DRAFT_CONTENT || '')
-                : (item.DRAFT_CONTENT || buildPreview()));
             if (item.REJECT_REASON) {
                 $('#lfRejectInfo').text('Lý do từ chối: ' + item.REJECT_REASON).show();
             } else {
@@ -376,7 +331,6 @@
                 $('#lfCurrentStatus').val('0');
                 $('#lfRejectInfo').hide().empty();
                 $('#lfEditorTitle').text('Bản nháp mới từ điện văn đã export #' + item.ID);
-                $('#lfPreview').val(buildPreview());
                 editorDirty = true;
             } else {
                 $('#lfEditorTitle').text('Điện văn #' + item.ID + ' - ' + statusInfo(item.STATUS)[0]);
@@ -390,22 +344,11 @@
     }
 
     function validateEditor() {
-        var validTime = /^([01]\d|2[0-3]):[0-5]\d$/;
-        var okay = true;
-        if (!parseFilterDate($('#lfMessageDate').val()) || !$.trim($('#lfSubject').val()) || !$.trim($('#lfLocation').val())) {
-            alert('Ngày điện văn phải đúng dd/MM/yyyy; Tiêu đề và Địa điểm bắn là bắt buộc.');
+        if (!parseFilterDate($('#lfMessageDate').val()) || !$.trim($('#lfSubject').val())) {
+            alert('Ngày điện văn phải đúng dd/MM/yyyy và Tiêu đề là bắt buộc.');
             return false;
         }
-        $('#lfSchedules tbody tr').each(function () {
-            var fromTime = $.trim($(this).find('[data-field=fromTime]').val());
-            var toTime = $.trim($(this).find('[data-field=toTime]').val());
-            if ((fromTime && !validTime.test(fromTime)) || (toTime && !validTime.test(toTime)) || (fromTime && toTime && fromTime >= toTime)) {
-                okay = false;
-                return false;
-            }
-        });
-        if (!okay) alert('Khung giờ bắn phải đúng HH:mm và Từ giờ nhỏ hơn Đến giờ.');
-        return okay;
+        return true;
     }
 
     function formRequest() {
@@ -418,9 +361,12 @@
             P_VERSION_NO: parseInt($('#lfVersion').val(), 10) || 0,
             P_MESSAGE_DATE: (parseFilterDate($('#lfMessageDate').val()) || {}).apiValue || '',
             P_MESSAGE_CODE: normalizeText($('#lfMessageCode').val()),
-            P_SUBJECT: normalizeText($('#lfSubject').val()),
-            P_INTRO_TEXT: normalizeText($('#lfIntro').val()),
-            P_LOCATION_TEXT: normalizeText($('#lfLocation').val()),
+            P_SUBJECT: preview,
+            P_INTRO_TEXT: '',
+            // The existing table keeps LOCATION_TEXT NOT NULL.  This
+            // placeholder lets the simplified two-field form work with both
+            // the current package and the updated package script.
+            P_LOCATION_TEXT: '-',
             P_COORDINATES_JSON: JSON.stringify(coords),
             P_COORDINATES_TEXT: coordinateText(coords),
             P_FIRING_DIRECTION: normalizeText($('#lfDirection').val()),
