@@ -13,6 +13,9 @@ DECLARE
     v_from_old_count PLS_INTEGER;
     v_from_new_count PLS_INTEGER;
     v_compile_error PLS_INTEGER;
+    v_proc_start     PLS_INTEGER;
+    v_proc_end       PLS_INTEGER;
+    v_proc_text      VARCHAR2(32767);
 
     c_old_pattern CONSTANT VARCHAR2(1000) :=
         'p_out[[:space:]]*:=[[:space:]]*insertOutbox_AMHS[[:space:]]*\([[:space:]]*p_Header[[:space:]]*,[[:space:]]*null[[:space:]]*,[[:space:]]*p_ToAdd[[:space:]]*,[[:space:]]*p_content[[:space:]]*\)[[:space:]]*;';
@@ -29,8 +32,18 @@ BEGIN
 
     DBMS_METADATA.SET_TRANSFORM_PARAM(DBMS_METADATA.SESSION_TRANSFORM, 'SQLTERMINATOR', FALSE);
     v_body := DBMS_METADATA.GET_DDL('PACKAGE_BODY', 'MESSAGE_PKG', USER);
-    v_call_old_count := REGEXP_COUNT(v_body, c_old_pattern, 1, 'in');
-    v_call_new_count := REGEXP_COUNT(v_body, c_new_pattern, 1, 'in');
+    -- MESSAGE_PKG contains other AMHS calls and commented examples.  Limit
+    -- this replacement to the single procedure used by the Send AMHS button.
+    v_proc_start := DBMS_LOB.INSTR(UPPER(v_body), 'PROCEDURE MESSAGE_SEND_ONE_AMHS');
+    v_proc_end := DBMS_LOB.INSTR(UPPER(v_body), 'END MESSAGE_SEND_ONE_AMHS;', v_proc_start);
+    IF v_proc_start = 0 OR v_proc_end = 0 OR v_proc_end - v_proc_start > 32700 THEN
+        RAISE_APPLICATION_ERROR(-20952, 'Khong tim thay procedure message_send_one_amhs duy nhat trong MESSAGE_PKG.');
+    END IF;
+    v_proc_end := v_proc_end + LENGTH('END MESSAGE_SEND_ONE_AMHS;') - 1;
+    v_proc_text := DBMS_LOB.SUBSTR(v_body, v_proc_end - v_proc_start + 1, v_proc_start);
+
+    v_call_old_count := REGEXP_COUNT(v_proc_text, c_old_pattern, 1, 'in');
+    v_call_new_count := REGEXP_COUNT(v_proc_text, c_new_pattern, 1, 'in');
     v_from_old_count := REGEXP_COUNT(v_body, c_from_old_pattern, 1, 'in');
     v_from_new_count := REGEXP_COUNT(v_body, c_from_new_pattern, 1, 'in');
 
@@ -41,7 +54,7 @@ BEGIN
     THEN
         RAISE_APPLICATION_ERROR(
             -20952,
-            'Khong xac dinh duoc duy nhat 2 vi tri AMHS can sua. CALL OLD/NEW='
+            'Khong xac dinh duoc duy nhat loi goi AMHS trong message_send_one_amhs. CALL OLD/NEW='
             || v_call_old_count || '/' || v_call_new_count
             || '; FROM OLD/NEW=' || v_from_old_count || '/' || v_from_new_count
         );
@@ -56,7 +69,7 @@ BEGIN
                 v_new_body,
                 c_old_pattern,
                 'p_out := insertOutbox_AMHS(p_Header, p_Origin, p_ToAdd, p_content);',
-                1,
+                v_proc_start,
                 1,
                 'in');
         END IF;
