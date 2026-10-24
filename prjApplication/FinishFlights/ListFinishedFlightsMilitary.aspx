@@ -215,6 +215,8 @@
 
         #popMilitaryAddExt .form-group { margin-bottom: 12px; }
         #popMilitaryAddExt .control-label { color: #315a77; font-size: 12px; }
+        #popMilitaryAddExt { z-index: 2001; }
+        .modal-backdrop.military-add-ext-backdrop { z-index: 2000; }
     </style>
     <style>
         .preloader {
@@ -2216,11 +2218,21 @@
             var newFlightDate = militaryDateToDisplay(militaryDateToIso($('#txtFromDatePicker').val()));
             if (!newFlightDate) { alert('Vui lòng chọn ngày FROM.'); return; }
 
-            $('#popMilitaryAddExt input').val('');
+            var $modal = $('#popMilitaryAddExt');
+            if (!$modal.parent().is('body')) $modal.appendTo(document.body);
+            $modal.off('shown.bs.modal.militaryAddExt hidden.bs.modal.militaryAddExt')
+                .on('shown.bs.modal.militaryAddExt', function () {
+                    $('.modal-backdrop').last().addClass('military-add-ext-backdrop');
+                })
+                .on('hidden.bs.modal.militaryAddExt', function () {
+                    $('.modal-backdrop.military-add-ext-backdrop').removeClass('military-add-ext-backdrop');
+                });
+
+            $modal.find('input').val('');
             $('#extOper').val('QSU');
             $('#extPType').val('LD');
             $('#extFlightDate').val(newFlightDate);
-            $('#popMilitaryAddExt').modal('show');
+            $modal.modal({ backdrop: true, keyboard: true, show: true });
         }
 
         function createMilitaryAddExt() {
