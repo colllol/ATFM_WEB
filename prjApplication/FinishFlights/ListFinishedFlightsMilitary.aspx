@@ -1152,7 +1152,7 @@
                 method: 'PUT',
                 url: urlApi
                     + 'api/ApiExtension/ExcuteReturnInt'
-                    + '?packageName=A_TEST_SEARCH'
+                    + '?packageName=QS_MESSAGE_PKG'
                     + '&storeName=EXPORT_QS_PLAN_MESSAGE',
                 contentType: 'application/json; charset=utf-8',
                 dataType: 'json',
