@@ -307,6 +307,8 @@
                 Send Mess</button>
             <button type="button" id="btnNews" class="btn btn-sm btn-primary" style="width: 100px" onclick="AddNews()">
                 Add New</button>
+            <button type="button" id="btnNewsExt" class="btn btn-sm btn-primary" style="width: 110px" onclick="AddNewsExt()">
+                Add New Ext</button>
             <button type="button" id="btnUpdateAll" class="btn btn-sm btn-primary" style="width: 100px" onclick="btnInsertList_Onclick()">
                 Update All</button>
         </div>
@@ -2166,6 +2168,11 @@
         $('#btnMove').attr('disabled', 'disabled');
     </script>
     <script>
+        function AddNewsExt() {
+            // Keep the extended entry action in sync with the existing Add New form.
+            AddNews();
+        }
+
         function AddNews() {
             var c = $('#tblSource tr').length;
             var newFlightDate = militaryDateToDisplay(militaryDateToIso($('#txtFromDatePicker').val()));
