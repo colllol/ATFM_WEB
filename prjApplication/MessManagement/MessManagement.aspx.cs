@@ -70,6 +70,7 @@ namespace prjApplication.MessManagement
                 ? dayFlightsDal.GetQsTableWithPartNo(_date)
                 : dayFlightsDal.GetTableWithPartNo(_date);
             dt = FilterFixedMessageType(dt);
+            dt = FilterMainMessageTypes(dt);
 
             if (dt.Rows.Count > 0)
             {
@@ -135,6 +136,44 @@ namespace prjApplication.MessManagement
                     Convert.ToString(row["MESS_TYPE"]).Trim(),
                     requiredMessageType,
                     StringComparison.OrdinalIgnoreCase))
+                {
+                    filtered.ImportRow(row);
+                }
+            }
+
+            return filtered;
+        }
+
+        /// <summary>
+        /// The shared FLIGHT_DAYFLIGHT.View_Message procedure returns every
+        /// T_PLAN_MESSAGE type for a day.  This standard page owns only the
+        /// three operational groups below; QS and Live Fire retain their
+        /// page-specific result sets.
+        /// </summary>
+        private DataTable FilterMainMessageTypes(DataTable source)
+        {
+            if (source == null)
+            {
+                return new DataTable();
+            }
+
+            if (IsFixedMessageTypePage)
+            {
+                return source;
+            }
+
+            DataTable filtered = source.Clone();
+            if (!source.Columns.Contains("MESS_TYPE"))
+            {
+                return filtered;
+            }
+
+            foreach (DataRow row in source.Rows)
+            {
+                string messageType = Convert.ToString(row["MESS_TYPE"]).Trim();
+                if (string.Equals(messageType, "LANDING FLIGHTS", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(messageType, "OVER FLIGHTS", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(messageType, "HVN MESSAGE", StringComparison.OrdinalIgnoreCase))
                 {
                     filtered.ImportRow(row);
                 }
