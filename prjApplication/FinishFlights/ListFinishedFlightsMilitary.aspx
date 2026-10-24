@@ -10,14 +10,14 @@
             color: black;
         }
         /* Hiển thị cột TO trên lưới; dữ liệu có thể dài nên cho phép xuống dòng. */
-        #tblSource th:nth-child(12),
-        #tblSource td:nth-child(12) {
+        #tblSource th:nth-child(7),
+        #tblSource td:nth-child(7) {
             min-width: 200px;
             white-space: pre-wrap;
         }
         /* Cot FROM_AIRP hien thi rong 1000px theo yeu cau. */
-        #tblSource th:nth-child(11),
-        #tblSource td:nth-child(11) {
+        #tblSource th:nth-child(6),
+        #tblSource td:nth-child(6) {
             width: 200px;
             min-width: 200px;
         }
@@ -413,6 +413,17 @@
                     <th>
                         <input id="txtCALLSIGN" class="wid_75px" type="text" /></th>
                     <th>
+                        <input id="txtFROM_AIRP" class="wid_60px" type="text" />
+                    </th>
+                    <th>
+                        <input id="txtTO_AIRP" class="wid_60px" type="text" />
+                    </th>
+                    <th>
+                        <input id="txtVia" class="wid_60px" type="text" />
+                    </th>
+                    <th>
+                        <input id="txtETD" class="wid_60px" type="text" /></th>
+                    <th>
                         <input id="txtRegis" class="wid_75px" type="text" /></th>
                     <th>
                         <input id="txtRCraf" class="wid_75px" type="text" /></th>
@@ -423,25 +434,14 @@
                     <th>
                         <input id="txtP_TYPE" class="wid_70px" type="text" /></th>
                     <th>
-                        <input id="txtFROM_AIRP" class="wid_60px" type="text" />
-                    </th>
-                    <th>
-                        <input id="txtTO_AIRP" class="wid_60px" type="text" />
-                    </th>
-                    <th>
                         <input id="txtATD" class="wid_60px" type="text" /></th>
                     <th>
                         <input id="txtATA" class="wid_60px" type="text" /></th>
-                    <th>
-                        <input id="txtVia" class="wid_60px" type="text" />
-                    </th>
                     <th>
                         <input id="txtFPLVia" class="wid_60px" type="text" />
                     </th>
                     <th>
                         <input id="txtREMARK" class="wid_80px" type="text" /></th>
-                    <th>
-                        <input id="txtETD" class="wid_60px" type="text" /></th>
                     <th>
                         <input id="txtETA" class="wid_60px" type="text" /></th>
                     <th></th>
@@ -460,21 +460,19 @@
                     <th data-sort="1" onclick="sortOnclick(this);">OPER</th>
                     <th data-sort="1" onclick="sortOnclick(this);">FLIGHTDATE</th>
                     <th data-sort="1" onclick="sortOnclick(this);">CALLSIGN</th>
+                    <th data-sort="1" onclick="sortOnclick(this);">FROM</th>
+                    <th data-sort="1" onclick="sortOnclick(this);">TO</th>
+                    <th data-sort="1" onclick="sortOnclick(this);">VIA</th>
+                    <th data-sort="1" onclick="sortOnclick(this);">ETD</th>
                     <th data-sort="1" onclick="sortOnclick(this);">REGIS</th>
                     <th data-sort="1" onclick="sortOnclick(this);">R_CRAFT</th>
                     <th data-sort="1" onclick="sortOnclick(this);">F_CRAFT</th>
                     <th data-sort="1" onclick="sortOnclick(this);">PURPOSE</th>
                     <th data-sort="1" onclick="sortOnclick(this);">P_TYPE</th>
-                    <th data-sort="1" onclick="sortOnclick(this);">FROM</th>
-                    <th data-sort="1" onclick="sortOnclick(this);">TO</th>
-
                     <th data-sort="1" onclick="sortOnclick(this);">ATD</th>
                     <th data-sort="1" onclick="sortOnclick(this);">ATA</th>
-
-                    <th data-sort="1" onclick="sortOnclick(this);">VIA</th>
                     <th data-sort="1" onclick="sortOnclick(this);">FPL_VIA</th>
                     <th data-sort="1" onclick="sortOnclick(this);">REMARK</th>
-                    <th data-sort="1" onclick="sortOnclick(this);">ETD</th>
                     <th data-sort="1" onclick="sortOnclick(this);">ETA</th>
                     <th data-sort="1" onclick="sortOnclick(this);">LASTUSER</th>
 
@@ -570,22 +568,20 @@
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtOper" + a + "' data-oldValue='" + returnEmpty(b.OPER) + "' value='" + returnEmpty(b.OPER) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' data-minlenght='1' maxlength=\"10\" class='sInput' id='txtFLIGHTDATE" + a + "' data-oldValue='" + new Date(b.FLIGHTDATE).format('dd-mm-yyyy') + "' value='" + new Date(b.FLIGHTDATE).format('dd-mm-yyyy') + "' onblur='checkIsUpdate(this)' /></td>"
                         + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='1000' class='sInput' id='txtCALLSIGN" + a + "' data-oldValue='" + returnEmpty(b.CALLSIGN) + "' value='" + returnEmpty(b.CALLSIGN) + "' onblur='checkIsUpdate(this)' /></td>"
+                        + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' id='txtFROM_AIRP" + a + "' data-oldValue='" + returnEmpty(b.FROM_AIRP) + "' value='" + returnEmpty(b.FROM_AIRP) + "' onblur='checkIsUpdate(this)' /></td>"
+                        + "<td><textarea data-control='_updateAll' class='sInput' id='txtTO_AIRP" + a + "' maxlength='1000' data-oldValue='" + returnEmpty(b.TO_AIRP) + "' onblur='checkIsUpdate(this)'>" + returnEmpty(b.TO_AIRP) + "</textarea></td>"
+                        + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtVIA" + a + "' data-oldValue='" + returnEmpty(b.VIA) + "' value='" + returnEmpty(b.VIA) + "' onblur='checkIsUpdate(this)'/></td>"
+                        + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtETD" + a + "' data-oldValue='" + returnEmpty(b.ETD) + "'  value='" + returnEmpty(b.ETD) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtRegis" + a + "' data-oldValue='" + returnEmpty(b.REGIS) + "' value='" + returnEmpty(b.REGIS) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtRCRAFT" + a + "' data-oldValue='" + returnEmpty(b.RCRAFT) + "' value='" + returnEmpty(b.RCRAFT) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtFCRAFT" + a + "' data-oldValue='" + returnEmpty(b.FCRAFT) + "' value='" + returnEmpty(b.FCRAFT) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtPurpose" + a + "' data-oldValue='" + returnEmpty(b.PURPOSE) + "' value='" + returnEmpty(b.PURPOSE) + "' onblur='checkIsUpdate(this)'/></td>"
-
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtP_TYPE" + a + "' data-oldValue='" + returnEmpty(b.P_TYPE) + "' value='" + returnEmpty(b.P_TYPE) + "' onblur='checkIsUpdate(this)'/></td>"
-
-                        + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' id='txtFROM_AIRP" + a + "' data-oldValue='" + returnEmpty(b.FROM_AIRP) + "' value='" + returnEmpty(b.FROM_AIRP) + "' onblur='checkIsUpdate(this)' /></td>"
-                        + "<td><textarea data-control='_updateAll' class='sInput' id='txtTO_AIRP" + a + "' maxlength='1000' data-oldValue='" + returnEmpty(b.TO_AIRP) + "' onblur='checkIsUpdate(this)'>" + returnEmpty(b.TO_AIRP) + "</textarea></td>"
-                       + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtATD" + a + "' data-oldValue='" + returnEmpty(b.ATD) + "'  value='" + returnEmpty(b.ATD) + "' onblur='checkIsUpdate(this)'/></td>"
+                        + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtATD" + a + "' data-oldValue='" + returnEmpty(b.ATD) + "'  value='" + returnEmpty(b.ATD) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtATA" + a + "' data-oldValue='" + returnEmpty(b.ATA) + "'  value='" + returnEmpty(b.ATA) + "' onblur='checkIsUpdate(this)'/></td>"
-                        + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtVIA" + a + "' data-oldValue='" + returnEmpty(b.VIA) + "' value='" + returnEmpty(b.VIA) + "' onblur='checkIsUpdate(this)'/></td>"
                          + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtFPLVIA" + a + "' data-oldValue='" + returnEmpty(b.FPLVIA) + "' value='" + returnEmpty(b.FPLVIA) + "' onblur='checkIsUpdate(this)'/></td>"
 
                         + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtREMARK" + a + "'  data-oldValue='" + returnEmpty(b.REMARK) + "' value='" + returnEmpty(b.REMARK) + "' onblur='checkIsUpdate(this)' data-toggle='tooltip' data-placement='top' title ='" + returnEmpty(b.REMARK) + "'/></td>"
-                        + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtETD" + a + "' data-oldValue='" + returnEmpty(b.ETD) + "'  value='" + returnEmpty(b.ETD) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtETA" + a + "' data-oldValue='" + returnEmpty(b.ETA) + "'  value='" + returnEmpty(b.ETA) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtLastUser" + a + "' data-oldValue='" + returnEmpty(b.USERCREATE) + "'  value='" + returnEmpty(b.USERCREATE) + "' onblur='checkIsUpdate(this)'/></td>"
 
@@ -2031,22 +2027,21 @@
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' style='background-color:darkkhaki;' id='txtOper" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='1' maxlength=\"10\" data-CheckDate='true' class='sInput' style='background-color:darkkhaki;' id='txtFLIGHTDATE" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='1000' class='sInput' style='background-color:darkkhaki;' id='txtCALLSIGN" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtFROM_AIRP" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                    + "<td><textarea data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' maxlength='1000' onblur='checkIsUpdate(this)'></textarea></td>"
+                    + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                    + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETD" + c + "' value=''  onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRegis" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRcraf" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtFcraf" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtPurpose" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtP_TYPE" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
-
-                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtFROM_AIRP" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
-                    + "<td><textarea data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' maxlength='1000' onblur='checkIsUpdate(this)'></textarea></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATD" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATA" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
-                    + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtFPLVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                      + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtREMARK" + c + "'  value='' onblur='checkIsUpdate(this)'/></td>"
-
-                    + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETD" + c + "' value=''  onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETA" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                    + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtLastUser" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                    
                    
                     
@@ -2369,22 +2364,21 @@
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' style='background-color:darkkhaki;' id='txtOper" + c + "' value='QSU' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='1' maxlength=\"10\" data-CheckDate='true' class='sInput' style='background-color:darkkhaki;' id='txtFLIGHTDATE" + c + "' value='" + newFlightDate + "' onblur='checkInputDate1(this);checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='1000' class='sInput' style='background-color:darkkhaki;' id='txtCALLSIGN" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtFROM_AIRP" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                    + "<td><textarea data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' maxlength='1000' onblur='checkIsUpdate(this)'></textarea></td>"
+                    + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                    + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETD" + c + "' value=''  onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRegis" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRcraf" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtFcraf" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtPurpose" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtP_TYPE" + c + "' value='LD' onblur='checkIsUpdate(this)' /></td>"
-
-                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtFROM_AIRP" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
-                    + "<td><textarea data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' maxlength='1000' onblur='checkIsUpdate(this)'></textarea></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATD" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATA" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
-                    + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtFPLVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
                      + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtREMARK" + c + "'  value='' onblur='checkIsUpdate(this)'/></td>"
-
-                    + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETD" + c + "' value=''  onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtETA" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                    + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtLastUser" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
 
 
 
