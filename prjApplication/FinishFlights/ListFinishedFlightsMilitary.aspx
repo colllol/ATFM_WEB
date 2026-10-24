@@ -492,7 +492,7 @@
                     <button type="button" class="close" data-dismiss="modal" aria-label="Đóng"><span aria-hidden="true">&times;</span></button>
                     <h4 id="militaryAddExtTitle" class="modal-title">Add New Flight</h4>
                     <div class="modal-header-actions">
-                        <button type="button" class="btn btn-primary btn-sm" onclick="createMilitaryAddExt()"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button>
+                        <button type="button" id="btnSaveMilitaryAddExt" class="btn btn-primary btn-sm" onclick="createMilitaryAddExt()"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button>
                         <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">Cancel</button>
                     </div>
                 </div>
@@ -2283,16 +2283,78 @@
 
             var $modal = $('#popMilitaryAddExt');
             var $row = $modal.data('editRow');
-            if (!$row || !$row.length) {
-                AddNews();
-                $row = $('#tblSource tbody tr[data-isInsert="true"]').last();
+            var isInsert = !$row || !$row.length || $row.is('[data-isInsert="true"]');
+            var requiredFields = [
+                { selector: '#extCallsign', name: 'CALLSIGN' },
+                { selector: '#extFrom', name: 'FROM' },
+                { selector: '#extTo', name: 'TO' },
+                { selector: '#extEtd', name: 'ETD' }
+            ];
+            for (var i = 0; i < requiredFields.length; i++) {
+                if (!$.trim($(requiredFields[i].selector).val())) {
+                    alert(requiredFields[i].name + ' không được để trống.');
+                    $(requiredFields[i].selector).focus();
+                    return;
+                }
             }
-            $.each(militaryAddExtFields, function (inputPrefix, modalField) {
-                militaryAddExtRowControl($row, inputPrefix).val($(modalField).val());
+
+            var getRowValue = function (prefix) {
+                return $row && $row.length ? militaryAddExtRowControl($row, prefix).val() : '';
+            };
+            var payload = {
+                P_FLIGHT_ID: isInsert ? '0' : $row.attr('id'),
+                P_FLIGHTDATE: flightDate.replace(/^(\d{2})\-(\d{2})\-(\d{4})$/, '$3/$2/$1'),
+                P_OPER: $.trim($('#extOper').val()),
+                P_CALLSIGN: $.trim($('#extCallsign').val()),
+                P_REGIS: $.trim($('#extRegis').val()),
+                P_RCRAFT: $.trim($('#extRCraft').val()),
+                P_FCRAFT: $.trim($('#extFCraft').val()),
+                P_PURPOSE: $.trim($('#extPurpose').val()),
+                P_PTYPE: $.trim($('#extPType').val()),
+                P_FROM_AIRP: $.trim($('#extFrom').val()),
+                P_TO_AIRP: $.trim($('#extTo').val()),
+                P_ATD: $.trim($('#extAtd').val()),
+                P_ATA: $.trim($('#extAta').val()),
+                P_VIA: $.trim($('#extVia').val()),
+                P_FPLVIA: $.trim($('#extFplVia').val()),
+                P_ETD: $.trim($('#extEtd').val()),
+                // ETA is intentionally not displayed in the popup; retain it when editing.
+                P_ETA: getRowValue('txtETA') || '',
+                P_USERCREATE: '<%= _user.UserName.ToString()%>',
+                P_DATECREATE: new Date().toLocaleString(),
+                P_REMARK: $.trim($('#extRemark').val())
+            };
+            var storeName = isInsert ? 'sp_InsertFinishedFligh' : 'sp_UpdateFinishedFlight';
+            var $save = $('#btnSaveMilitaryAddExt').prop('disabled', true);
+
+            $.ajax({
+                method: 'PUT',
+                url: urlApi + 'api/ApiExtension/ExcuteReturnInt?packageName=A_TEST_SEARCH&storeName=' + storeName,
+                contentType: 'application/json; charset=utf-8',
+                dataType: 'json',
+                data: JSON.stringify(payload)
+            }).done(function (result) {
+                var returnValue = result && result.ListValue;
+                var succeeded = result && String(result.Code) === '00'
+                    && String(returnValue) !== '-1';
+                if (!succeeded) {
+                    var errorMessage = result && (result.Message || result.ErrorMessage || result.ExceptionMessage);
+                    if (!errorMessage && returnValue !== undefined && returnValue !== null) {
+                        errorMessage = 'Mã kết quả: ' + returnValue;
+                    }
+                    alert('Không thể lưu chuyến bay. ' + (errorMessage || 'Vui lòng kiểm tra dữ liệu và thử lại.'));
+                    return;
+                }
+
+                $modal.removeData('editRow').modal('hide');
+                alert(isInsert ? 'Đã thêm mới chuyến bay.' : 'Đã cập nhật chuyến bay.');
+                btnSearch_OnClick();
+            }).fail(function (xhr) {
+                var message = xhr.responseJSON && (xhr.responseJSON.Message || xhr.responseJSON.ExceptionMessage);
+                alert('Không thể lưu chuyến bay. ' + (message || xhr.statusText || 'Lỗi kết nối máy chủ.'));
+            }).always(function () {
+                $save.prop('disabled', false);
             });
-            if (!$row.is('[data-isInsert="true"]')) $row.attr('data-isUpdate', 'true');
-            $modal.removeData('editRow').modal('hide');
-            $row.find('[id^="txtCALLSIGN"]').focus();
         }
 
         function AddNews() {
