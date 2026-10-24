@@ -513,7 +513,6 @@
                         <div class="col-sm-4 form-group"><label class="control-label" for="extAta">ATA</label><input id="extAta" class="form-control" type="text" maxlength="6" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extFplVia">FPL_VIA</label><input id="extFplVia" class="form-control" type="text" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extRemark">REMARK</label><input id="extRemark" class="form-control" type="text" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extEta">ETA</label><input id="extEta" class="form-control" type="text" maxlength="6" /></div>
                     </div>
                 </div>
             </div>
