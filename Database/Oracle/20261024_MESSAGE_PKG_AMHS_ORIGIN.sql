@@ -5,8 +5,6 @@
 -- package body automatically if compilation fails.
 -- ============================================================================
 
-SET SERVEROUTPUT ON SIZE UNLIMITED
-
 DECLARE
     v_body          CLOB;
     v_new_body      CLOB;
