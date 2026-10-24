@@ -9,10 +9,11 @@
         #tblSource input, select {
             color: black;
         }
-        /* An cot TO tren luoi; van giu cell/input trong DOM de khong anh huong cap nhat. */
+        /* Hiển thị cột TO trên lưới; dữ liệu có thể dài nên cho phép xuống dòng. */
         #tblSource th:nth-child(12),
         #tblSource td:nth-child(12) {
-            display: none;
+            min-width: 200px;
+            white-space: pre-wrap;
         }
         /* Cot FROM_AIRP hien thi rong 1000px theo yeu cau. */
         #tblSource th:nth-child(11),
@@ -464,7 +465,7 @@
                     <th data-sort="1" onclick="sortOnclick(this);">F_CRAFT</th>
                     <th data-sort="1" onclick="sortOnclick(this);">PURPOSE</th>
                     <th data-sort="1" onclick="sortOnclick(this);">P_TYPE</th>
-                    <th data-sort="1" onclick="sortOnclick(this);">FROM_TO</th>
+                    <th data-sort="1" onclick="sortOnclick(this);">FROM</th>
                     <th data-sort="1" onclick="sortOnclick(this);">TO</th>
 
                     <th data-sort="1" onclick="sortOnclick(this);">ATD</th>

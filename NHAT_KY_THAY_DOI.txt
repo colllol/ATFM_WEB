@@ -2148,3 +2148,4 @@ Quy ước:
 2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Đổi FROM popup Add New Ext thành textarea cao bằng TO và đổi nút Add thành Save để lưu dữ liệu popup vào dòng chờ Update All.
 2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Chuyển hai nút Save và Cancel của popup Add New Ext lên đầu form, cạnh tiêu đề.
 2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Ẩn trường ETA khỏi popup Add New Ext.
+2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Hiển thị lại cột TO trong danh sách và đổi tiêu đề FROM_TO thành FROM.
