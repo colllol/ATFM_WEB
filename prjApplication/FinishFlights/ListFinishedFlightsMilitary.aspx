@@ -2052,6 +2052,7 @@
                     + "<div class=\"action-buttons\">"
                     + "<a data-toggle=\"tooltip\" title=\"Delete\">"
                     + "<i id=\"btnDelete_" + c + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"var ax = confirm('Do you want delete?'); if(ax){$('#_" + c + "').remove();}\"></i></a>"
+                    + "<a data-toggle=\"tooltip\" onclick=\"editMilitaryAddExt(this);\" title=\"Edit\"><i class=\"ace-icon fa fa-pencil bigger-130\"></i></a>"
                     + "<a data-toggle=\"tooltip\" onclick=\"btnInsertList_Onclick();\" title=\"Insert\"><i class=\"glyphicon glyphicon glyphicon-plus\"></i></a>"
                     + "</div>"
                     + "</td>"
@@ -2218,10 +2219,15 @@
         $('#btnMove').attr('disabled', 'disabled');
     </script>
     <script>
-        function AddNewsExt() {
-            var newFlightDate = militaryDateToDisplay(militaryDateToIso($('#txtFromDatePicker').val()));
-            if (!newFlightDate) { alert('Vui lòng chọn ngày FROM.'); return; }
+        var militaryAddExtFields = {
+            txtOper: '#extOper', txtFLIGHTDATE: '#extFlightDate', txtCALLSIGN: '#extCallsign',
+            txtRegis: '#extRegis', txtRcraf: '#extRCraft', txtFcraf: '#extFCraft',
+            txtPurpose: '#extPurpose', txtP_TYPE: '#extPType', txtFROM_AIRP: '#extFrom',
+            txtTO_AIRP: '#extTo', txtATD: '#extAtd', txtATA: '#extAta', txtVia: '#extVia',
+            txtFPLVia: '#extFplVia', txtREMARK: '#extRemark', txtETD: '#extEtd', txtETA: '#extEta'
+        };
 
+        function showMilitaryAddExt($row) {
             var $modal = $('#popMilitaryAddExt');
             if (!$modal.parent().is('body')) $modal.appendTo(document.body);
             $modal.off('shown.bs.modal.militaryAddExt hidden.bs.modal.militaryAddExt')
@@ -2233,10 +2239,26 @@
                 });
 
             $modal.find('input, textarea').val('');
-            $('#extOper').val('QSU');
-            $('#extPType').val('LD');
-            $('#extFlightDate').val(newFlightDate);
+            $modal.removeData('editRow');
+            if ($row && $row.length) {
+                $.each(militaryAddExtFields, function (inputPrefix, modalField) {
+                    $(modalField).val($row.find('[id^="' + inputPrefix + '"]').val());
+                });
+                $modal.data('editRow', $row);
+            } else {
+                var newFlightDate = militaryDateToDisplay(militaryDateToIso($('#txtFromDatePicker').val()));
+                if (!newFlightDate) { alert('Vui lòng chọn ngày FROM.'); return; }
+                $('#extOper').val('QSU');
+                $('#extPType').val('LD');
+                $('#extFlightDate').val(newFlightDate);
+            }
             $modal.modal({ backdrop: true, keyboard: true, show: true });
+        }
+
+        function AddNewsExt() { showMilitaryAddExt(null); }
+
+        function editMilitaryAddExt(element) {
+            showMilitaryAddExt($(element).closest('tr'));
         }
 
         function createMilitaryAddExt() {
@@ -2247,19 +2269,16 @@
                 return;
             }
 
-            AddNews();
-            var $row = $('#tblSource tbody tr[data-isInsert="true"]').last();
-            var fields = {
-                txtOper: '#extOper', txtFLIGHTDATE: '#extFlightDate', txtCALLSIGN: '#extCallsign',
-                txtRegis: '#extRegis', txtRcraf: '#extRCraft', txtFcraf: '#extFCraft',
-                txtPurpose: '#extPurpose', txtP_TYPE: '#extPType', txtFROM_AIRP: '#extFrom',
-                txtTO_AIRP: '#extTo', txtATD: '#extAtd', txtATA: '#extAta', txtVia: '#extVia',
-                txtFPLVia: '#extFplVia', txtREMARK: '#extRemark', txtETD: '#extEtd', txtETA: '#extEta'
-            };
-            $.each(fields, function (inputPrefix, modalField) {
+            var $modal = $('#popMilitaryAddExt');
+            var $row = $modal.data('editRow');
+            if (!$row || !$row.length) {
+                AddNews();
+                $row = $('#tblSource tbody tr[data-isInsert="true"]').last();
+            }
+            $.each(militaryAddExtFields, function (inputPrefix, modalField) {
                 $row.find('[id^="' + inputPrefix + '"]').val($(modalField).val());
             });
-            $('#popMilitaryAddExt').modal('hide');
+            $modal.removeData('editRow').modal('hide');
             $row.find('[id^="txtCALLSIGN"]').focus();
         }
 
@@ -2298,6 +2317,7 @@
                     + "<div class=\"action-buttons\">"
                     + "<a data-toggle=\"tooltip\" title=\"Delete\">"
                     + "<i id=\"btnDelete_" + c + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"var ax = confirm('Do you want delete?'); if(ax){$('#_" + c + "').remove();}\"></i></a>"
+                    + "<a data-toggle=\"tooltip\" onclick=\"editMilitaryAddExt(this);\" title=\"Edit\"><i class=\"ace-icon fa fa-pencil bigger-130\"></i></a>"
                     + "<a data-toggle=\"tooltip\" onclick=\"btnInsertList_Onclick();\" title=\"Insert\"><i class=\"glyphicon glyphicon glyphicon-plus\"></i></a>"
                     + "</div>"
                     + "</td>"
