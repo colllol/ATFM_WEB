@@ -490,27 +490,27 @@
                 </div>
                 <div class="modal-body">
                     <div class="row">
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extOper">OPER</label><input id="extOper" class="form-control" type="text" maxlength="8" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extFlightDate">FLIGHTDATE</label><input id="extFlightDate" class="form-control" type="text" maxlength="10" placeholder="dd-MM-yyyy" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extCallsign">CALLSIGN</label><input id="extCallsign" class="form-control" type="text" maxlength="8" /></div>
+                        <div class="col-sm-2 form-group"><label class="control-label" for="extOper">OPER</label><input id="extOper" class="form-control" type="text" maxlength="8" /></div>
+                        <div class="col-sm-3 form-group"><label class="control-label" for="extFlightDate">FLIGHTDATE</label><input id="extFlightDate" class="form-control" type="text" maxlength="10" placeholder="dd-MM-yyyy" /></div>
+                        <div class="col-sm-7 form-group"><label class="control-label" for="extCallsign">CALLSIGN</label><input id="extCallsign" class="form-control" type="text" maxlength="1000" /></div>
+                        <div class="col-sm-3 form-group"><label class="control-label" for="extFrom">FROM</label><textarea id="extFrom" class="form-control" maxlength="1000" rows="4" placeholder="Nhập FROM hoặc danh sách tọa độ"></textarea></div>
+                        <div class="col-sm-9 form-group"><label class="control-label" for="extTo">TO</label><textarea id="extTo" class="form-control" maxlength="1000" rows="4" placeholder="Nhập TO hoặc danh sách tọa độ, ví dụ: D1:20 50 57,70-105 13 41,83"></textarea></div>
+                        <div class="col-sm-6 form-group"><label class="control-label" for="extVia">VIA</label><input id="extVia" class="form-control" type="text" /></div>
+                        <div class="col-sm-6 form-group"><label class="control-label" for="extEtd">ETD</label><input id="extEtd" class="form-control" type="text" maxlength="6" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extRegis">REGIS</label><input id="extRegis" class="form-control" type="text" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extRCraft">R_CRAFT</label><input id="extRCraft" class="form-control" type="text" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extFCraft">F_CRAFT</label><input id="extFCraft" class="form-control" type="text" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extPurpose">PURPOSE</label><input id="extPurpose" class="form-control" type="text" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extPType">P_TYPE</label><input id="extPType" class="form-control" type="text" maxlength="6" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extFrom">FROM</label><input id="extFrom" class="form-control" type="text" maxlength="8" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extAtd">ATD</label><input id="extAtd" class="form-control" type="text" maxlength="6" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extAta">ATA</label><input id="extAta" class="form-control" type="text" maxlength="6" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extVia">VIA</label><input id="extVia" class="form-control" type="text" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extFplVia">FPL_VIA</label><input id="extFplVia" class="form-control" type="text" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extRemark">REMARK</label><input id="extRemark" class="form-control" type="text" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extEtd">ETD</label><input id="extEtd" class="form-control" type="text" maxlength="6" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extEta">ETA</label><input id="extEta" class="form-control" type="text" maxlength="6" /></div>
-                        <div class="col-sm-12 form-group"><label class="control-label" for="extTo">TO</label><textarea id="extTo" class="form-control" maxlength="1000" rows="4" placeholder="Nhập TO hoặc danh sách tọa độ, ví dụ: D1:20 50 57,70-105 13 41,83"></textarea></div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-primary" onclick="createMilitaryAddExt()"><i class="glyphicon glyphicon-plus"></i> Add</button>
+                    <button type="button" class="btn btn-primary" onclick="createMilitaryAddExt()"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button>
                     <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
                 </div>
             </div>
@@ -565,7 +565,7 @@
                         + "<td><input type=\"checkbox\" id='chk_" + b.CALLSIGN + "' /></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtOper" + a + "' data-oldValue='" + returnEmpty(b.OPER) + "' value='" + returnEmpty(b.OPER) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' data-minlenght='1' maxlength=\"10\" class='sInput' id='txtFLIGHTDATE" + a + "' data-oldValue='" + new Date(b.FLIGHTDATE).format('dd-mm-yyyy') + "' value='" + new Date(b.FLIGHTDATE).format('dd-mm-yyyy') + "' onblur='checkIsUpdate(this)' /></td>"
-                        + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' id='txtCALLSIGN" + a + "' data-oldValue='" + returnEmpty(b.CALLSIGN) + "' value='" + returnEmpty(b.CALLSIGN) + "' onblur='checkIsUpdate(this)' /></td>"
+                        + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='1000' class='sInput' id='txtCALLSIGN" + a + "' data-oldValue='" + returnEmpty(b.CALLSIGN) + "' value='" + returnEmpty(b.CALLSIGN) + "' onblur='checkIsUpdate(this)' /></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtRegis" + a + "' data-oldValue='" + returnEmpty(b.REGIS) + "' value='" + returnEmpty(b.REGIS) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtRCRAFT" + a + "' data-oldValue='" + returnEmpty(b.RCRAFT) + "' value='" + returnEmpty(b.RCRAFT) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtFCRAFT" + a + "' data-oldValue='" + returnEmpty(b.FCRAFT) + "' value='" + returnEmpty(b.FCRAFT) + "' onblur='checkIsUpdate(this)'/></td>"
@@ -2025,7 +2025,7 @@
                     + "<td><input type=\"checkbox\" id='chk_" + c + "' /></td>"
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' style='background-color:darkkhaki;' id='txtOper" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='1' maxlength=\"10\" data-CheckDate='true' class='sInput' style='background-color:darkkhaki;' id='txtFLIGHTDATE" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
-                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' style='background-color:darkkhaki;' id='txtCALLSIGN" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='1000' class='sInput' style='background-color:darkkhaki;' id='txtCALLSIGN" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRegis" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRcraf" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtFcraf" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
@@ -2271,7 +2271,7 @@
                     + "<td><input type=\"checkbox\" id='chk_" + c + "' /></td>"
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' style='background-color:darkkhaki;' id='txtOper" + c + "' value='QSU' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='1' maxlength=\"10\" data-CheckDate='true' class='sInput' style='background-color:darkkhaki;' id='txtFLIGHTDATE" + c + "' value='" + newFlightDate + "' onblur='checkInputDate1(this);checkIsUpdate(this)' /></td>"
-                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' style='background-color:darkkhaki;' id='txtCALLSIGN" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
+                    + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='1000' class='sInput' style='background-color:darkkhaki;' id='txtCALLSIGN" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRegis" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtRcraf" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtFcraf" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
