@@ -218,6 +218,9 @@
         #popMilitaryAddExt textarea.form-control { min-height: 92px; resize: vertical; }
         #popMilitaryAddExt { z-index: 2001; }
         .modal-backdrop.military-add-ext-backdrop { z-index: 2000; }
+        #popMilitaryAddExt .modal-header { position: relative; min-height: 52px; }
+        #popMilitaryAddExt .modal-header-actions { position: absolute; top: 9px; right: 34px; }
+        #popMilitaryAddExt .modal-header-actions .btn { margin-left: 5px; }
     </style>
     <style>
         .preloader {
@@ -487,6 +490,10 @@
                 <div class="modal-header">
                     <button type="button" class="close" data-dismiss="modal" aria-label="Đóng"><span aria-hidden="true">&times;</span></button>
                     <h4 id="militaryAddExtTitle" class="modal-title">Add New Flight</h4>
+                    <div class="modal-header-actions">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="createMilitaryAddExt()"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button>
+                        <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">Cancel</button>
+                    </div>
                 </div>
                 <div class="modal-body">
                     <div class="row">
@@ -508,10 +515,6 @@
                         <div class="col-sm-4 form-group"><label class="control-label" for="extRemark">REMARK</label><input id="extRemark" class="form-control" type="text" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extEta">ETA</label><input id="extEta" class="form-control" type="text" maxlength="6" /></div>
                     </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-primary" onclick="createMilitaryAddExt()"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button>
-                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
                 </div>
             </div>
         </div>
