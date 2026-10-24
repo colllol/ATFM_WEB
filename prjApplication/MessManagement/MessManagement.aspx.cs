@@ -107,7 +107,15 @@ namespace prjApplication.MessManagement
         private DataTable FilterFixedMessageType(DataTable source)
         {
             string requiredMessageType = FixedMessageTypePage;
-            if (requiredMessageType == null || source == null)
+            // The API helper returns null when the remote API reports a non-00
+            // result or cannot return a table.  A message page must show an
+            // empty list in that case instead of throwing at dt.Rows.Count.
+            if (source == null)
+            {
+                return new DataTable();
+            }
+
+            if (requiredMessageType == null)
             {
                 return source;
             }
@@ -136,7 +144,7 @@ namespace prjApplication.MessManagement
         {
             DataTable dt = new DayFlightsDAL().GetTableWithPartNoID(txtBEGINDATE.Value, _partNo, messType);
             string kq = "";
-            if (dt.Rows.Count > 0)
+            if (dt != null && dt.Rows.Count > 0)
             {
                 kq = dt.Rows[0]["CONTENT"].ToString();
             }
@@ -147,7 +155,7 @@ namespace prjApplication.MessManagement
         {
             DataTable dt = new DayFlightsDAL().GetTableWithPartNoID_Cancel(txtBEGINDATE.Value, _partNo, messType);
             string kq = "";
-            if (dt.Rows.Count > 0)
+            if (dt != null && dt.Rows.Count > 0)
             {
                 kq = dt.Rows[0]["CONTENT"].ToString();
             }
@@ -157,7 +165,7 @@ namespace prjApplication.MessManagement
         {
             DataTable dt = new DayFlightsDAL().GetTableGroupAddressWithPartNoID(_No);
             string kq = "";
-            if (dt.Rows.Count > 0)
+            if (dt != null && dt.Rows.Count > 0)
             {
                 foreach (DataRow row in dt.Rows)
                 {
