@@ -215,6 +215,7 @@
 
         #popMilitaryAddExt .form-group { margin-bottom: 12px; }
         #popMilitaryAddExt .control-label { color: #315a77; font-size: 12px; }
+        #popMilitaryAddExt textarea.form-control { min-height: 92px; resize: vertical; }
         #popMilitaryAddExt { z-index: 2001; }
         .modal-backdrop.military-add-ext-backdrop { z-index: 2000; }
     </style>
@@ -498,7 +499,6 @@
                         <div class="col-sm-4 form-group"><label class="control-label" for="extPurpose">PURPOSE</label><input id="extPurpose" class="form-control" type="text" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extPType">P_TYPE</label><input id="extPType" class="form-control" type="text" maxlength="6" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extFrom">FROM</label><input id="extFrom" class="form-control" type="text" maxlength="8" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extTo">TO</label><input id="extTo" class="form-control" type="text" maxlength="8" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extAtd">ATD</label><input id="extAtd" class="form-control" type="text" maxlength="6" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extAta">ATA</label><input id="extAta" class="form-control" type="text" maxlength="6" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extVia">VIA</label><input id="extVia" class="form-control" type="text" /></div>
@@ -506,6 +506,7 @@
                         <div class="col-sm-4 form-group"><label class="control-label" for="extRemark">REMARK</label><input id="extRemark" class="form-control" type="text" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extEtd">ETD</label><input id="extEtd" class="form-control" type="text" maxlength="6" /></div>
                         <div class="col-sm-4 form-group"><label class="control-label" for="extEta">ETA</label><input id="extEta" class="form-control" type="text" maxlength="6" /></div>
+                        <div class="col-sm-12 form-group"><label class="control-label" for="extTo">TO</label><textarea id="extTo" class="form-control" maxlength="1000" rows="4" placeholder="Nhập TO hoặc danh sách tọa độ, ví dụ: D1:20 50 57,70-105 13 41,83"></textarea></div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -2032,7 +2033,7 @@
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtP_TYPE" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
 
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtFROM_AIRP" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
-                    + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                    + "<td><textarea data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' maxlength='1000' onblur='checkIsUpdate(this)'></textarea></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATD" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATA" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
@@ -2228,7 +2229,7 @@
                     $('.modal-backdrop.military-add-ext-backdrop').removeClass('military-add-ext-backdrop');
                 });
 
-            $modal.find('input').val('');
+            $modal.find('input, textarea').val('');
             $('#extOper').val('QSU');
             $('#extPType').val('LD');
             $('#extFlightDate').val(newFlightDate);
@@ -2278,7 +2279,7 @@
                     + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtP_TYPE" + c + "' value='LD' onblur='checkIsUpdate(this)' /></td>"
 
                     + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' style='background-color:darkkhaki;' id='txtFROM_AIRP" + c + "' value='' onblur='checkIsUpdate(this)' /></td>"
-                    + "<td><input type='text' data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"
+                    + "<td><textarea data-control='_updateAll' class='sInput' style='background-color:darkkhaki;' id='txtTO_AIRP" + c + "' maxlength='1000' onblur='checkIsUpdate(this)'></textarea></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATD" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtATA" + c + "' value=''   onblur='checkIsUpdate(this)'/></td>"
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' style='background-color:darkkhaki;' id='txtVia" + c + "' value='' onblur='checkIsUpdate(this)'/></td>"

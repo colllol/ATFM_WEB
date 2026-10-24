@@ -2143,3 +2143,4 @@ Quy ước:
 2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Thêm nút Add New Ext, sử dụng cùng form nhập dòng mới và giá trị mặc định như Add New.
 2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Đổi Add New Ext thành popup nhập đủ trường của Add New; xác nhận sẽ tạo dòng mới để Update All lưu theo luồng hiện có.
 2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Đưa popup Add New Ext lên body và thiết lập z-index riêng để không bị lớp giao diện hoặc backdrop che khuất.
+2026-10-24 | prjApplication/FinishFlights/ListFinishedFlightsMilitary.aspx | Đổi trường TO của popup Add New Ext và dòng chờ lưu thành textarea, hỗ trợ tối đa 1000 ký tự/toạ độ nhiều dòng.
