@@ -1,9 +1,11 @@
 -- Thay the PROCEDURE PERMMASTER_NO_GET_PAGE trong PACKAGE BODY ATFM.PERM_PKG.
 -- Khong chay rieng doan PROCEDURE nay nhu mot cau lenh SQL doc lap.
--- Nguon ngay bay cuoi: MAX(T_PERMDETAIL_NO.MAX_DATE) theo PERM_ID.
--- MAX_DATE phai duoc cap nhat dung theo lich bay chi tiet.
+-- Nguon ngay bay cuoi: DAYSFLIGHT (VARCHAR2, ngay/thang/nam) theo PERM_ID.
+-- Bo qua toan bo gia tri DAYSFLIGHT dai hon 10 ky tu; khong tach nhieu ngay.
+-- Chi chuyen chuoi ngay don co dang D/M/YYYY hoac DD/MM/YYYY thanh DATE roi lay MAX.
+-- Do dai tinh tren chuoi goc, truoc TRIM. Khong dung MAX_DATE.
 -- Chi doi gia tri LASTMODIFY trong cursor; khong UPDATE T_PERMMASTER_NO.
--- Neu khong co MAX_DATE hop le, LASTMODIFY tra ve NULL, khong dung ngay sua cu.
+-- Neu khong co ngay don phu hop, LASTMODIFY tra ve NULL, khong dung ngay sua cu.
 -- Giu nguyen signature; khong can sua PACKAGE SPECIFICATION.
 
 PROCEDURE PERMMASTER_NO_GET_PAGE
@@ -40,7 +42,14 @@ BEGIN
                             a.STATUS,
                             a.LASTUSER,
                             (
-                                SELECT MAX(d.MAX_DATE)
+                                SELECT MAX
+                                (
+                                    CASE
+                                        WHEN LENGTH(d.DAYSFLIGHT) <= 10
+                                         AND REGEXP_LIKE(TRIM(d.DAYSFLIGHT), ''^[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$'')
+                                        THEN TO_DATE(TRIM(d.DAYSFLIGHT), ''DD/MM/YYYY'')
+                                    END
+                                )
                                   FROM T_PERMDETAIL_NO d
                                  WHERE d.PERM_ID = a.PERM_ID
                             ) AS LASTMODIFY,
@@ -64,7 +73,12 @@ BEGIN
 END PERMMASTER_NO_GET_PAGE;
 
 -- Kiem tra gia tri ngay bay cuoi cua mot phep truoc khi trien khai:
--- SELECT d.PERM_ID, MAX(d.MAX_DATE) AS LASTMODIFY
+-- SELECT d.PERM_ID,
+--        MAX(CASE
+--                WHEN LENGTH(d.DAYSFLIGHT) <= 10
+--                 AND REGEXP_LIKE(TRIM(d.DAYSFLIGHT), '^[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$')
+--                THEN TO_DATE(TRIM(d.DAYSFLIGHT), 'DD/MM/YYYY')
+--            END) AS LASTMODIFY
 --   FROM ATFM.T_PERMDETAIL_NO d
 --  WHERE d.PERM_ID = :PERM_ID
 --  GROUP BY d.PERM_ID;
