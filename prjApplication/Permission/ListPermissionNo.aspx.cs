@@ -15,6 +15,8 @@ using System.Data;
 using TuesPechkin;
 using System.Web.UI.HtmlControls;
 using System.Globalization;
+using System.Configuration;
+using Oracle.ManagedDataAccess.Client;
 
 namespace prjApplication.Permission
 {
@@ -86,63 +88,135 @@ namespace prjApplication.Permission
             }
         }
 
-        protected bool IsPermissionExpired(object permDateValue, object validHoursValue)
+        #region Permission schedule expiry
+        private readonly Dictionary<long, DateTime?> _scheduleEndDates = new Dictionary<long, DateTime?>();
+
+        protected bool IsPermissionExpired(object permIdValue)
         {
-            if (permDateValue == null || permDateValue == DBNull.Value)
-                return false;
+            long permId;
+            DateTime? endDate;
+            return Int64.TryParse(Convert.ToString(permIdValue, CultureInfo.InvariantCulture), out permId)
+                && _scheduleEndDates.TryGetValue(permId, out endDate)
+                && endDate.HasValue
+                && endDate.Value.Date < DateTime.Today;
+        }
 
-            DateTime permDate;
-            if (permDateValue is DateTime)
+        private void IncludeScheduleEndDate(long permId, object daysFlightValue, object maxDateValue)
+        {
+            DateTime endDate;
+            DateTime? previousEndDate;
+            if (!TryGetScheduleEndDate(daysFlightValue, maxDateValue, out endDate))
             {
-                permDate = (DateTime)permDateValue;
+                // An unknown detail must not make a partly parsed schedule look expired.
+                _scheduleEndDates[permId] = null;
+                return;
             }
-            else
-            {
-                string value = Convert.ToString(permDateValue, CultureInfo.InvariantCulture);
-                string[] formats =
-                {
-                    "dd/MM/yyyy", "dd-MM-yyyy", "yyyy-MM-dd",
-                    "dd/MM/yyyy HH:mm:ss", "dd-MM-yyyy HH:mm:ss",
-                    "yyyy-MM-dd HH:mm:ss"
-                };
 
-                if (!DateTime.TryParseExact(
-                        value,
-                        formats,
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.AllowWhiteSpaces,
-                        out permDate)
-                    && !DateTime.TryParse(
-                        value,
-                        CultureInfo.CurrentCulture,
-                        DateTimeStyles.AllowWhiteSpaces,
-                        out permDate))
+            if (!_scheduleEndDates.TryGetValue(permId, out previousEndDate)
+                || (previousEndDate.HasValue && endDate > previousEndDate.Value))
+                _scheduleEndDates[permId] = endDate;
+        }
+
+        private static bool TryGetScheduleEndDate(object daysFlightValue, object maxDateValue, out DateTime endDate)
+        {
+            endDate = DateTime.MinValue;
+            string daysFlight = Convert.ToString(daysFlightValue, CultureInfo.InvariantCulture);
+            if (!String.IsNullOrWhiteSpace(daysFlight))
+            {
+                string[] dates = daysFlight.Split(new[] { ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (string date in dates)
                 {
-                    return false;
+                    DateTime flightDate;
+                    if (!TryParseScheduleDate(date, out flightDate))
+                        return false;
+                    if (flightDate > endDate)
+                        endDate = flightDate;
                 }
+                return endDate != DateTime.MinValue;
             }
 
-            double validHours;
-            if (!Double.TryParse(
-                    Convert.ToString(validHoursValue, CultureInfo.InvariantCulture),
-                    NumberStyles.Number,
-                    CultureInfo.InvariantCulture,
-                    out validHours))
+            // MAX_DATE is the fallback for older details without DAYSFLIGHT.
+            return TryParseScheduleDate(maxDateValue, out endDate);
+        }
+
+        private static bool TryParseScheduleDate(object value, out DateTime date)
+        {
+            date = DateTime.MinValue;
+            if (value == null || value == DBNull.Value)
+                return false;
+            if (value is DateTime)
             {
-                validHours = 0;
+                date = ((DateTime)value).Date;
+                return date != DateTime.MinValue;
             }
 
-            DateTime expiryDate;
+            // Always interpret numeric dates as day/month/year, regardless of server locale.
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.DateTimeFormat.Calendar.TwoDigitYearMax = DateTime.Today.Year / 100 * 100 + 49;
+            string[] formats =
+            {
+                "d/M/yyyy", "d-M-yyyy", "d-MMM-yyyy", "yyyy-MM-dd", "ddMMyyyy",
+                "d/M/yy", "d-M-yy", "d-MMM-yy", "ddMMyy",
+                "d/M/yyyy HH:mm:ss", "d-M-yyyy HH:mm:ss", "yyyy-MM-dd HH:mm:ss"
+            };
+            if (!DateTime.TryParseExact(Convert.ToString(value, CultureInfo.InvariantCulture).Trim(),
+                    formats, culture, DateTimeStyles.AllowWhiteSpaces, out date))
+                return false;
+            date = date.Date;
+            return date != DateTime.MinValue;
+        }
+        #endregion
+
+        private void LoadScheduleEndDates(IEnumerable<PermMasterNo> permissions)
+        {
+            _scheduleEndDates.Clear();
+            long[] permIds = (permissions ?? Enumerable.Empty<PermMasterNo>())
+                .Where(permission => permission != null && permission.PERM_ID > 0)
+                .Select(permission => permission.PERM_ID).Distinct().ToArray();
+            if (permIds.Length == 0)
+                return;
+
             try
             {
-                expiryDate = permDate.AddHours(Math.Max(validHours, 0)).Date;
-            }
-            catch (ArgumentOutOfRangeException)
-            {
-                return false;
-            }
+                ConnectionStringSettings setting = ConfigurationManager.ConnectionStrings["SlotsOracle"];
+                if (setting == null || String.IsNullOrWhiteSpace(setting.ConnectionString))
+                    throw new ConfigurationErrorsException("Missing SlotsOracle connection string for permission schedules.");
 
-            return expiryDate < DateTime.Today;
+                // Read all details for this page in batches, not one query per permission.
+                using (var connection = new OracleConnection(setting.ConnectionString))
+                {
+                    connection.Open();
+                    for (int offset = 0; offset < permIds.Length; offset += 500)
+                    {
+                        using (OracleCommand command = connection.CreateCommand())
+                        {
+                            command.BindByName = true;
+                            command.CommandTimeout = 30;
+                            var binds = new List<string>();
+                            foreach (long permId in permIds.Skip(offset).Take(500))
+                            {
+                                string name = "p" + binds.Count;
+                                binds.Add(":" + name);
+                                command.Parameters.Add(name, OracleDbType.Int64).Value = permId;
+                            }
+                            command.CommandText = "SELECT PERM_ID, DAYSFLIGHT, MAX_DATE FROM T_PERMDETAIL_NO"
+                                + " WHERE PERM_ID IN (" + String.Join(",", binds) + ")";
+                            using (OracleDataReader reader = command.ExecuteReader())
+                            {
+                                while (reader.Read())
+                                    IncludeScheduleEndDate(Convert.ToInt64(reader["PERM_ID"]),
+                                        reader["DAYSFLIGHT"], reader["MAX_DATE"]);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // Keep the list usable, but do not show an expiry warning from incomplete data.
+                _scheduleEndDates.Clear();
+                System.Diagnostics.Trace.TraceWarning("ListPermissionNo: cannot load schedule end dates. {0}", ex.Message);
+            }
         }
 
         public string _ObjRender
@@ -313,6 +387,7 @@ namespace prjApplication.Permission
         void LoadData()
         {
             List<PermMasterNo> t = new PermMasterNoDAL().GetPageObject(PhanTrang1.PageSize, PhanTrang1.PageIndex, GetWhereConditionInGrid());
+            LoadScheduleEndDates(t);
             PhanTrang1.TotalRecord = t.GetTotalRecord<PermMasterNo>();
             rptSource.DataSource = t;
             rptSource.DataBind();
@@ -328,6 +403,7 @@ namespace prjApplication.Permission
         private string LoadDataGrid(string[] ThamSo)
         {
             List<PermMasterNo> t = new PermMasterNoDAL().GetPageObject(PhanTrang1.PageSize, PhanTrang1.PageIndex, GetWhereConditionInGrid());
+            LoadScheduleEndDates(t);
             PhanTrang1.TotalRecord = t.GetTotalRecord<PermMasterNo>();
             rptSource.DataSource = t;
             rptSource.DataBind();
