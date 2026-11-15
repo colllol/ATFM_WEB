@@ -21,6 +21,7 @@ namespace prjApplication.ReportNew
             public string AtaDay { get; set; }
             public string EobtDay { get; set; }
             public string Status { get; set; }
+            public string FlightDate { get; set; }
         }
 
         private sealed class AirportMetric
@@ -37,39 +38,57 @@ namespace prjApplication.ReportNew
             DateTime to;
             ParseDateRange(fromDate, toDate, out from, out to);
             string selectedAirport = NormalizeAirport(airport, true);
-            bool currentDay = from.Date == DateTime.Today && to.Date == DateTime.Today;
+            DateTime today = DateTime.UtcNow.AddHours(7).Date;
+            bool currentDay = from == today && to == today;
+
             var flights = new List<FlightRow>();
             var metrics = new Dictionary<string, AirportMetric>(StringComparer.OrdinalIgnoreCase);
             int finished = 0;
             int delay = 0;
+            int uniqueFlights = 0;
+            int movementOverlap = 0;
 
-            DataTable statusData = FlightStatusRate.LoadStatus(fromDate, toDate, null, selectedAirport, currentDay);
+            DataTable statusData;
+            if (to == today && from < today)
+            {
+                statusData = FlightStatusRate.LoadStatus(fromDate, today.AddDays(-1).ToString("yyyy-MM-dd"), null, selectedAirport, false);
+                DataTable live = FlightStatusRate.LoadStatus(today.ToString("yyyy-MM-dd"), toDate, null, selectedAirport, true);
+                statusData.Merge(live);
+            }
+            else
+                statusData = FlightStatusRate.LoadStatus(fromDate, toDate, null, selectedAirport, currentDay);
             foreach (DataRow row in statusData.Rows)
             {
                 string state = Convert.ToString(row["FLIGHT_STATE"]);
-                if (!IsCompletedOrDelayed(state)) continue;
-
-                if (state == "FINISHED") finished++;
-                else delay++;
-
                 string fromAirport = NormalizeAirport(Convert.ToString(row["FROM_AIRP"]), false);
                 string toAirport = NormalizeAirport(Convert.ToString(row["TO_AIRP"]), false);
+                string permType = Convert.ToString(row["PERMTYPE"]).Trim();
+                if (!String.Equals(permType, "LD", StringComparison.OrdinalIgnoreCase)) continue;
+                bool selectedFrom = IsVietnamAirport(fromAirport) && (selectedAirport == null || fromAirport == selectedAirport);
+                bool selectedTo = IsVietnamAirport(toAirport) && (selectedAirport == null || toAirport == selectedAirport);
+                if (!selectedFrom && !selectedTo) continue;
+                uniqueFlights++;
+                if (state == "FINISHED") finished++;
+                else if (IsCompletedOrDelayed(state)) delay++;
+                if (selectedFrom && selectedTo)
+                    movementOverlap++;
                 flights.Add(new FlightRow {
                     Callsign = Convert.ToString(row["FLIGHTNBR"]),
                     Oper = Convert.ToString(row["OPER_ID"]),
                     Registration = Convert.ToString(row["REGISTRATION"]),
-                    PermType = Convert.ToString(row["PERMTYPE"]),
+                    PermType = permType,
                     FromAirp = fromAirport,
                     ToAirp = toAirport,
                     AtdDay = Convert.ToString(row["ATDDAY"]),
                     AtaDay = Convert.ToString(row["ATADAY"]),
                     EobtDay = Convert.ToString(row["EOBTDAY"]),
+                    FlightDate = Convert.ToDateTime(row["FLIGHTDATE"], CultureInfo.InvariantCulture).ToString("yyyy-MM-dd"),
                     Status = state
                 });
 
-                if (IsVietnamAirport(fromAirport) && (selectedAirport == null || fromAirport == selectedAirport))
+                if (selectedFrom)
                     GetMetric(metrics, fromAirport).Departures++;
-                if (IsVietnamAirport(toAirport) && (selectedAirport == null || toAirport == selectedAirport))
+                if (selectedTo)
                     GetMetric(metrics, toAirport).Arrivals++;
             }
 
@@ -84,14 +103,23 @@ namespace prjApplication.ReportNew
                 })
                 .ToList();
 
+            int totalDepartures = airportRows.Sum(item => item.departures);
+            int totalArrivals = airportRows.Sum(item => item.arrivals);
+            // Tong chuyen duy nhat = tong luot cat/ha tru cac chuyen co ca hai dau la san bay dang loc.
+            int movementReconciledTotal = totalDepartures + totalArrivals - movementOverlap;
+
             return new {
-                source = currentDay ? "T_DAY_FLIGHTS_GOINGON" : "T_FINISHED_FLIGHTS",
-                total = finished + delay,
+                source = currentDay ? "T_DAY_FLIGHTS_GOINGON" : to == today ? "T_FINISHED_FLIGHTS + T_DAY_FLIGHTS_GOINGON" : "T_FINISHED_FLIGHTS",
+                fromDate = fromDate, toDate = toDate,
+                total = uniqueFlights,
+                uniqueFlights = uniqueFlights,
                 finished = finished,
                 delay = delay,
                 airportCount = airportRows.Count,
-                totalDepartures = airportRows.Sum(item => item.departures),
-                totalArrivals = airportRows.Sum(item => item.arrivals),
+                totalDepartures = totalDepartures,
+                totalArrivals = totalArrivals,
+                movementReconciledTotal = movementReconciledTotal,
+                movementOverlap = movementOverlap,
                 airports = airportRows,
                 flights = flights.Select(item => new {
                     callsign = item.Callsign,
@@ -103,6 +131,7 @@ namespace prjApplication.ReportNew
                     atdDay = item.AtdDay,
                     ataDay = item.AtaDay,
                     eobtDay = item.EobtDay,
+                    flightDate = item.FlightDate,
                     status = item.Status
                 }).ToList()
             };
@@ -113,7 +142,7 @@ namespace prjApplication.ReportNew
             if (!DateTime.TryParseExact(fromDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out from) ||
                 !DateTime.TryParseExact(toDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out to))
                 throw new ArgumentException("Ngày lọc không hợp lệ.");
-            if (from > to || to > DateTime.Today)
+            if (from > to || to > DateTime.UtcNow.AddHours(7).Date)
                 throw new ArgumentException("Khoảng ngày phải hợp lệ và không vượt quá ngày hiện tại.");
         }
 

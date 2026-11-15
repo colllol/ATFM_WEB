@@ -65,7 +65,7 @@
                                                 onkeypress='return check_num(this,14,event)'></asp:TextBox>
                                         </td>
                                         <td style="width:5%;">
-                                            <select id="ddlType" class="disabled" runat="server" style="width: 100%;height:34px;" onchange="ddlType_Change();">
+                                            <select id="ddlType" class="disabled" runat="server" style="width: 100%;height:34px;">
                                                 <option value="0">-All-</option>
                                                 <option value="QN">QN</option>
                                                 <option value="QT">QT</option>
@@ -231,15 +231,6 @@ var txtTDate = document.getElementById('ctl00_MainContent_txtTODATE');
             }
             else {
                 alert('Date and Oper not null !');
-            }
-        }
-        function ddlType_Change() {
-            if (txtOper.value != "0") {                
-                document.getElementById('ctl00_MainContent_txtOper').disabled = 'true';
-                document.getElementById('ctl00_MainContent_txtOper').value = '';                             
-            } else {
-                document.getElementById('ctl00_MainContent_txtOper').disabled = '';
-                document.getElementById('ctl00_MainContent_txtOper').value = '';
             }
         }
 

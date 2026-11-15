@@ -199,6 +199,17 @@ BEGIN
         RETURN;
     END IF;
 
+    -- Mark the permission as accepted in the same transaction as rendering.
+    UPDATE T_PERMMASTER_SC
+       SET ISACCEPT = 1
+     WHERE PERM_ID = P_ID;
+
+    IF SQL%ROWCOUNT = 0 THEN
+        ROLLBACK;
+        P_RETURN_CODE := -4;
+        RETURN;
+    END IF;
+
     COMMIT;
     P_RETURN_CODE := 1;
 EXCEPTION

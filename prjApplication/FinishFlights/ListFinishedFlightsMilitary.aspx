@@ -21,6 +21,18 @@
             width: 200px;
             min-width: 200px;
         }
+        /* An cac cot chi dung cho du lieu noi bo tren danh sach chuyen bay. */
+        #tblSource th:nth-child(10), #tblSource td:nth-child(10),
+        #tblSource th:nth-child(11), #tblSource td:nth-child(11),
+        #tblSource th:nth-child(12), #tblSource td:nth-child(12),
+        #tblSource th:nth-child(13), #tblSource td:nth-child(13),
+        #tblSource th:nth-child(14), #tblSource td:nth-child(14),
+        #tblSource th:nth-child(15), #tblSource td:nth-child(15),
+        #tblSource th:nth-child(16), #tblSource td:nth-child(16),
+        #tblSource th:nth-child(17), #tblSource td:nth-child(17),
+        #tblSource th:nth-child(19), #tblSource td:nth-child(19) {
+            display: none;
+        }
         .table-container
         {
             max-height: 500px;
@@ -215,8 +227,9 @@
         }
 
         #popMilitaryAddExt .form-group { margin-bottom: 12px; }
+        #popMilitaryAddExt .military-add-ext-hidden { display: none; }
         #popMilitaryAddExt .control-label { color: #315a77; font-size: 12px; }
-        #popMilitaryAddExt textarea.form-control { min-height: 92px; resize: vertical; }
+        #popMilitaryAddExt textarea.form-control { min-height: 150px; resize: vertical; }
         #popMilitaryAddExt { z-index: 2001; }
         .modal-backdrop.military-add-ext-backdrop { z-index: 2000; }
         #popMilitaryAddExt .modal-header { position: relative; min-height: 52px; }
@@ -316,16 +329,16 @@
                 onclick="btnAccepted_OnClick()">
                 Accepted</button>
             <button type="button" id="btnExportQsMessage" class="btn btn-sm btn-primary" disabled="disabled"
-                onclick="btnExportQsMessage_OnClick()">
+                style="display: none;" aria-hidden="true" onclick="btnExportQsMessage_OnClick()">
                 Export Message</button>
             <button type="button" id="btnSendMess" class="btn btn-sm btn-primary"
-                onclick="window.location.href='../MessManagement/MessManagementQS.aspx'">
+                style="display: none;" aria-hidden="true" onclick="window.location.href='../MessManagement/MessManagementQS.aspx'">
                 Send Mess</button>
-            <button type="button" id="btnNews" class="btn btn-sm btn-primary" style="width: 100px" onclick="AddNews()">
+            <button type="button" id="btnNews" class="btn btn-sm btn-primary" style="display: none; width: 100px" onclick="AddNews()" aria-hidden="true">
                 Add New</button>
             <button type="button" id="btnNewsExt" class="btn btn-sm btn-primary" style="width: 110px" onclick="AddNewsExt()">
                 Add New Ext</button>
-            <button type="button" id="btnUpdateAll" class="btn btn-sm btn-primary" style="width: 100px" onclick="btnInsertList_Onclick()">
+            <button type="button" id="btnUpdateAll" class="btn btn-sm btn-primary" style="display: none; width: 100px" onclick="btnInsertList_Onclick()" aria-hidden="true">
                 Update All</button>
         </div>
 
@@ -490,28 +503,29 @@
                     <button type="button" class="close" data-dismiss="modal" aria-label="Đóng"><span aria-hidden="true">&times;</span></button>
                     <h4 id="militaryAddExtTitle" class="modal-title">Add New Flight</h4>
                     <div class="modal-header-actions">
-                        <button type="button" id="btnSaveMilitaryAddExt" class="btn btn-primary btn-sm" onclick="createMilitaryAddExt()"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button>
+                        <button type="button" id="btnSaveMilitaryAddExt" class="btn btn-primary btn-sm" onclick="createMilitaryAddExt()"><i class="glyphicon glyphicon-floppy-disk"></i> Save and Close</button>
+                        <button type="button" id="btnSaveNewMilitaryAddExt" class="btn btn-success btn-sm" onclick="createMilitaryAddExt(true)"><i class="glyphicon glyphicon-floppy-disk"></i> Save</button>
                         <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">Cancel</button>
                     </div>
                 </div>
                 <div class="modal-body">
                     <div class="row">
-                        <div class="col-sm-2 form-group"><label class="control-label" for="extOper">OPER</label><input id="extOper" class="form-control" type="text" maxlength="8" /></div>
+                        <div class="col-sm-4 form-group"><label class="control-label" for="extOper">OPER</label><input id="extOper" class="form-control" type="text" /></div>
                         <div class="col-sm-3 form-group"><label class="control-label" for="extFlightDate">FLIGHTDATE</label><input id="extFlightDate" class="form-control" type="text" maxlength="10" placeholder="dd-MM-yyyy" /></div>
-                        <div class="col-sm-7 form-group"><label class="control-label" for="extCallsign">CALLSIGN</label><input id="extCallsign" class="form-control" type="text" maxlength="1000" /></div>
-                        <div class="col-sm-3 form-group"><label class="control-label" for="extFrom">FROM</label><textarea id="extFrom" class="form-control" maxlength="1000" rows="4" placeholder="Nhập FROM hoặc danh sách tọa độ"></textarea></div>
-                        <div class="col-sm-9 form-group"><label class="control-label" for="extTo">TO</label><textarea id="extTo" class="form-control" maxlength="1000" rows="4" placeholder="Nhập TO hoặc danh sách tọa độ, ví dụ: D1:20 50 57,70-105 13 41,83"></textarea></div>
-                        <div class="col-sm-6 form-group"><label class="control-label" for="extVia">VIA</label><input id="extVia" class="form-control" type="text" /></div>
+                        <div class="col-sm-5 form-group"><label class="control-label" for="extCallsign">CALLSIGN</label><input id="extCallsign" class="form-control" type="text" maxlength="1000" /></div>
+                        <div class="col-sm-6 form-group"><label class="control-label" for="extFrom">FROM <span class="text-danger">*</span></label><textarea id="extFrom" class="form-control" maxlength="1000" rows="7" required="required" placeholder="Nhập FROM hoặc danh sách tọa độ"></textarea></div>
+                        <div class="col-sm-6 form-group"><label class="control-label" for="extTo">TO</label><textarea id="extTo" class="form-control" maxlength="1000" rows="7" placeholder="Nhập TO hoặc danh sách tọa độ, ví dụ: D1:20 50 57,70-105 13 41,83"></textarea></div>
+                        <div class="col-sm-6 form-group"><label class="control-label" for="extVia">Flight Level</label><input id="extVia" class="form-control" type="text" /></div>
                         <div class="col-sm-6 form-group"><label class="control-label" for="extEtd">ETD</label><input id="extEtd" class="form-control" type="text" maxlength="6" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extRegis">REGIS</label><input id="extRegis" class="form-control" type="text" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extRCraft">R_CRAFT</label><input id="extRCraft" class="form-control" type="text" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extFCraft">F_CRAFT</label><input id="extFCraft" class="form-control" type="text" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extPurpose">PURPOSE</label><input id="extPurpose" class="form-control" type="text" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extPType">P_TYPE</label><input id="extPType" class="form-control" type="text" maxlength="6" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extAtd">ATD</label><input id="extAtd" class="form-control" type="text" maxlength="6" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extAta">ATA</label><input id="extAta" class="form-control" type="text" maxlength="6" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extFplVia">FPL_VIA</label><input id="extFplVia" class="form-control" type="text" /></div>
-                        <div class="col-sm-4 form-group"><label class="control-label" for="extRemark">REMARK</label><input id="extRemark" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-add-ext-hidden"><label class="control-label" for="extRegis">REGIS</label><input id="extRegis" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-add-ext-hidden"><label class="control-label" for="extRCraft">R_CRAFT</label><input id="extRCraft" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-add-ext-hidden"><label class="control-label" for="extFCraft">F_CRAFT</label><input id="extFCraft" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-add-ext-hidden"><label class="control-label" for="extPurpose">PURPOSE</label><input id="extPurpose" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-add-ext-hidden"><label class="control-label" for="extPType">P_TYPE</label><input id="extPType" class="form-control" type="text" maxlength="6" /></div>
+                        <div class="col-sm-4 form-group military-add-ext-hidden"><label class="control-label" for="extAtd">ATD</label><input id="extAtd" class="form-control" type="text" maxlength="6" /></div>
+                        <div class="col-sm-4 form-group military-add-ext-hidden"><label class="control-label" for="extAta">ATA</label><input id="extAta" class="form-control" type="text" maxlength="6" /></div>
+                        <div class="col-sm-4 form-group military-add-ext-hidden"><label class="control-label" for="extFplVia">FPL_VIA</label><input id="extFplVia" class="form-control" type="text" /></div>
+                        <div class="col-sm-12 form-group"><label class="control-label" for="extRemark">REMARK</label><input id="extRemark" class="form-control" type="text" /></div>
                     </div>
                 </div>
             </div>
@@ -551,14 +565,12 @@
 
             var khb_delete = $('#chkKhbDelete').prop('checked');
             var stt = parseInt(((idx - 1) * pz) + 1);
+            var isAcceptedList = $('#ddlAcceptedStatus').val() === '1';
             if (data.ListValue == null) return '';
 	        
             $.each(data.ListValue, function (a, b) {
-                var isAcceptedFlight = Number(b.ISACCEPTED) === 1 || $('#ddlAcceptedStatus').val() === '1';
-                var deleteAction = isAcceptedFlight
-                    ? ''
-                    : "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + ");\"></i>";
-                var editAction = "<a data-toggle=\"tooltip\" onclick=\"editMilitaryAddExt(this);\" title=\"Edit\"><i class=\"ace-icon fa fa-pencil bigger-130\"></i></a>";
+                var deleteAction = isAcceptedList ? '' : "<a href=\"#\" class=\"military-delete-action\" data-toggle=\"tooltip\" title=\"Xóa chuyến bay\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + "); return false;\"><i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\"></i></a>";
+                var editAction = isAcceptedList ? '' : "<a data-toggle=\"tooltip\" onclick=\"editMilitaryAddExt(this);\" title=\"Edit\"><i class=\"ace-icon fa fa-pencil bigger-130\"></i></a>";
                  
                 kq += "<tr id='" + b.FLIGHT_ID + "' data-isUpdate='false' onmouseover='rowId=" + b.FLIGHT_ID + ";' onmouseout='rowId=0;'>"
 
@@ -1120,10 +1132,36 @@
             btnSearch_OnClick();
         }
 
+        function getQsExportErrorText(response) {
+            var message = response && (
+                response.Message || response.message || response.ExceptionMessage
+                || response.exceptionMessage || response.ErrorMessage || response.error
+            );
+            if (!message && response && response.ListValue != null
+                && String(response.ListValue) !== '-1') {
+                message = response.ListValue;
+            }
+            return message ? ' Chi tiết: ' + String(message).substring(0, 500) : '';
+        }
+
         function btnExportQsMessage_OnClick() {
             if ($('#ddlAcceptedStatus').val() !== '1') {
                 alert('Chỉ được Export Message khi đang chọn ĐÃ ACCEPTED.');
                 updateQsExportButtonState();
+                return;
+            }
+
+            var selectedFlightIds = $('#tblSource tbody input[type="checkbox"]:checked')
+                .map(function () {
+                    return $(this).closest('tr').attr('id');
+                })
+                .get()
+                .filter(function (id) {
+                    return /^\d+$/.test(id || '');
+                });
+
+            if (selectedFlightIds.length === 0) {
+                alert('Vui lòng chọn ít nhất một chuyến bay để Export Message.');
                 return;
             }
 
@@ -1135,7 +1173,7 @@
             var finishDate = militaryDateToDisplay(finishDateIso);
 
             if (!confirm(
-                'Export các chuyến ĐÃ ACCEPTED từ '
+                'Export ' + selectedFlightIds.length + ' chuyến bay đã chọn từ '
                 + startDate + ' đến ' + finishDate
                 + ' thành QS MESSAGE?'
             )) {
@@ -1155,16 +1193,21 @@
                 data: JSON.stringify({
                     P_STARTDATE: startDate,
                     P_FINISHDATE: finishDate,
+                    P_FLIGHTIDS: selectedFlightIds.join(','),
                     P_USER: '<%= _user.UserName.ToString()%>'
                 })
             }).done(function (data) {
-                var exportedFlights = data && data.Code === '00'
+                // The local API returns Code="00" while the deployed API may
+                // return numeric/string 0 for the same successful result.
+                var responseCode = data == null || data.Code == null ? '' : String(data.Code);
+                var isSuccess = responseCode === '00' || responseCode === '0';
+                var exportedFlights = isSuccess
                     ? parseInt(data.ListValue, 10)
                     : -1;
 
                 if (isNaN(exportedFlights) || exportedFlights < 0) {
                     console.error('[EXPORT_QS_PLAN_MESSAGE] Response:', data);
-                    alert('Export QS MESSAGE không thành công. Vui lòng xem Console.');
+                    alert('Export QS MESSAGE không thành công.' + getQsExportErrorText(data));
                     return;
                 }
 
@@ -1182,7 +1225,12 @@
                         responseText: xhr.responseText
                     }
                 );
-                alert('Không thể Export QS MESSAGE. Vui lòng xem Console.');
+                var responseError = xhr.responseJSON || {};
+                var detail = getQsExportErrorText(responseError);
+                if (!detail && xhr.responseText) {
+                    detail = ' Chi tiết: ' + String(xhr.responseText).substring(0, 500);
+                }
+                alert('Không thể Export QS MESSAGE.' + detail);
             }).always(function () {
                 updateQsExportButtonState();
             });
@@ -1531,22 +1579,29 @@
                 }
             }
             function btnDeleteOnclick(id) {
-                var result = confirm("Do you want delete?");
-                if (result) {
-                    var $request = $.ajax({
-                        async: false,
-                        method: "Put",
-                        //url: urlApi + "api/FinishedFlights/Delete/" + id,
-                        url: urlApi + "api/ApiExtension/ExcuteReturnInt?packageName=A_TEST_SEARCH&storeName=sp_DeleteFinishedFlight",
-                        data: JSON.stringify({ P_FLIGHT_ID: id, P_USER: '<%= _user.UserName.ToString()%>' }),
-                    }).always(function (data) {
-                        if (data.Code != -1) {
-                            $('#' + id).remove();
-                            alert('Delete sussess!');
-                            btnSearch_OnClick();
-                        } else alert('Delete error!');
-                    });
-                }
+                if (!id || !confirm('Bạn có chắc muốn xóa chuyến bay này?')) return;
+
+                $.ajax({
+                    method: 'PUT',
+                    url: urlApi + 'api/ApiExtension/ExcuteReturnInt?packageName=A_TEST_SEARCH&storeName=sp_DeleteFinishedFlight',
+                    contentType: 'application/json; charset=utf-8',
+                    dataType: 'json',
+                    data: JSON.stringify({ P_FLIGHT_ID: id, P_USER: '<%= _user.UserName.ToString()%>' })
+                }).done(function (data) {
+                    var code = data == null ? '' : String(data.Code);
+                    var success = (code === '00' || code === '0')
+                        && String(data.ListValue == null ? '' : data.ListValue) !== '-1';
+                    if (!success) {
+                        alert('Không thể xóa chuyến bay. ' + ((data && data.Message) || 'Vui lòng kiểm tra lại dữ liệu.'));
+                        return;
+                    }
+
+                    alert('Đã xóa chuyến bay.');
+                    btnSearch_OnClick();
+                }).fail(function (xhr) {
+                    var message = xhr.responseJSON && (xhr.responseJSON.Message || xhr.responseJSON.ExceptionMessage);
+                    alert('Không thể xóa chuyến bay. ' + (message || xhr.statusText || 'Lỗi kết nối máy chủ.'));
+                });
             }
 
 
@@ -2238,11 +2293,13 @@
             $modal.find('input, textarea').val('');
             $modal.removeData('editRow');
             if ($row && $row.length) {
+                $('#btnSaveNewMilitaryAddExt').hide();
                 $.each(militaryAddExtFields, function (inputPrefix, modalField) {
                     $(modalField).val(militaryAddExtRowControl($row, inputPrefix).val());
                 });
                 $modal.data('editRow', $row);
             } else {
+                $('#btnSaveNewMilitaryAddExt').show();
                 var newFlightDate = militaryDateToDisplay(militaryDateToIso($('#txtFromDatePicker').val()));
                 if (!newFlightDate) { alert('Vui lòng chọn ngày FROM.'); return; }
                 $('#extOper').val('QSU');
@@ -2262,13 +2319,13 @@
             var $control = $row.find('[id^="' + inputPrefix + '"]');
             if ($control.length) return $control;
 
-            var aliases = { txtRcraf: 'txtRCRAFT', txtFcraf: 'txtFCRAFT', txtFPLVia: 'txtFPLVIA' };
+            var aliases = { txtRcraf: 'txtRCRAFT', txtFcraf: 'txtFCRAFT', txtFPLVia: 'txtFPLVIA', txtVia: 'txtVIA' };
             return aliases[inputPrefix]
                 ? $row.find('[id^="' + aliases[inputPrefix] + '"]')
                 : $control;
         }
 
-        function createMilitaryAddExt() {
+        function createMilitaryAddExt(keepOpenForNext) {
             var flightDate = $.trim($('#extFlightDate').val());
             if (!/^\d{2}-\d{2}-\d{4}$/.test(flightDate)) {
                 alert('FLIGHTDATE phải theo định dạng dd-MM-yyyy.');
@@ -2282,7 +2339,6 @@
             var requiredFields = [
                 { selector: '#extCallsign', name: 'CALLSIGN' },
                 { selector: '#extFrom', name: 'FROM' },
-                { selector: '#extTo', name: 'TO' },
                 { selector: '#extEtd', name: 'ETD' }
             ];
             for (var i = 0; i < requiredFields.length; i++) {
@@ -2320,7 +2376,8 @@
                 P_REMARK: $.trim($('#extRemark').val())
             };
             var storeName = isInsert ? 'sp_InsertFinishedFligh' : 'sp_UpdateFinishedFlight';
-            var $save = $('#btnSaveMilitaryAddExt').prop('disabled', true);
+            keepOpenForNext = keepOpenForNext === true && isInsert;
+            var $saveButtons = $('#btnSaveMilitaryAddExt, #btnSaveNewMilitaryAddExt').prop('disabled', true);
 
             $.ajax({
                 method: 'PUT',
@@ -2341,14 +2398,25 @@
                     return;
                 }
 
-                $modal.removeData('editRow').modal('hide');
-                alert(isInsert ? 'Đã thêm mới chuyến bay.' : 'Đã cập nhật chuyến bay.');
+                if (keepOpenForNext) {
+                    var retainedOper = $('#extOper').val();
+                    var retainedFlightDate = $('#extFlightDate').val();
+                    $modal.find('input, textarea').val('');
+                    $('#extOper').val(retainedOper);
+                    $('#extFlightDate').val(retainedFlightDate);
+                    $modal.removeData('editRow');
+                    alert('Save thành công.');
+                    $('#extCallsign').focus();
+                } else {
+                    $modal.removeData('editRow').modal('hide');
+                    alert(isInsert ? 'Đã thêm mới chuyến bay.' : 'Đã cập nhật chuyến bay.');
+                }
                 btnSearch_OnClick();
             }).fail(function (xhr) {
                 var message = xhr.responseJSON && (xhr.responseJSON.Message || xhr.responseJSON.ExceptionMessage);
                 alert('Không thể lưu chuyến bay. ' + (message || xhr.statusText || 'Lỗi kết nối máy chủ.'));
             }).always(function () {
-                $save.prop('disabled', false);
+                $saveButtons.prop('disabled', false);
             });
         }
 

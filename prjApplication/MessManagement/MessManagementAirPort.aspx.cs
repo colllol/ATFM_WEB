@@ -113,8 +113,128 @@ namespace prjApplication.MessManagement
                         return "Gửi AMHS không thành công: thiếu thông tin điện văn.";
                     kq = btnSendAMHS_Onclick(ThamSo[4], ThamSo[0], ThamSo[1], ThamSo[2], ThamSo[3]);
                     break;
+                case "btnSendAll_Onclick":
+                    if (ThamSo.Length < 3)
+                        return "Gửi tất cả không thành công: thiếu sân bay, địa chỉ nhận hoặc origin.";
+                    kq = SendAllAirportMessages(ThamSo[0], ThamSo[1], ThamSo[2], false);
+                    break;
+                case "btnSendAllAMHS_Onclick":
+                    if (ThamSo.Length < 3)
+                        return "Gửi tất cả AMHS không thành công: thiếu sân bay, địa chỉ nhận hoặc origin.";
+                    kq = SendAllAirportMessages(ThamSo[0], ThamSo[1], ThamSo[2], true);
+                    break;
             }
             return kq;
+        }
+
+        private string SendAllAirportMessages(string messType, string toAdd, string toOrigin, bool sendAmhs)
+        {
+            string sendName = sendAmhs ? "AMHS" : "AFTN";
+            if (string.IsNullOrWhiteSpace(messType))
+                return "Gửi tất cả " + sendName + " không thành công: chưa chọn sân bay.";
+            if (string.IsNullOrWhiteSpace(toAdd))
+                return "Gửi tất cả " + sendName + " không thành công: chưa nhập địa chỉ nhận.";
+
+            int sentCount = 0;
+            int statusErrorCount = 0;
+            try
+            {
+                DayFlightsDAL dayFlightsDal = new DayFlightsDAL();
+                DataTable messages = dayFlightsDal.GetTableWithPartNoAirPort(txtBEGINDATE.Value);
+                DataRow[] airportMessages = messages.Select(
+                    "MESS_TYPE = '" + messType.Trim().Replace("'", "''") + "'",
+                    "PART_NO ASC");
+
+                if (airportMessages.Length == 0)
+                    return "Không có điện văn của sân bay " + messType.Trim() + " trong ngày " + txtBEGINDATE.Value + ".";
+
+                foreach (DataRow row in airportMessages)
+                {
+                    string messageId = Convert.ToString(row["ID"]);
+                    string partNo = Convert.ToString(row["PART_NO"]);
+                    DataTable detail = dayFlightsDal.GetTableWithPartNoIDAirPort(
+                        txtBEGINDATE.Value, messageId, messType.Trim());
+
+                    if (detail == null || detail.Rows.Count == 0)
+                        return BuildSendAllError(sendName, messType, partNo, sentCount, "không đọc được nội dung điện văn");
+
+                    string content = Convert.ToString(detail.Rows[0]["CONTENT"]);
+                    if (string.IsNullOrWhiteSpace(content))
+                        return BuildSendAllError(sendName, messType, partNo, sentCount, "nội dung điện văn rỗng");
+
+                    object apiResult;
+                    if (sendAmhs)
+                    {
+                        apiResult = new clsResuftAPI().GetValueApiExtension(
+                            "MESSAGE_PKG",
+                            "message_send_one_amhs",
+                            new
+                            {
+                                P_ORIGIN = toOrigin,
+                                P_HEADER = messType.Trim(),
+                                P_TOADD = toAdd,
+                                P_CONTENT = content
+                            });
+                    }
+                    else
+                    {
+                        apiResult = new clsResuftAPI().GetValueApiExtension(
+                            "MESSAGE_PKG",
+                            "message_send_one_origin",
+                            new
+                            {
+                                P_ORIGIN = toOrigin,
+                                P_TOADD = toAdd,
+                                P_CONTENT = content
+                            });
+                    }
+
+                    string resultCode = Convert.ToString(apiResult);
+                    if (!string.Equals(resultCode, "1", StringComparison.Ordinal))
+                    {
+                        return BuildSendAllError(
+                            sendName, messType, partNo, sentCount,
+                            "MESSAGE_PKG trả về " + (string.IsNullOrEmpty(resultCode) ? "NULL" : resultCode));
+                    }
+
+                    sentCount++;
+                    if (!new QlbOutBoxDAL().UpdateStatusNew(txtBEGINDATE.Value, messageId, messType.Trim()))
+                        statusErrorCount++;
+                }
+
+                WriteLogHistory2Database.WriteHistory2Database(
+                    _user.UserID,
+                    _user.UserFullName,
+                    sendAmhs ? "[MESSAGE_PKG.message_send_one_amhs]" : "[MESSAGE_PKG.message_send_one_origin]",
+                    0,
+                    "[SendAllAirport][Type=" + messType.Trim() + "][Sent=" + sentCount + "]" +
+                    "[StatusErrors=" + statusErrorCount + "]",
+                    0);
+
+                return statusErrorCount == 0
+                    ? "Đã gửi " + sentCount + " điện văn " + sendName + " của sân bay " + messType.Trim() + " thành công."
+                    : "Đã gửi " + sentCount + " điện văn " + sendName + ", nhưng có " + statusErrorCount +
+                      " điện văn chưa cập nhật được trạng thái nguồn.";
+            }
+            catch (Exception ex)
+            {
+                WriteLogHistory2Database.WriteHistory2Database(
+                    _user.UserID,
+                    _user.UserFullName,
+                    sendAmhs ? "[MESSAGE_PKG.message_send_one_amhs]" : "[MESSAGE_PKG.message_send_one_origin]",
+                    0,
+                    "[SendAllAirport][Type=" + messType.Trim() + "][Sent=" + sentCount + "][Exception=" + ex.Message + "]",
+                    0);
+                return "Gửi tất cả " + sendName + " không thành công sau " + sentCount +
+                       " điện văn: " + ex.Message;
+            }
+        }
+
+        private static string BuildSendAllError(
+            string sendName, string messType, string partNo, int sentCount, string detail)
+        {
+            return "Gửi tất cả " + sendName + " dừng tại sân bay " + messType.Trim() +
+                   ", PART " + partNo + " sau " + sentCount + " điện văn: " + detail + ".";
         }
         private string btnSend_Onclick(string toOrigin, string partNo, string messType, string toAdd, string content)
         {

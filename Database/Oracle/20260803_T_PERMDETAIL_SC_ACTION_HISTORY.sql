@@ -18,7 +18,7 @@ BEGIN
             CREATE TABLE T_PERMDETAIL_SC_ACTION_HISTORY
             (
                 HISTORY_ID     NUMBER(19) NOT NULL,
-                PERM_DETAIL_ID NUMBER NOT NULL,
+                PERM_DETAIL_ID NUMBER,
                 FLIGHT_PK      NUMBER,
                 PERM_ID        NUMBER,
                 ACTION_TYPE    VARCHAR2(10 CHAR) NOT NULL,
@@ -30,7 +30,7 @@ BEGIN
                 CONSTRAINT PK_T_PERMDETAIL_SC_ACTION_HIS
                     PRIMARY KEY (HISTORY_ID),
                 CONSTRAINT CK_T_PERMDETAIL_SC_ACTION_TYP
-                    CHECK (ACTION_TYPE IN ('INSERT', 'UPDATE', 'DELETE'))
+                    CHECK (ACTION_TYPE IN ('INSERT', 'UPDATE', 'DELETE', 'ACCEPTED'))
             )
         ~';
         DBMS_OUTPUT.PUT_LINE('Created T_PERMDETAIL_SC_ACTION_HISTORY.');

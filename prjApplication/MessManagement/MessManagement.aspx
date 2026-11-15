@@ -21,6 +21,15 @@
         textarea, input {
             text-transform: uppercase;
         }
+
+        #tblSource tbody tr.message-type-selected > td {
+            background-color: #ff0000 !important;
+            color: #ffffff !important;
+        }
+
+        #tblSource tbody tr.message-type-selected > td a {
+            color: #ffffff !important;
+        }
     </style>
     <style>
         .preloader {
@@ -90,7 +99,7 @@
                                         <tr>
                                             <td style="width: 20%; text-align: center"><%# Eval("PART_NO") %></td>
                                             <td style="width:80%;text-align:center" id="<%# Eval("ID") %>">
-                                                <a style="cursor: pointer; color: <%# Eval("STATUS") %>" onclick="ViewContent(<%# Eval("ID") %>, '<%# Eval("MESS_TYPE") %>')">
+                                                <a style="cursor: pointer; color: <%# Eval("STATUS") %>" onclick="ViewContent(<%# Eval("ID") %>, '<%# Eval("MESS_TYPE") %>', this)">
                                                     <%# Eval("MESS_TYPE") %></a></td>
                                         </tr>
                                     </ItemTemplate>
@@ -101,7 +110,7 @@
                                         <tr>
                                             <td style="width: 20%; text-align: center"><%# Eval("PART_NO") %></td>
                                             <td style="width: 80%; text-align: center;">
-                                                <a style="cursor: pointer; color: <%# Eval("STATUS") %>" onclick="ViewContentCL(<%# Eval("ID") %>, '<%# Eval("MESS_TYPE") %>')">
+                                                <a style="cursor: pointer; color: <%# Eval("STATUS") %>" onclick="ViewContentCL(<%# Eval("ID") %>, '<%# Eval("MESS_TYPE") %>', this)">
                                                     <%# Eval("MESS_TYPE") %></a></td>
                                         </tr>
                                     </ItemTemplate>
@@ -311,7 +320,6 @@
             else {
                 return false;
             }
-
         }
 
 
@@ -346,14 +354,19 @@
             }
             
         }
-        function ViewContent(cl, u) {
-            document.getElementById(cl).style.backgroundColor = '#FF0000';
-            
+        function selectMessageTypeRow(element) {
+            $('#tblSource tbody tr.message-type-selected').removeClass('message-type-selected');
+            $(element).closest('tr').addClass('message-type-selected');
+        }
+
+        function ViewContent(cl, u, element) {
+            selectMessageTypeRow(element);
             partNo = cl;
             messType = u;
             GetArgWithPostBack(cl + phanCach + u + phanCachArg + 'ViewContent', 'ViewContent');
         }
-        function ViewContentCL(cl, u) {
+        function ViewContentCL(cl, u, element) {
+            selectMessageTypeRow(element);
             partNo = cl;
             messType = u;
             GetArgWithPostBack(cl + phanCach + u + phanCachArg + 'ViewContentCL', 'ViewContentCL');

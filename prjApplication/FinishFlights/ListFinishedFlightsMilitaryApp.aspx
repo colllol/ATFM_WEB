@@ -9,16 +9,29 @@
         #tblSource input, select {
             color: black;
         }
-        /* An cot TO tren luoi; van giu cell/input trong DOM de khong anh huong cap nhat. */
-        #tblSource th:nth-child(12),
-        #tblSource td:nth-child(12) {
-            display: none;
+        /* Hiển thị cột TO trên lưới; dữ liệu có thể dài nên cho phép xuống dòng. */
+        #tblSource th:nth-child(7),
+        #tblSource td:nth-child(7) {
+            min-width: 200px;
+            white-space: pre-wrap;
         }
-        /* Cot FROM_AIRP hien thi rong 1000px theo yeu cau. */
-        #tblSource th:nth-child(11),
-        #tblSource td:nth-child(11) {
+        /* Cot FROM_AIRP hien thi rong nhu danh sach ListFinishedFlightsMilitary. */
+        #tblSource th:nth-child(6),
+        #tblSource td:nth-child(6) {
             width: 200px;
             min-width: 200px;
+        }
+        /* An cac cot chi dung cho du lieu noi bo tren danh sach chuyen bay. */
+        #tblSource th:nth-child(10), #tblSource td:nth-child(10),
+        #tblSource th:nth-child(11), #tblSource td:nth-child(11),
+        #tblSource th:nth-child(12), #tblSource td:nth-child(12),
+        #tblSource th:nth-child(13), #tblSource td:nth-child(13),
+        #tblSource th:nth-child(14), #tblSource td:nth-child(14),
+        #tblSource th:nth-child(15), #tblSource td:nth-child(15),
+        #tblSource th:nth-child(16), #tblSource td:nth-child(16),
+        #tblSource th:nth-child(17), #tblSource td:nth-child(17),
+        #tblSource th:nth-child(19), #tblSource td:nth-child(19) {
+            display: none;
         }
         .table-container
         {
@@ -206,6 +219,19 @@
             padding-bottom: 0px;
             padding-top: 0px;
         }
+
+        #popMilitaryEdit .form-control {
+            color: #333;
+        }
+        #popMilitaryEdit .form-group { margin-bottom: 12px; }
+        #popMilitaryEdit .military-edit-hidden { display: none; }
+        #popMilitaryEdit .control-label { color: #315a77; font-size: 12px; }
+        #popMilitaryEdit textarea.form-control { min-height: 150px; resize: vertical; }
+        #popMilitaryEdit { z-index: 2001; }
+        .modal-backdrop.military-edit-backdrop { z-index: 2000; }
+        #popMilitaryEdit .modal-header { position: relative; min-height: 52px; }
+        #popMilitaryEdit .modal-header-actions { position: absolute; top: 9px; right: 34px; }
+        #popMilitaryEdit .modal-header-actions .btn { margin-left: 5px; }
     </style>
     <style>
         .preloader {
@@ -300,7 +326,7 @@
                 Send Mess</button>
             <button type="button" id="btnNews" class="btn btn-sm btn-primary" style="display: none; width: 100px" onclick="AddNews()">
                 Add New</button>
-            <button type="button" id="btnUpdateAll" class="btn btn-sm btn-primary" style="width: 100px" onclick="btnInsertList_Onclick()">
+            <button type="button" id="btnUpdateAll" class="btn btn-sm btn-primary" style="display: none; width: 100px" onclick="btnInsertList_Onclick()" aria-hidden="true">
                 Update All</button>
         </div>
 
@@ -388,6 +414,17 @@
                     <th>
                         <input id="txtCALLSIGN" class="wid_75px" type="text" /></th>
                     <th>
+                        <input id="txtFROM_AIRP" class="wid_60px" type="text" />
+                    </th>
+                    <th>
+                        <input id="txtTO_AIRP" class="wid_60px" type="text" />
+                    </th>
+                    <th>
+                        <input id="txtVia" class="wid_60px" type="text" />
+                    </th>
+                    <th>
+                        <input id="txtETD" class="wid_60px" type="text" /></th>
+                    <th>
                         <input id="txtRegis" class="wid_75px" type="text" /></th>
                     <th>
                         <input id="txtRCraf" class="wid_75px" type="text" /></th>
@@ -398,25 +435,14 @@
                     <th>
                         <input id="txtP_TYPE" class="wid_70px" type="text" /></th>
                     <th>
-                        <input id="txtFROM_AIRP" class="wid_60px" type="text" />
-                    </th>
-                    <th>
-                        <input id="txtTO_AIRP" class="wid_60px" type="text" />
-                    </th>
-                    <th>
                         <input id="txtATD" class="wid_60px" type="text" /></th>
                     <th>
                         <input id="txtATA" class="wid_60px" type="text" /></th>
-                    <th>
-                        <input id="txtVia" class="wid_60px" type="text" />
-                    </th>
                     <th>
                         <input id="txtFPLVia" class="wid_60px" type="text" />
                     </th>
                     <th>
                         <input id="txtREMARK" class="wid_80px" type="text" /></th>
-                    <th>
-                        <input id="txtETD" class="wid_60px" type="text" /></th>
                     <th>
                         <input id="txtETA" class="wid_60px" type="text" /></th>
                     <th></th>
@@ -435,21 +461,19 @@
                     <th data-sort="1" onclick="sortOnclick(this);">OPER</th>
                     <th data-sort="1" onclick="sortOnclick(this);">FLIGHTDATE</th>
                     <th data-sort="1" onclick="sortOnclick(this);">CALLSIGN</th>
+                    <th data-sort="1" onclick="sortOnclick(this);">FROM</th>
+                    <th data-sort="1" onclick="sortOnclick(this);">TO</th>
+                    <th data-sort="1" onclick="sortOnclick(this);">VIA</th>
+                    <th data-sort="1" onclick="sortOnclick(this);">ETD</th>
                     <th data-sort="1" onclick="sortOnclick(this);">REGIS</th>
                     <th data-sort="1" onclick="sortOnclick(this);">R_CRAFT</th>
                     <th data-sort="1" onclick="sortOnclick(this);">F_CRAFT</th>
                     <th data-sort="1" onclick="sortOnclick(this);">PURPOSE</th>
                     <th data-sort="1" onclick="sortOnclick(this);">P_TYPE</th>
-                    <th data-sort="1" onclick="sortOnclick(this);">FROM_TO</th>
-                    <th data-sort="1" onclick="sortOnclick(this);">TO</th>
-
                     <th data-sort="1" onclick="sortOnclick(this);">ATD</th>
                     <th data-sort="1" onclick="sortOnclick(this);">ATA</th>
-
-                    <th data-sort="1" onclick="sortOnclick(this);">VIA</th>
                     <th data-sort="1" onclick="sortOnclick(this);">FPL_VIA</th>
                     <th data-sort="1" onclick="sortOnclick(this);">REMARK</th>
-                    <th data-sort="1" onclick="sortOnclick(this);">ETD</th>
                     <th data-sort="1" onclick="sortOnclick(this);">ETA</th>
                     <th data-sort="1" onclick="sortOnclick(this);">LASTUSER</th>
 
@@ -459,6 +483,40 @@
             <tbody></tbody>
         </table>
 
+    </div>
+    <div id="popMilitaryEdit" class="modal fade" role="dialog" tabindex="-1" aria-labelledby="militaryEditTitle">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Đóng"><span aria-hidden="true">&times;</span></button>
+                    <h4 id="militaryEditTitle" class="modal-title">Edit Flight</h4>
+                    <div class="modal-header-actions">
+                        <button type="button" id="btnSaveMilitaryEdit" class="btn btn-primary btn-sm" onclick="saveMilitaryEdit()"><i class="glyphicon glyphicon-floppy-disk"></i> Save and Close</button>
+                        <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">Cancel</button>
+                    </div>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-sm-4 form-group"><label class="control-label" for="editOper">OPER</label><input id="editOper" class="form-control" type="text" /></div>
+                        <div class="col-sm-3 form-group"><label class="control-label" for="editFlightDate">FLIGHTDATE</label><input id="editFlightDate" class="form-control" type="text" maxlength="10" placeholder="dd-MM-yyyy" /></div>
+                        <div class="col-sm-5 form-group"><label class="control-label" for="editCallsign">CALLSIGN</label><input id="editCallsign" class="form-control" type="text" maxlength="1000" /></div>
+                        <div class="col-sm-6 form-group"><label class="control-label" for="editFrom">FROM <span class="text-danger">*</span></label><textarea id="editFrom" class="form-control" maxlength="1000" rows="7" required="required"></textarea></div>
+                        <div class="col-sm-6 form-group"><label class="control-label" for="editTo">TO</label><textarea id="editTo" class="form-control" maxlength="1000" rows="7"></textarea></div>
+                        <div class="col-sm-6 form-group"><label class="control-label" for="editVia">Flight Level</label><input id="editVia" class="form-control" type="text" /></div>
+                        <div class="col-sm-6 form-group"><label class="control-label" for="editEtd">ETD</label><input id="editEtd" class="form-control" type="text" maxlength="6" /></div>
+                        <div class="col-sm-4 form-group military-edit-hidden"><input id="editRegis" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-edit-hidden"><input id="editRCraft" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-edit-hidden"><input id="editFCraft" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-edit-hidden"><input id="editPurpose" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-edit-hidden"><input id="editPType" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-edit-hidden"><input id="editAtd" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-edit-hidden"><input id="editAta" class="form-control" type="text" /></div>
+                        <div class="col-sm-4 form-group military-edit-hidden"><input id="editFplVia" class="form-control" type="text" /></div>
+                        <div class="col-sm-12 form-group"><label class="control-label" for="editRemark">REMARK</label><input id="editRemark" class="form-control" type="text" /></div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
     <br />
     <asp:HiddenField ID="hfGridHtml" runat="server" />
@@ -497,6 +555,8 @@
             if (data.ListValue == null) return '';
 	        
             $.each(data.ListValue, function (a, b) {
+                var deleteAction = "<a href=\"#\" class=\"military-delete-action\" data-toggle=\"tooltip\" title=\"Xóa chuyến bay\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + "); return false;\"><i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\"></i></a>";
+                var editAction = "<a href=\"#\" data-toggle=\"tooltip\" title=\"Sửa chuyến bay\" onclick=\"editMilitaryAppFlight(this); return false;\"><i class=\"ace-icon fa fa-pencil bigger-130\"></i></a>";
                  
                 kq += "<tr id='" + b.FLIGHT_ID + "' data-isUpdate='false' onmouseover='rowId=" + b.FLIGHT_ID + ";' onmouseout='rowId=0;'>"
 
@@ -505,7 +565,11 @@
                         + "<td><input type=\"checkbox\" id='chk_" + b.CALLSIGN + "' /></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtOper" + a + "' data-oldValue='" + returnEmpty(b.OPER) + "' value='" + returnEmpty(b.OPER) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' data-minlenght='1' maxlength=\"10\" class='sInput' id='txtFLIGHTDATE" + a + "' data-oldValue='" + new Date(b.FLIGHTDATE).format('dd-mm-yyyy') + "' value='" + new Date(b.FLIGHTDATE).format('dd-mm-yyyy') + "' onblur='checkIsUpdate(this)' /></td>"
-                        + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='8' class='sInput' id='txtCALLSIGN" + a + "' data-oldValue='" + returnEmpty(b.CALLSIGN) + "' value='" + returnEmpty(b.CALLSIGN) + "' onblur='checkIsUpdate(this)' /></td>"
+                        + "<td><input type='text' data-control='_updateAll' data-minlenght='2' maxlength='1000' class='sInput' id='txtCALLSIGN" + a + "' data-oldValue='" + returnEmpty(b.CALLSIGN) + "' value='" + returnEmpty(b.CALLSIGN) + "' onblur='checkIsUpdate(this)' /></td>"
+                        + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' id='txtFROM_AIRP" + a + "' data-oldValue='" + returnEmpty(b.FROM_AIRP) + "' value='" + returnEmpty(b.FROM_AIRP) + "' onblur='checkIsUpdate(this)' /></td>"
+                        + "<td><textarea data-control='_updateAll' class='sInput' id='txtTO_AIRP" + a + "' maxlength='1000' data-oldValue='" + returnEmpty(b.TO_AIRP) + "' onblur='checkIsUpdate(this)'>" + returnEmpty(b.TO_AIRP) + "</textarea></td>"
+                        + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtVIA" + a + "' data-oldValue='" + returnEmpty(b.VIA) + "' value='" + returnEmpty(b.VIA) + "' onblur='checkIsUpdate(this)'/></td>"
+                        + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtETD" + a + "' data-oldValue='" + returnEmpty(b.ETD) + "' value='" + returnEmpty(b.ETD) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtRegis" + a + "' data-oldValue='" + returnEmpty(b.REGIS) + "' value='" + returnEmpty(b.REGIS) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtRCRAFT" + a + "' data-oldValue='" + returnEmpty(b.RCRAFT) + "' value='" + returnEmpty(b.RCRAFT) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtFCRAFT" + a + "' data-oldValue='" + returnEmpty(b.FCRAFT) + "' value='" + returnEmpty(b.FCRAFT) + "' onblur='checkIsUpdate(this)'/></td>"
@@ -513,22 +577,19 @@
 
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtP_TYPE" + a + "' data-oldValue='" + returnEmpty(b.P_TYPE) + "' value='" + returnEmpty(b.P_TYPE) + "' onblur='checkIsUpdate(this)'/></td>"
 
-                        + "<td><input type='text' data-control='_updateAll' data-minlenght='2' class='sInput' id='txtFROM_AIRP" + a + "' data-oldValue='" + returnEmpty(b.FROM_AIRP) + "' value='" + returnEmpty(b.FROM_AIRP) + "' onblur='checkIsUpdate(this)' /></td>"
-                        + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtTO_AIRP" + a + "' data-oldValue='" + returnEmpty(b.TO_AIRP) + "' value='" + returnEmpty(b.TO_AIRP) + "' onblur='checkIsUpdate(this)'/></td>"
-                       + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtATD" + a + "' data-oldValue='" + returnEmpty(b.ATD) + "'  value='" + returnEmpty(b.ATD) + "' onblur='checkIsUpdate(this)'/></td>"
+                        + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtATD" + a + "' data-oldValue='" + returnEmpty(b.ATD) + "'  value='" + returnEmpty(b.ATD) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtATA" + a + "' data-oldValue='" + returnEmpty(b.ATA) + "'  value='" + returnEmpty(b.ATA) + "' onblur='checkIsUpdate(this)'/></td>"
-                        + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtVIA" + a + "' data-oldValue='" + returnEmpty(b.VIA) + "' value='" + returnEmpty(b.VIA) + "' onblur='checkIsUpdate(this)'/></td>"
-                         + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtFPLVIA" + a + "' data-oldValue='" + returnEmpty(b.FPLVIA) + "' value='" + returnEmpty(b.FPLVIA) + "' onblur='checkIsUpdate(this)'/></td>"
+                        + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtFPLVIA" + a + "' data-oldValue='" + returnEmpty(b.FPLVIA) + "' value='" + returnEmpty(b.FPLVIA) + "' onblur='checkIsUpdate(this)'/></td>"
 
                         + "<td><input type='text' data-control='_updateAll' class='sInput' id='txtREMARK" + a + "'  data-oldValue='" + returnEmpty(b.REMARK) + "' value='" + returnEmpty(b.REMARK) + "' onblur='checkIsUpdate(this)' data-toggle='tooltip' data-placement='top' title ='" + returnEmpty(b.REMARK) + "'/></td>"
-                        + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtETD" + a + "' data-oldValue='" + returnEmpty(b.ETD) + "'  value='" + returnEmpty(b.ETD) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtETA" + a + "' data-oldValue='" + returnEmpty(b.ETA) + "'  value='" + returnEmpty(b.ETA) + "' onblur='checkIsUpdate(this)'/></td>"
                         + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtLastUser" + a + "' data-oldValue='" + returnEmpty(b.USERCREATE) + "'  value='" + returnEmpty(b.USERCREATE) + "' onblur='checkIsUpdate(this)'/></td>"
 
                         + "<td style=\"white-space: nowrap;\">"
                         + "<div class=\"action-buttons\">"
-                        + "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + ");\"></i>"
-                       
+                        + editAction
+                        + deleteAction
+                        + "</div>"
                         + "</td>"
                         + "</tr>";
                 stt++;
@@ -1052,7 +1113,33 @@
             $('#btnExportQsMessage').prop('disabled', false);
         }
 
+        function getQsExportErrorText(response) {
+            var message = response && (
+                response.Message || response.message || response.ExceptionMessage
+                || response.exceptionMessage || response.ErrorMessage || response.error
+            );
+            if (!message && response && response.ListValue != null
+                && String(response.ListValue) !== '-1') {
+                message = response.ListValue;
+            }
+            return message ? ' Chi tiết: ' + String(message).substring(0, 500) : '';
+        }
+
         function btnExportQsMessage_OnClick() {
+            var selectedFlightIds = $('#tblSource tbody input[type="checkbox"]:checked')
+                .map(function () {
+                    return $(this).closest('tr').attr('id');
+                })
+                .get()
+                .filter(function (id) {
+                    return /^\d+$/.test(id || '');
+                });
+
+            if (selectedFlightIds.length === 0) {
+                alert('Vui lòng chọn ít nhất một chuyến bay để Export Message.');
+                return;
+            }
+
             if (!syncMilitarySearchDates(true)) return;
             var startDateIso = militaryDateToIso($('#txtFromDatePicker').val());
             var finishDateIso = militaryDateToIso($('#txtToDatePicker').val());
@@ -1061,7 +1148,7 @@
             var finishDate = militaryDateToDisplay(finishDateIso);
 
             if (!confirm(
-                'Export các chuyến ĐÃ ACCEPTED từ '
+                'Export ' + selectedFlightIds.length + ' chuyến bay đã chọn từ '
                 + startDate + ' đến ' + finishDate
                 + ' thành QS MESSAGE?'
             )) {
@@ -1081,16 +1168,19 @@
                 data: JSON.stringify({
                     P_STARTDATE: startDate,
                     P_FINISHDATE: finishDate,
+                    P_FLIGHTIDS: selectedFlightIds.join(','),
                     P_USER: '<%= _user.UserName.ToString()%>'
                 })
             }).done(function (data) {
-                var exportedFlights = data && data.Code === '00'
+                var responseCode = data == null || data.Code == null ? '' : String(data.Code);
+                var isSuccess = responseCode === '00' || responseCode === '0';
+                var exportedFlights = isSuccess
                     ? parseInt(data.ListValue, 10)
                     : -1;
 
                 if (isNaN(exportedFlights) || exportedFlights < 0) {
                     console.error('[EXPORT_QS_PLAN_MESSAGE] Response:', data);
-                    alert('Export QS MESSAGE không thành công. Vui lòng xem Console.');
+                    alert('Export QS MESSAGE không thành công.' + getQsExportErrorText(data));
                     return;
                 }
 
@@ -1108,7 +1198,12 @@
                         responseText: xhr.responseText
                     }
                 );
-                alert('Không thể Export QS MESSAGE. Vui lòng xem Console.');
+                var responseError = xhr.responseJSON || {};
+                var detail = getQsExportErrorText(responseError);
+                if (!detail && xhr.responseText) {
+                    detail = ' Chi tiết: ' + String(xhr.responseText).substring(0, 500);
+                }
+                alert('Không thể Export QS MESSAGE.' + detail);
             }).always(function () {
                 updateQsExportButtonState();
             });
@@ -2139,6 +2234,127 @@
         $('#txtDATE_OLD').multiDate();
         $('#txtFLIGHTDATE').multiDate();
         $('#btnMove').attr('disabled', 'disabled');
+    </script>
+    <script>
+        var militaryAppEditFields = {
+            txtOper: '#editOper', txtFLIGHTDATE: '#editFlightDate', txtCALLSIGN: '#editCallsign',
+            txtRegis: '#editRegis', txtRcraf: '#editRCraft', txtFcraf: '#editFCraft',
+            txtPurpose: '#editPurpose', txtP_TYPE: '#editPType', txtFROM_AIRP: '#editFrom',
+            txtTO_AIRP: '#editTo', txtATD: '#editAtd', txtATA: '#editAta', txtVia: '#editVia',
+            txtFPLVia: '#editFplVia', txtREMARK: '#editRemark', txtETD: '#editEtd'
+        };
+
+        function militaryAppRowControl($row, inputPrefix) {
+            var $control = $row.find('[id^="' + inputPrefix + '"]');
+            if ($control.length) return $control;
+
+            var aliases = { txtRcraf: 'txtRCRAFT', txtFcraf: 'txtFCRAFT', txtFPLVia: 'txtFPLVIA', txtVia: 'txtVIA' };
+            return aliases[inputPrefix]
+                ? $row.find('[id^="' + aliases[inputPrefix] + '"]')
+                : $control;
+        }
+
+        function editMilitaryAppFlight(element) {
+            var $row = $(element).closest('tr');
+            var $modal = $('#popMilitaryEdit');
+            if (!$modal.parent().is('body')) $modal.appendTo(document.body);
+
+            $modal.find('input, textarea').val('');
+            $.each(militaryAppEditFields, function (inputPrefix, modalField) {
+                $(modalField).val(militaryAppRowControl($row, inputPrefix).val());
+            });
+            $modal.data('editRow', $row);
+            $modal.off('shown.bs.modal.militaryEdit hidden.bs.modal.militaryEdit')
+                .on('shown.bs.modal.militaryEdit', function () {
+                    $('.modal-backdrop').last().addClass('military-edit-backdrop');
+                })
+                .on('hidden.bs.modal.militaryEdit', function () {
+                    $('.modal-backdrop.military-edit-backdrop').removeClass('military-edit-backdrop');
+                    $modal.removeData('editRow');
+                });
+            $modal.modal({ backdrop: true, keyboard: true, show: true });
+        }
+
+        function saveMilitaryEdit() {
+            var $modal = $('#popMilitaryEdit');
+            var $row = $modal.data('editRow');
+            if (!$row || !$row.length) {
+                alert('Không xác định được chuyến bay cần cập nhật.');
+                return;
+            }
+
+            var flightDate = $.trim($('#editFlightDate').val());
+            if (!/^\d{2}-\d{2}-\d{4}$/.test(flightDate)) {
+                alert('FLIGHTDATE phải theo định dạng dd-MM-yyyy.');
+                $('#editFlightDate').focus();
+                return;
+            }
+
+            var requiredFields = [
+                { selector: '#editCallsign', name: 'CALLSIGN' },
+                { selector: '#editFrom', name: 'FROM' },
+                { selector: '#editEtd', name: 'ETD' }
+            ];
+            for (var i = 0; i < requiredFields.length; i++) {
+                if (!$.trim($(requiredFields[i].selector).val())) {
+                    alert(requiredFields[i].name + ' không được để trống.');
+                    $(requiredFields[i].selector).focus();
+                    return;
+                }
+            }
+
+            var payload = {
+                P_FLIGHT_ID: $row.attr('id'),
+                P_FLIGHTDATE: flightDate.replace(/^(\d{2})\-(\d{2})\-(\d{4})$/, '$3/$2/$1'),
+                P_OPER: $.trim($('#editOper').val()),
+                P_CALLSIGN: $.trim($('#editCallsign').val()),
+                P_REGIS: $.trim($('#editRegis').val()),
+                P_RCRAFT: $.trim($('#editRCraft').val()),
+                P_FCRAFT: $.trim($('#editFCraft').val()),
+                P_PURPOSE: $.trim($('#editPurpose').val()),
+                P_PTYPE: $.trim($('#editPType').val()),
+                P_FROM_AIRP: $.trim($('#editFrom').val()),
+                P_TO_AIRP: $.trim($('#editTo').val()),
+                P_ATD: $.trim($('#editAtd').val()),
+                P_ATA: $.trim($('#editAta').val()),
+                P_VIA: $.trim($('#editVia').val()),
+                P_FPLVIA: $.trim($('#editFplVia').val()),
+                P_ETD: $.trim($('#editEtd').val()),
+                P_ETA: militaryAppRowControl($row, 'txtETA').val() || '',
+                P_USERCREATE: '<%= _user.UserName.ToString()%>',
+                P_DATECREATE: new Date().toLocaleString(),
+                P_REMARK: $.trim($('#editRemark').val())
+            };
+            var $saveButton = $('#btnSaveMilitaryEdit').prop('disabled', true);
+
+            $.ajax({
+                method: 'PUT',
+                url: urlApi + 'api/ApiExtension/ExcuteReturnInt?packageName=A_TEST_SEARCH&storeName=sp_UpdateFinishedFlight',
+                contentType: 'application/json; charset=utf-8',
+                dataType: 'json',
+                data: JSON.stringify(payload)
+            }).done(function (result) {
+                var returnValue = result && result.ListValue;
+                var succeeded = result && String(result.Code) === '00' && String(returnValue) !== '-1';
+                if (!succeeded) {
+                    var errorMessage = result && (result.Message || result.ErrorMessage || result.ExceptionMessage);
+                    if (!errorMessage && returnValue !== undefined && returnValue !== null) {
+                        errorMessage = 'Mã kết quả: ' + returnValue;
+                    }
+                    alert('Không thể cập nhật chuyến bay. ' + (errorMessage || 'Vui lòng kiểm tra dữ liệu và thử lại.'));
+                    return;
+                }
+
+                $modal.modal('hide');
+                alert('Đã cập nhật chuyến bay.');
+                btnSearch_OnClick();
+            }).fail(function (xhr) {
+                var message = xhr.responseJSON && (xhr.responseJSON.Message || xhr.responseJSON.ExceptionMessage);
+                alert('Không thể cập nhật chuyến bay. ' + (message || xhr.statusText || 'Lỗi kết nối máy chủ.'));
+            }).always(function () {
+                $saveButton.prop('disabled', false);
+            });
+        }
     </script>
     <script>
         function AddNews() {

@@ -52,8 +52,9 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
       background: #f3f9fd;
     }
 
-    #tblSearch .search-extension-time-input {
-      width: 70px;
+    #tblSearch .search-extension-time-range-input {
+      box-sizing: border-box;
+      width: 104px;
     }
 
     #tblSearch .search-extension-via-input {
@@ -202,8 +203,8 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
       <td>CRAFT</td>
       <td>VIA</td>
       <td>FLIGHT DATE TỪ - ĐẾN</td>
-      <td>TỪ GIỜ ETD</td>
-      <td>ĐẾN GIỜ ETD</td>
+      <td>ETD</td>
+      <td>ETA</td>
       <td>FLIGHT TYPE</td>
       <td>TYPE</td>
       <td>PURPOSE</td>
@@ -240,24 +241,26 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
       </td>
       <td>
         <input
-          id="sFromEtd"
-          class="search-extension-time-input"
+          id="sEtdRange"
+          class="search-extension-time-range-input"
           type="text"
-          inputmode="numeric"
-          maxlength="5"
-          placeholder="00:00"
+          inputmode="text"
+          maxlength="11"
+          placeholder="0800 0900"
           autocomplete="off"
+          title="Nhập từ giờ đến giờ ETD, ví dụ 0800 0900"
         />
       </td>
       <td>
         <input
-          id="sToEtd"
-          class="search-extension-time-input"
+          id="sEtaRange"
+          class="search-extension-time-range-input"
           type="text"
-          inputmode="numeric"
-          maxlength="5"
-          placeholder="23:59"
+          inputmode="text"
+          maxlength="11"
+          placeholder="0800 0900"
           autocomplete="off"
+          title="Nhập từ giờ đến giờ ETA, ví dụ 0800 0900"
         />
       </td>
       <td>
@@ -324,6 +327,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
             <th class="search-extension-col-airport">From</th>
             <th class="search-extension-col-airport">To</th>
             <th class="search-extension-col-etd">Etd</th>
+            <th class="search-extension-col-etd">Eta</th>
             <th class="search-extension-col-type">Type</th>
             <th>Flight type</th>
             <th>Oper</th>
@@ -353,7 +357,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
   <script src="../Scripts/CustomPaging.js"></script>
   <script>
            function btnSearchExtension_Click() {
-               if (!validateSearchExtensionEtdRange() || !validateSearchExtensionFlightDateRange()) return;
+               if (!validateSearchExtensionTimeRanges() || !validateSearchExtensionFlightDateRange()) return;
                $('#tblSource').attr('data-pageindex', '1');
                $('#tblSource').attr('data-total', 0);
                LoadDataBySearch();
@@ -408,6 +412,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                        + "<td class='search-extension-col-airport'>" + returnEmpty(b.FROM_AIRP) + "</td>"
                        + "<td class='search-extension-col-airport'>" + returnEmpty(b.TO_AIRP) + "</td>"
                        + "<td class='search-extension-col-etd'>" + returnEmpty(b.ETD) + "</td>"
+                       + "<td class='search-extension-col-etd'>" + returnEmpty(b.ETA) + "</td>"
                        + "<td class='search-extension-col-type'>" + returnEmpty(b.PERMTYPE) + "</td>"
                        + "<td>" + returnEmpty(b.FTYPE) + "</td>"
                        + "<td>" + returnEmpty(b.OPER_ID) + "</td>"
@@ -428,6 +433,8 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
            function getObjectSearch() {
                if ($('#tblSource').attr('data-pageSize') == null) $('#tblSource').attr('data-pageSize', 500);
                if ($('#tblSource').attr('data-pageIndex') == null) $('#tblSource').attr('data-pageIndex', 1);
+               var etdRange = parseSearchExtensionTimeRange($('#sEtdRange').val());
+               var etaRange = parseSearchExtensionTimeRange($('#sEtaRange').val());
                return {
                    FlightNbr: $.trim($('#sCallSign').val()),
                    FromAirp: $.trim($('#sFrom_Airp').val()),
@@ -436,8 +443,10 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                    Via: $.trim($('#sVia').val()),
                    FromFlightDate: $.trim($('#sFromFlightDate').val()),
                    ToFlightDate: $.trim($('#sToFlightDate').val()),
-                   FromEtd: $.trim($('#sFromEtd').val()),
-                   ToEtd: $.trim($('#sToEtd').val()),
+                   FromEtd: etdRange ? etdRange.from : '',
+                   ToEtd: etdRange ? etdRange.to : '',
+                   FromEta: etaRange ? etaRange.from : '',
+                   ToEta: etaRange ? etaRange.to : '',
                    FlightType: $.trim($('#sFlightType').val()),
                    PermType: $.trim($('#sPermType').val()),
                    Purpose: $.trim($('#sPurpose').val()),
@@ -456,19 +465,12 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                $('#sCraft').val('');
                $('#sVia').val('');
                $('#sFromFlightDate, #sToFlightDate').val('');
-               $('#sFromEtd').val('');
-               $('#sToEtd').val('');
+               $('#sEtdRange').val('');
+               $('#sEtaRange').val('');
                $('#sFlightType').val('');
                $('#sPermType').val('');
                $('#sPurpose').val('');
                $('#sRemark').val('');
-           }
-
-           function formatSearchExtensionTimeInput(input) {
-               var digits = (input.value || '').replace(/\D/g, '').slice(0, 4);
-               input.value = digits.length > 2
-                   ? digits.slice(0, 2) + ':' + digits.slice(2)
-                   : digits;
            }
 
            function formatSearchExtensionDateInput(input) {
@@ -478,31 +480,42 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                    : (digits.length > 2 ? digits.slice(0, 2) + '-' + digits.slice(2) : digits);
            }
 
-           function isValidSearchExtensionTime(value) {
-               return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+           function normalizeSearchExtensionTimeToken(value) {
+               var digits = String(value || '').replace(/:/g, '');
+               if (!/^\d{4}$/.test(digits)) return null;
+               var hour = parseInt(digits.slice(0, 2), 10);
+               var minute = parseInt(digits.slice(2), 10);
+               return hour <= 23 && minute <= 59 ? digits : null;
            }
 
-           function validateSearchExtensionEtdRange() {
-               var fromInput = document.getElementById('sFromEtd');
-               var toInput = document.getElementById('sToEtd');
-               var fromValue = $.trim(fromInput.value);
-               var toValue = $.trim(toInput.value);
+           function parseSearchExtensionTimeRange(value) {
+               var raw = $.trim(value || '');
+               if (!raw) return { from: '', to: '', display: '' };
+               var parts = raw.replace(/[;,\-]+/g, ' ').split(/\s+/);
+               if (parts.length < 1 || parts.length > 2) return null;
+               var from = normalizeSearchExtensionTimeToken(parts[0]);
+               var to = normalizeSearchExtensionTimeToken(parts.length === 2 ? parts[1] : parts[0]);
+               if (!from || !to || from > to) return null;
+               return { from: from, to: to, display: from + ' ' + to };
+           }
 
-               if ((fromValue && !isValidSearchExtensionTime(fromValue))
-                   || (toValue && !isValidSearchExtensionTime(toValue))) {
-                   alert('Khung giờ ETD phải đúng định dạng 24h HH:mm, từ 00:00 đến 23:59. Có thể để trống nếu không lọc theo giờ.');
-                   (fromValue && !isValidSearchExtensionTime(fromValue) ? fromInput : toInput).focus();
+           function validateSearchExtensionTimeRange(inputId, label) {
+               var input = document.getElementById(inputId);
+               var raw = $.trim(input.value);
+               if (!raw) return true;
+               var range = parseSearchExtensionTimeRange(raw);
+               if (!range) {
+                   alert('Khung giờ ' + label + ' phải có dạng 0800 0900 hoặc 08:00 09:00; từ giờ không được lớn hơn đến giờ.');
+                   input.focus();
                    return false;
                }
-
-               if ((fromValue || toValue)
-                   && (fromValue || '00:00') > (toValue || '23:59')) {
-                   alert('Từ giờ ETD không được lớn hơn Đến giờ ETD.');
-                   fromInput.focus();
-                   return false;
-               }
-
+               input.value = range.display;
                return true;
+           }
+
+           function validateSearchExtensionTimeRanges() {
+               return validateSearchExtensionTimeRange('sEtdRange', 'ETD')
+                   && validateSearchExtensionTimeRange('sEtaRange', 'ETA');
            }
 
            function parseSearchExtensionDate(value) {
@@ -538,7 +551,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
            }
 
            function btnExportSearchExten_Click() {
-               if (!validateSearchExtensionEtdRange() || !validateSearchExtensionFlightDateRange()) return;
+               if (!validateSearchExtensionTimeRanges() || !validateSearchExtensionFlightDateRange()) return;
                var request = getObjectSearch();
                var pageSize = 1000;
                var pageIndex = 0;
@@ -584,15 +597,20 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
 
            function exportSearchExtensionExcel(items) {
                var headers = ['NO', 'PERMISSION NUMBER', 'PERMISSION DATE', 'DAILY', 'VALID HOURS', 'VALID DATE',
-                   'CALLSIGN', 'FROM', 'TO', 'ETD', 'TYPE', 'FLIGHT TYPE', 'OPER', 'PURPOSE', 'CRAFT', 'VIA', 'REMARK'];
+                    'CALLSIGN', 'FROM', 'TO', 'ETD', 'ETA', 'TYPE', 'FLIGHT TYPE', 'OPER', 'PURPOSE', 'CRAFT', 'VIA', 'REMARK'];
                var keys = ['RNUM', 'PERMNBR_ID', 'PERMDATE', 'DAYLY', 'VALIDDATE', 'VALIDDATEPER',
-                   'FLIGHTNBR', 'FROM_AIRP', 'TO_AIRP', 'ETD', 'PERMTYPE', 'FTYPE', 'OPER_ID', 'PURPOSE_ID', 'CRAFT', 'VIA', 'REMARK'];
-               var html = '<html><head><meta charset="utf-8"></head><body><table border="1"><thead><tr>';
+                    'FLIGHTNBR', 'FROM_AIRP', 'TO_AIRP', 'ETD', 'ETA', 'PERMTYPE', 'FTYPE', 'OPER_ID', 'PURPOSE_ID', 'CRAFT', 'VIA', 'REMARK'];
+               var html = '<html><head><meta charset="utf-8">'
+                    + '<style>.excel-time-text { mso-number-format:"\\@"; }</style>'
+                    + '</head><body><table border="1"><thead><tr>';
                $.each(headers, function (_, header) { html += '<th>' + escapeExcelCell(header) + '</th>'; });
                html += '</tr></thead><tbody>';
                $.each(items, function (_, item) {
                    html += '<tr>';
-                   $.each(keys, function (_, key) { html += '<td>' + escapeExcelCell(item[key]) + '</td>'; });
+                   $.each(keys, function (_, key) {
+                       var cssClass = key === 'ETD' || key === 'ETA' ? ' class="excel-time-text"' : '';
+                       html += '<td' + cssClass + '>' + escapeExcelCell(item[key]) + '</td>';
+                   });
                    html += '</tr>';
                });
                html += '</tbody></table></body></html>';
@@ -694,8 +712,9 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
 
            $(document).ready(function () {
                initializeSearchExtensionScrollControls();
-               $('#sFromEtd, #sToEtd').on('input', function () {
-                   formatSearchExtensionTimeInput(this);
+               $('#sEtdRange, #sEtaRange').on('blur', function () {
+                   var range = parseSearchExtensionTimeRange(this.value);
+                   if (range) this.value = range.display;
                });
            });
 

@@ -126,11 +126,12 @@
             placeholder="select date" />
 
         <select id="ddlMien" class="disabled" runat="server" style="width: 160px;">
-            <option value="1">Miền Bắc</option>
-            <option value="2">Miền Trung</option>
-            <option value="3">Miền Nam</option>
-            <option value="4">Tổng Hợp Ba Miền</option>
+            <option value="1">MB - Miền Bắc</option>
+            <option value="2">MT - Miền Trung</option>
+            <option value="3">MN - Miền Nam</option>
+            <option value="4">All - Tất cả ba miền</option>
         </select>
+        <asp:CheckBoxList ID="cblHang" runat="server" RepeatDirection="Horizontal" RepeatLayout="Flow" CssClass="domestic-carriers" />
         <asp:Button ID="btnSearch" runat="server" class="btn btn-sm btn-primary" Style="width: 100px" Text="Search" OnClick="btnSearch_Click" />
         <asp:Button ID="btnExport" class="btn btn-sm btn-primary" runat="server" Style="width: 135px" Text="Export Excel" OnClick="btnExport_Click" />
         <asp:Button ID="btnExportWord" class="btn btn-sm btn-primary" runat="server" Style="width: 135px" Text="Export Word" OnClick="btnExportWord_Click" />

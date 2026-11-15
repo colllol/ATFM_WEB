@@ -121,7 +121,12 @@ namespace prjApplication.RpDHB
             _slqt7 = GetValue("HAI", _dt2);
             int _sltotal9 = Int32.Parse(_slqn7) + Int32.Parse(_slqt7);
 
-            int _total = _sltotal1+ _sltotal2+ _sltotal3+ _sltotal4+ _sltotal5+ _sltotal6+ _sltotal7+ _sltotal8+ _sltotal9 + Int32.Parse(_totalQT);
+            string _slspqqn = GetValue("SPQ", _dt1); string _slspqqt = GetValue("SPQ", _dt2);
+            int _sltotalSPQ = Int32.Parse(_slspqqn) + Int32.Parse(_slspqqt);
+            string _slsavn = GetValue("SAV", _dt1); string _slsavt = GetValue("SAV", _dt2);
+            int _sltotalSAV = Int32.Parse(_slsavn) + Int32.Parse(_slsavt);
+
+            int _total = _sltotal1+ _sltotal2+ _sltotal3+ _sltotal4+ _sltotal5+ _sltotal6+ _sltotal7+ _sltotal8+ _sltotal9 + _sltotalSPQ + _sltotalSAV + Int32.Parse(_totalQT);
 
             string _htmlContent = "";
             _htmlContent += "<div id = \"content\">";
@@ -159,7 +164,7 @@ namespace prjApplication.RpDHB
             _htmlContent += "<td class='tg-de2y'style='text-align:center'><b>" + _totalQT + "</b></td>";
             _htmlContent += "</tr>";
             _htmlContent += "<tr>";
-            _htmlContent += "<td class='tg-de2y' rowspan='9'></td>";
+            _htmlContent += "<td class='tg-de2y' rowspan='11'></td>";
             _htmlContent += "<td class='tg-de2y'>BAV</td>";
             _htmlContent += "<td class='tg-de2y' style='text-align:center'>" + _slbavqn + "</td>";
             _htmlContent += "<td class='tg-de2y' style='text-align:center'>" + _slbavqt + "</td>";
@@ -222,6 +227,21 @@ namespace prjApplication.RpDHB
             _htmlContent += "<td class='tg-de2y' style='text-align:center'>" + _slqt7 + "</td>";
             _htmlContent += "<td class='tg-de2y'></td>";
             _htmlContent += "<td class='tg-de2y' style='text-align:center'><b>" + _sltotal9+ "</b></td>";
+            _htmlContent += "</tr>";
+
+            _htmlContent += "<tr>";
+            _htmlContent += "<td class='tg-de2y'>SPQ</td>";
+            _htmlContent += "<td class='tg-de2y' style='text-align:center'>" + _slspqqn + "</td>";
+            _htmlContent += "<td class='tg-de2y' style='text-align:center'>" + _slspqqt + "</td>";
+            _htmlContent += "<td class='tg-de2y'></td>";
+            _htmlContent += "<td class='tg-de2y' style='text-align:center'><b>" + _sltotalSPQ + "</b></td>";
+            _htmlContent += "</tr>";
+            _htmlContent += "<tr>";
+            _htmlContent += "<td class='tg-de2y'>SAV</td>";
+            _htmlContent += "<td class='tg-de2y' style='text-align:center'>" + _slsavn + "</td>";
+            _htmlContent += "<td class='tg-de2y' style='text-align:center'>" + _slsavt + "</td>";
+            _htmlContent += "<td class='tg-de2y'></td>";
+            _htmlContent += "<td class='tg-de2y' style='text-align:center'><b>" + _sltotalSAV + "</b></td>";
             _htmlContent += "</tr>";
 
             _htmlContent += "<tr>";

@@ -457,6 +457,9 @@ namespace prjApplication.Permission
                         case "DELETE":
                             actionName = "Xóa";
                             break;
+                        case "ACCEPTED":
+                            actionName = "Accepted";
+                            break;
                         default:
                             actionName = "Cập nhật";
                             break;
@@ -691,11 +694,11 @@ namespace prjApplication.Permission
 
         protected void lnkDelete_Click(object sender, EventArgs e)
         {
-            if (!IsAdminUser || !_Role.R_Del)
-            {
-                this.AlertMessage("Only admin can delete permission!");
-                return;
-            }
+            //if (!IsAdminUser || !_Role.R_Del)
+           // {
+                //this.AlertMessage("Only admin can delete permission!");
+                //return;
+           // }
 
             var ax = new PermMasterNoDAL().DeleteObject(((LinkButton)sender).Attributes["data-id"].ToString());
             if (ax)

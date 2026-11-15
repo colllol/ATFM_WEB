@@ -30,6 +30,7 @@
             <asp:LinkButton ID="btnKQ3" runat="server" CssClass="slot-kq-btn slot-kq-btn--3" CommandArgument="KQ3" OnCommand="Kq_Command" Text="KQ3 (0)" ToolTip="Kế hoạch hãng không có đồng thời SLOT và Phép bay" />
             <asp:LinkButton ID="btnKQ4" runat="server" CssClass="slot-kq-btn slot-kq-btn--4" CommandArgument="KQ4" OnCommand="Kq_Command" Text="KQ4 (0)" ToolTip="Có SLOT và Phép bay nhưng không có Kế hoạch hãng" />
             <asp:Button ID="btnExport" runat="server" CssClass="slot-export-btn" Text="↓ Xuất Excel" OnClick="btnExport_Click" />
+            <asp:Button ID="btnExportAll" runat="server" CssClass="slot-export-btn" Text="EXPORT EXCEL ALL" OnClick="btnExportAll_Click" />
         </div>
     </section>
 

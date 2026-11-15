@@ -68,6 +68,7 @@
         <button id="btnSend" onclick="btnOnclick()" class="btn btn-primary btn-sm" type="button">Send</button>
         <button id="btnSendAll" onclick="btnOnclickAll()"  class="btn btn-primary btn-sm" type="button">Send All</button>
 		<button id="btnSendAMHS" onclick="btnOnAMHSclick()" class="btn btn-primary btn-sm" type="button">Send AMHS</button>
+		<button id="btnSendAllAMHS" onclick="btnOnAMHSclickAll()" class="btn btn-primary btn-sm" type="button">Send AMHS ALL</button>
 		<button id="btnExport" onclick="btnExportMess()" class="btn btn-primary btn-sm" type="button">Export</button>
     </div>
         <div class="row">
@@ -220,17 +221,45 @@
             GetArgWithPostBack(p_value + phanCachArg + 'btnGetAddredd', 'btnGetAddredd');
         }
         function btnOnclickAll() {
+            if (!validateSendAllInput('gửi tất cả điện văn')) return false;
 
-            if (confirm('Do you want confirm???')) {
-                var obj = {
-                    P_OT_CONT: $('#txtContent').val()
-                };
-
-                GetArgWithPostBack(partNo + phanCach + messType + phanCach + JSON.stringify(obj) + phanCachArg + 'btnSend_Onclick', 'btnSend_Onclick');
-            }
-            else {
+            if (!confirm('Bạn có chắc muốn gửi tất cả điện văn của sân bay ' + messType + '?')) {
                 return false;
             }
+
+            preloadImgAfterButton('btnSendAll', 'loaddingSendAll');
+            GetArgWithPostBack(
+                messType + phanCach + $('#txtAddress').val() + phanCach + $('#txtOrigin').val()
+                + phanCachArg + 'btnSendAll_Onclick',
+                'btnSendAll_Onclick');
+        }
+        function btnOnAMHSclickAll() {
+            if (!validateSendAllInput('gửi tất cả điện văn AMHS')) return false;
+
+            if (!confirm('Bạn có chắc muốn gửi tất cả điện văn của sân bay ' + messType + ' qua AMHS?')) {
+                return false;
+            }
+
+            preloadImgAfterButton('btnSendAllAMHS', 'loaddingSendAllAMHS');
+            GetArgWithPostBack(
+                messType + phanCach + $('#txtAddress').val() + phanCach + $('#txtOrigin').val()
+                + phanCachArg + 'btnSendAllAMHS_Onclick',
+                'btnSendAllAMHS_Onclick');
+        }
+        function validateSendAllInput(actionName) {
+            if (!messType || messType == ' ') {
+                alert('Vui lòng chọn sân bay trước khi ' + actionName + '.');
+                return false;
+            }
+            if ($.trim($('#txtAddress').val()) == '') {
+                alert('Vui lòng nhập địa chỉ nhận.');
+                return false;
+            }
+            if ($('#txtAddress').val().length >= 3800) {
+                alert('Address long >3800 ky tu!');
+                return false;
+            }
+            return true;
         }
         function btnOnAMHSclick() {
             if (partNo == ' ' || partNo == '' || !messType) {
@@ -300,6 +329,14 @@
                 alert(resulf);
             }
             else if (context == 'btnSendAMHS_Onclick') {
+                alert(resulf);
+            }
+            else if (context == 'btnSendAll_Onclick') {
+                unLoadingData('loaddingSendAll');
+                alert(resulf);
+            }
+            else if (context == 'btnSendAllAMHS_Onclick') {
+                unLoadingData('loaddingSendAllAMHS');
                 alert(resulf);
             }
             else if (context == 'RenderTopBarInfo') {

@@ -4,6 +4,7 @@ using prjComponents;
 using prjInfo;
 using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.Data;
 using System.IO;
 using System.Linq;
@@ -13,6 +14,7 @@ using System.Web;
 using System.Web.Script.Serialization;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+using Oracle.ManagedDataAccess.Client;
 
 namespace prjApplication.Permission
 {
@@ -30,17 +32,6 @@ namespace prjApplication.Permission
         }
         
         public string _phanCach = "::::";
-        protected bool CanDeletePermission
-        {
-            get
-            {
-                return _user != null
-                    && String.Equals((_user.UserName ?? String.Empty).Trim(), "admin", StringComparison.OrdinalIgnoreCase)
-                    && _Role != null
-                    && _Role.R_Del;
-            }
-        }
-
         public string _ObjRender
         {
             get
@@ -221,9 +212,43 @@ namespace prjApplication.Permission
         private string GetOneFlight(string ThamSo)
         {
             PermMasterNo obj = new PermMasterNoDAL().GetOneObject(ThamSo);
+            if (obj != null)
+                obj.ISACCEPT = GetPermNoAcceptedState(ThamSo);
             var ser = new JavaScriptSerializer();
             ser.RegisterConverters(new JavaScriptConverter[] { new DateTimeConverter() });
             return ser.Serialize(obj);
+        }
+
+        private static int? GetPermNoAcceptedState(string permId)
+        {
+            long parsedId;
+            if (!Int64.TryParse(permId, out parsedId) || parsedId <= 0)
+                return null;
+            ConnectionStringSettings setting = ConfigurationManager.ConnectionStrings["SlotsOracle"];
+            if (setting == null || String.IsNullOrWhiteSpace(setting.ConnectionString))
+                return null;
+
+            try
+            {
+                using (var connection = new OracleConnection(setting.ConnectionString))
+                using (var command = connection.CreateCommand())
+                {
+                    connection.Open();
+                    command.BindByName = true;
+                    command.CommandText = @"
+SELECT ISACCEPT
+  FROM T_PERMMASTER_NO
+ WHERE PERM_ID = :P_ID
+   AND ROWNUM = 1";
+                    command.Parameters.Add("P_ID", OracleDbType.Int64).Value = parsedId;
+                    object value = command.ExecuteScalar();
+                    return value == null || value == DBNull.Value ? (int?)null : Convert.ToInt32(value);
+                }
+            }
+            catch
+            {
+                return null;
+            }
         }
         private PermDetailNo_Search GetObjectDetail_Search()
         {
@@ -246,9 +271,55 @@ namespace prjApplication.Permission
         }
         protected void GetInfoByFirstLoad()
         {
-            string kq = GetOneFlight(Request.Params["ID"]==null?"0": Request.Params["ID"]);
+            string rawPermId = Request.Params["ID"];
+            long permId;
+            bool isApprovalPage = (Request.AppRelativeCurrentExecutionFilePath ?? Request.Path ?? String.Empty)
+                .EndsWith("Edit_PermNO4Mail.aspx", StringComparison.OrdinalIgnoreCase);
+            bool validPermId = Int64.TryParse(rawPermId, out permId) && permId > 0;
+
+            if (isApprovalPage && validPermId && PermissionExists(permId) == false)
+            {
+                string emailUrl = ResolveUrl("~/SLOTS/EmailReports.aspx");
+                string menuId = Request.QueryString["Menu_ID"];
+                if (!String.IsNullOrWhiteSpace(menuId))
+                    emailUrl += "?Menu_ID=" + HttpUtility.UrlEncode(menuId);
+                string safeUrl = HttpUtility.JavaScriptStringEncode(emailUrl);
+                this.ExcuteJavascript(
+                    "alert('Phép không tồn tại.'); window.location.replace('" + safeUrl + "');");
+                return;
+            }
+
+            string kq = GetOneFlight(validPermId ? permId.ToString() : "0");
             string safeJson = HttpUtility.JavaScriptStringEncode(kq, true);
             this.ExcuteJavascript($"ReadInfoPerm({safeJson});");
+        }
+
+        private static bool? PermissionExists(long permId)
+        {
+            ConnectionStringSettings setting = ConfigurationManager.ConnectionStrings["SlotsOracle"];
+            if (setting == null || String.IsNullOrWhiteSpace(setting.ConnectionString))
+                return null;
+
+            try
+            {
+                using (var connection = new OracleConnection(setting.ConnectionString))
+                using (var command = connection.CreateCommand())
+                {
+                    connection.Open();
+                    command.BindByName = true;
+                    command.CommandText = @"
+SELECT COUNT(*)
+  FROM T_PERMMASTER_NO
+ WHERE PERM_ID = :P_ID";
+                    command.Parameters.Add("P_ID", OracleDbType.Int64).Value = permId;
+                    return Convert.ToInt32(command.ExecuteScalar()) > 0;
+                }
+            }
+            catch
+            {
+                // Không kết luận phép không tồn tại khi kết nối Oracle đang lỗi.
+                return null;
+            }
         }
         private static void NormalizePermMasterNo(PermMasterNo obj)
         {
@@ -381,6 +452,9 @@ namespace prjApplication.Permission
         }
         private string mDeleteRowOnclick(string thamso)
         {
+            if (_Role == null || !_Role.R_Del)
+                return "You do not have delete permission!";
+
             bool kq = new PermDetailNoDAL().DeleteObject(thamso);
             string ax = kq.ToString() == true.ToString() ? "Delete sussess" : "Delete error";
             WriteLogHistory2Database.WriteHistory2Database(_user.UserID, _user.UserFullName, "[PermDetailNoDAL]", 0, $"[DeleteObject] [{ax}]", 0.0);
@@ -391,8 +465,8 @@ namespace prjApplication.Permission
 
         private string deletePermMaster(string permId)
         {
-            if (!CanDeletePermission)
-                return "Only admin can delete permission!";
+            if (_Role == null || !_Role.R_Del)
+                return "You do not have delete permission!";
 
             long parsedPermId;
             if (String.IsNullOrWhiteSpace(permId) || !long.TryParse(permId, out parsedPermId) || parsedPermId <= 0)

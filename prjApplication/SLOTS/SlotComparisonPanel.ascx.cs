@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -120,10 +122,56 @@ namespace prjApplication.SLOTS
             }
         }
 
+        protected void btnExportAll_Click(object sender, EventArgs e)
+        {
+            ClearMessages();
+            try
+            {
+                DateTime date = GetSelectedDate();
+                string selectedOper = ddlOper.SelectedValue;
+                List<string> operators;
+                if (string.Equals(selectedOper, "ALL", StringComparison.OrdinalIgnoreCase))
+                    operators = apiClient.GetComparisonBootstrap().Operators ?? new List<string>();
+                else
+                    operators = new List<string> { selectedOper };
+
+                using (var archiveStream = new MemoryStream())
+                {
+                    using (var archive = new ZipArchive(archiveStream, ZipArchiveMode.Create, true))
+                    {
+                        foreach (string oper in operators)
+                        {
+                            foreach (string resultType in new[] { "KQ1", "KQ2", "KQ3", "KQ4" })
+                            {
+                                IList<SlotComparisonRow> rows = GetAllApiResults(date, oper, resultType)
+                                    .Select(ToServiceRow).ToList();
+                                string fileName = string.Format("{0}/{1}_{2}.xls", MakeSafeFileName(oper), resultType,
+                                    date.ToString("ddMMyy", CultureInfo.InvariantCulture));
+                                ZipArchiveEntry entry = archive.CreateEntry(fileName, CompressionLevel.Optimal);
+                                using (Stream entryStream = entry.Open())
+                                using (var writer = new StreamWriter(entryStream, new UTF8Encoding(true)))
+                                    writer.Write(BuildExcelHtml(rows, date, oper, resultType));
+                            }
+                        }
+                    }
+                    Response.Clear();
+                    Response.Buffer = true;
+                    Response.ContentType = "application/zip";
+                    Response.AddHeader("Content-Disposition", "attachment;filename=SlotResults_" +
+                        date.ToString("ddMMyy", CultureInfo.InvariantCulture) + ".zip");
+                    Response.BinaryWrite(archiveStream.ToArray());
+                    Response.End();
+                }
+            }
+            catch (ThreadAbortException) { }
+            catch (Exception ex) { ShowError(ex); }
+        }
+
         private void ConfigureMode()
         {
             btnFilter.Visible = !IsComparisonMode;
             btnExport.Visible = !IsComparisonMode;
+            btnExportAll.Visible = !IsComparisonMode;
             litPageTitle.Text = IsComparisonMode ? "Đối chiếu SLOT – Phép bay – Kế hoạch hãng" : "Kết quả đối chiếu";
             litPageDescription.Text = IsComparisonMode
                 ? "Thực hiện KQ1–KQ4 từ T_SLOT_AERO, T_DAY_FLIGHTS và T_KHH; kết quả được lưu theo ngày và OPER."
@@ -206,17 +254,28 @@ namespace prjApplication.SLOTS
 
         private IList<SlotComparisonApiRow> GetAllApiResults(DateTime date)
         {
+            return GetAllApiResults(date, ddlOper.SelectedValue, CurrentResultType);
+        }
+
+        private IList<SlotComparisonApiRow> GetAllApiResults(DateTime date, string oper, string resultType)
+        {
             var rows = new List<SlotComparisonApiRow>();
             int page = 1;
             SlotComparisonApiResponse result;
             do
             {
                 result = apiClient.GetComparisonResults(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    ddlOper.SelectedValue, CurrentResultType, page, 8000);
+                    oper, resultType, page, 8000);
                 if (result.Rows != null) rows.AddRange(result.Rows);
                 page++;
             } while (page <= result.TotalPages);
             return rows;
+        }
+
+        private static string MakeSafeFileName(string value)
+        {
+            foreach (char invalid in Path.GetInvalidFileNameChars()) value = value.Replace(invalid, '_');
+            return value;
         }
 
         private static SlotComparisonRow ToServiceRow(SlotComparisonApiRow row)

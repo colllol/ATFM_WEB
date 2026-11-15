@@ -11,6 +11,7 @@ using System.Web.Script.Serialization;
 using System.Web.Script.Services;
 using System.Web.Services;
 using System.Web.UI;
+using Oracle.ManagedDataAccess.Client;
 using prjBusinessLogic;
 using prjInfo;
 
@@ -231,24 +232,32 @@ namespace prjApplication.SLOTS
                     };
                 }
 
+                long? targetMasterId = ParseNullableLong(FindProperty(payload, "targetMasterId"));
+                string normalizedPermitId = Convert.ToString(FindProperty(payload, "normalizedPermitId"));
                 PermMasterSc permission = new PermMasterScDAL().GetOneObject(targetPermId.ToString());
-                if (permission != null && permission.PERM_ID > 0)
-                    return BuildPermissionResult(targetPermId, "SC", "Edit_PermSC4Mail.aspx", permission.OPER_NAME, permission.OPER_ID);
-
                 PermMasterNo permissionNo = new PermMasterNoDAL().GetOneObject(targetPermId.ToString());
-                if (permissionNo != null && permissionNo.PERM_ID > 0)
+                bool scMatches = permission != null && permission.PERM_ID == targetPermId &&
+                    MatchesPermissionIdentity(permission.ID, permission.PERMNBR_ID, targetMasterId, normalizedPermitId);
+                bool noMatches = permissionNo != null && permissionNo.PERM_ID == targetPermId &&
+                    MatchesPermissionIdentity(permissionNo.ID, permissionNo.PERMNBR_ID, targetMasterId, normalizedPermitId);
+
+                if (scMatches && !noMatches)
+                    return BuildPermissionResult(targetPermId, "SC", "Edit_PermSC4Mail.aspx", permission.OPER_NAME, permission.OPER_ID);
+                if (noMatches && !scMatches)
                     return BuildPermissionResult(targetPermId, "NO", "Edit_PermNO4Mail.aspx", permissionNo.OPER_NAME, permissionNo.OPER_ID);
 
                 return new
                 {
                     targetPermId = (long?)targetPermId,
-                    targetMasterId = ParseNullableLong(FindProperty(payload, "targetMasterId")),
-                    normalizedPermitId = Convert.ToString(FindProperty(payload, "normalizedPermitId")),
+                    targetMasterId = targetMasterId,
+                    normalizedPermitId = normalizedPermitId,
                     hasDatabaseData = false,
                     state = "missing",
                     permitImportStatus = Convert.ToString(FindProperty(payload, "permitImportStatus")),
                     permitImportError = Convert.ToString(FindProperty(payload, "permitImportError")),
-                    message = "Không tìm thấy dữ liệu số phép bay trong database.",
+                    message = scMatches && noMatches
+                        ? "Dữ liệu phép bay bị trùng giữa bảng SC và NO; không thể xác định form an toàn."
+                        : "Không tìm thấy đúng bản ghi phép bay đã tạo. Phép có thể đã bị xóa.",
                     oper = String.Empty,
                     targetTable = String.Empty,
                     editPage = String.Empty
@@ -262,6 +271,159 @@ namespace prjApplication.SLOTS
                     (String.IsNullOrWhiteSpace(detail) ? String.Empty : " Chi tiết: " + detail),
                     ex);
             }
+        }
+
+        [WebMethod]
+        [ScriptMethod(ResponseFormat = ResponseFormat.Json)]
+        public static object GetTargetPermIds(List<string> syncJobIds)
+        {
+            var ids = (syncJobIds ?? new List<string>())
+                .Where(value => !String.IsNullOrWhiteSpace(value))
+                .Select(value => value.Trim())
+                .Where(value => value.Length <= 200)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(100)
+                .ToList();
+            var results = new List<PermitJobLookup>();
+            if (ids.Count == 0)
+                return results;
+
+            string endpoint = ConfigurationManager.AppSettings["APIEmailJobs"];
+            if (String.IsNullOrWhiteSpace(endpoint))
+                throw new ConfigurationErrorsException("Chưa cấu hình APIEmailJobs trong Web.config.");
+            if (!endpoint.EndsWith("/", StringComparison.Ordinal))
+                endpoint += "/";
+
+            System.Threading.Tasks.Parallel.ForEach(
+                ids,
+                new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 6 },
+                syncJobId =>
+                {
+                    try
+                    {
+                        HttpWebRequest request = (HttpWebRequest)WebRequest.Create(endpoint + Uri.EscapeDataString(syncJobId));
+                        request.Method = "GET";
+                        request.Accept = "application/json";
+                        request.Timeout = 30000;
+                        request.ReadWriteTimeout = 30000;
+                        request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+                        object payload;
+                        using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+                        using (Stream stream = response.GetResponseStream())
+                        using (StreamReader reader = new StreamReader(stream, Encoding.UTF8, true))
+                        {
+                            payload = new JavaScriptSerializer().DeserializeObject(reader.ReadToEnd());
+                        }
+                        long? targetPermId = ParseNullableLong(FindProperty(payload, "targetPermId"));
+                        if (targetPermId.HasValue)
+                        {
+                            lock (results)
+                                results.Add(new PermitJobLookup
+                                {
+                                    syncJobId = syncJobId,
+                                    targetPermId = targetPermId.Value,
+                                    targetMasterId = ParseNullableLong(FindProperty(payload, "targetMasterId")),
+                                    normalizedPermitId = Convert.ToString(FindProperty(payload, "normalizedPermitId"))
+                                });
+                        }
+                    }
+                    catch
+                    {
+                        // Một job lỗi không được làm hỏng toàn bộ trang danh sách.
+                    }
+                });
+            PopulatePermissionStates(results);
+            return results;
+        }
+
+        private static void PopulatePermissionStates(IList<PermitJobLookup> lookups)
+        {
+            if (lookups == null || lookups.Count == 0)
+                return;
+            ConnectionStringSettings setting = ConfigurationManager.ConnectionStrings["SlotsOracle"];
+            if (setting == null || String.IsNullOrWhiteSpace(setting.ConnectionString))
+                return;
+
+            try
+            {
+                using (var connection = new OracleConnection(setting.ConnectionString))
+                {
+                    connection.Open();
+                    var acceptedColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    using (var columnCommand = connection.CreateCommand())
+                    {
+                        columnCommand.CommandText = @"
+SELECT TABLE_NAME
+  FROM USER_TAB_COLUMNS
+ WHERE TABLE_NAME IN ('T_PERMMASTER_SC', 'T_PERMMASTER_NO')
+   AND COLUMN_NAME = 'ISACCEPT'";
+                        using (OracleDataReader reader = columnCommand.ExecuteReader())
+                            while (reader.Read())
+                                acceptedColumns.Add(Convert.ToString(reader[0]));
+                    }
+
+                    LoadPermissionStates(connection, "T_PERMMASTER_SC", "SC",
+                        acceptedColumns.Contains("T_PERMMASTER_SC"), lookups);
+                    LoadPermissionStates(connection, "T_PERMMASTER_NO", "NO",
+                        acceptedColumns.Contains("T_PERMMASTER_NO"), lookups);
+                }
+            }
+            catch
+            {
+                // Không làm hỏng danh sách nếu Oracle tạm thời không truy cập được.
+            }
+        }
+
+        private static void LoadPermissionStates(OracleConnection connection, string tableName,
+                                                 string targetTable, bool hasAcceptColumn,
+                                                 IList<PermitJobLookup> lookups)
+        {
+            var ids = lookups.Select(item => item.targetPermId).Distinct().ToList();
+            if (ids.Count == 0)
+                return;
+            using (OracleCommand command = connection.CreateCommand())
+            {
+                var binds = new List<string>();
+                for (int index = 0; index < ids.Count; index++)
+                {
+                    string parameterName = "p" + index;
+                    binds.Add(":" + parameterName);
+                    command.Parameters.Add(parameterName, OracleDbType.Int64).Value = ids[index];
+                }
+                command.BindByName = true;
+                command.CommandText = "SELECT ID, PERM_ID, PERMNBR_ID, " +
+                    (hasAcceptColumn ? "NVL(ISACCEPT, 0)" : "0") +
+                    " AS ISACCEPT FROM " + tableName +
+                    " WHERE PERM_ID IN (" + String.Join(",", binds) + ")";
+                using (OracleDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        long permId = Convert.ToInt64(reader["PERM_ID"]);
+                        long masterId = Convert.ToInt64(reader["ID"]);
+                        string permitNumber = Convert.ToString(reader["PERMNBR_ID"]);
+                        bool isAccept = Convert.ToInt32(reader["ISACCEPT"]) == 1;
+                        foreach (PermitJobLookup lookup in lookups.Where(item =>
+                            item.targetPermId == permId && String.IsNullOrEmpty(item.targetTable) &&
+                            MatchesPermissionIdentity(masterId, permitNumber,
+                                item.targetMasterId, item.normalizedPermitId)))
+                        {
+                            lookup.targetTable = targetTable;
+                            lookup.isAccept = isAccept;
+                        }
+                    }
+                }
+            }
+        }
+
+        private sealed class PermitJobLookup
+        {
+            public string syncJobId { get; set; }
+            public long targetPermId { get; set; }
+            public long? targetMasterId { get; set; }
+            public string normalizedPermitId { get; set; }
+            public string targetTable { get; set; }
+            public bool isAccept { get; set; }
         }
 
         [WebMethod]
@@ -416,6 +578,37 @@ namespace prjApplication.SLOTS
             return value != null && Int64.TryParse(Convert.ToString(value), out parsed) && parsed > 0
                 ? (long?)parsed
                 : null;
+        }
+
+        private static bool MatchesPermissionIdentity(long? recordMasterId,
+                                                      string recordPermitNumber,
+                                                      long? targetMasterId,
+                                                      string normalizedPermitId)
+        {
+            if (targetMasterId.HasValue)
+            {
+                if (!recordMasterId.HasValue || recordMasterId.Value != targetMasterId.Value)
+                    return false;
+                return String.IsNullOrWhiteSpace(normalizedPermitId) ||
+                    String.Equals(NormalizePermitKey(recordPermitNumber),
+                                  NormalizePermitKey(normalizedPermitId),
+                                  StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (!String.IsNullOrWhiteSpace(normalizedPermitId))
+                return String.Equals(NormalizePermitKey(recordPermitNumber),
+                                     NormalizePermitKey(normalizedPermitId),
+                                     StringComparison.OrdinalIgnoreCase);
+
+            // Không đoán SC/NO chỉ từ PERM_ID vì hai bảng có thể trùng giá trị.
+            return false;
+        }
+
+        private static string NormalizePermitKey(string value)
+        {
+            return String.Concat((value ?? String.Empty)
+                .Where(character => !Char.IsWhiteSpace(character)))
+                .ToUpperInvariant();
         }
 
         private static string ResolveDatabaseState(string permitStatus, string jobStatus)

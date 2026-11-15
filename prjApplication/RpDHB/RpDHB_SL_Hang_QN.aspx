@@ -123,6 +123,7 @@
         <input id="txtToDate" class="datepicker" autocomplete="off" runat="server"
             onkeypress='return check_num(this,14,event)' type="text"
             placeholder="select date" />
+        <asp:CheckBoxList ID="cblDomesticCarriers" runat="server" RepeatDirection="Horizontal" RepeatLayout="Flow" />
         <asp:Button ID="btnSearch" runat="server" class="btn btn-sm btn-primary" Style="width: 100px" Text="Search" OnClick="btnSearch_Click" />
         <asp:Button ID="btnExport" class="btn btn-sm btn-primary" runat="server" Style="width: 135px" Text="Export Excel" OnClick="btnExport_Click" />
         <asp:Button ID="btnExportWord" class="btn btn-sm btn-primary" runat="server" Style="width: 135px" Text="Export Word" OnClick="btnExportWord_Click" />

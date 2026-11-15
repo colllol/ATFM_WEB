@@ -138,6 +138,11 @@
             font-weight: 600;
         }
 
+        #tblPermDetailActionHistory .history-action-accepted {
+            color: #16734a;
+            font-weight: 700;
+        }
+
         #tblPermDetailActionHistory .history-empty,
         #tblPermDetailActionHistory .history-error,
         #tblPermDetailActionHistory .history-loading {

@@ -31,5 +31,6 @@ namespace prjInfo
         public string OPER_NAME { get; set; }
         public string BILLINGADDRESS { get { if (string.IsNullOrEmpty(_BILLINGADDRESS)) return "";return _BILLINGADDRESS; } set { _BILLINGADDRESS = value; } }
         public string PERMCONTENT { get { if (string.IsNullOrEmpty(_PERMCONTENT)) return ""; return _PERMCONTENT; } set { _PERMCONTENT = value; } }
+        public int? ISACCEPT { get; set; }
     }
 }

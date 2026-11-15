@@ -4,7 +4,10 @@
     var page = document.querySelector('.adsb-report-page');
     if (!page) return;
 
-    var rows = [], currentTrend = [], pageIndex = 1;
+    var rows = [], currentTrend = [], currentServerTime = '', pageIndex = 1;
+    var endDayRows = [], endDayFilters = {}, endDayInfoLabel = '';
+    var columnFilters = {};
+    var timeFilter = { from: null, to: null, eta: true, etd: true };
     var restoreSidebarAfterModal = false;
     function byId(id) { return document.getElementById(id); }
     function value(id) { return byId(id).value; }
@@ -93,9 +96,11 @@
         var today = new Date(), first = new Date(today.getFullYear(), today.getMonth(), 1);
         if (!value('adsbFromDate')) byId('adsbFromDate').value = iso(first);
         if (!value('adsbToDate')) byId('adsbToDate').value = iso(today);
+        if (!value('adsbFromTime')) byId('adsbFromTime').value = iso(first) + 'T00:00';
+        if (!value('adsbToTime')) byId('adsbToTime').value = iso(today) + 'T23:59';
     }
     function payload(includeOper) {
-        var data = { fromDate: value('adsbFromDate'), toDate: value('adsbToDate'), permType: value('adsbPermType') };
+        var data = { fromDate: value('adsbFromDate'), toDate: value('adsbToDate'), fromTime: value('adsbFromTime'), toTime: value('adsbToTime'), filterEta: byId('adsbTimeEta').checked, filterEtd: byId('adsbTimeEtd').checked, permType: value('adsbPermType') };
         if (includeOper) data.oper = value('adsbOper');
         return data;
     }
@@ -115,6 +120,16 @@
             if ([].some.call(select.options, function (option) { return option.value === current; })) select.value = current;
         });
     }
+    function filteredSummary(list, serverTime) {
+        var trendMap = {};
+        list.forEach(function (row) {
+            var match = String(row.date || '').match(/(\d{2})[\/-](\d{2})[\/-](\d{4})/); if (!match) return;
+            var key = match[3] + '-' + match[2] + '-' + match[1];
+            if (!trendMap[key]) trendMap[key] = { key: key, label: match[1] + '/' + match[2], ld: 0, of: 0, other: 0 };
+            if (isOther(row)) trendMap[key].other++; else if (String(row.permType || '').toUpperCase() === 'LD') trendMap[key].ld++; else if (String(row.permType || '').toUpperCase() === 'O/F') trendMap[key].of++;
+        });
+        return { total: list.length, ld: list.filter(function (row) { return !isOther(row) && String(row.permType || '').toUpperCase() === 'LD'; }).length, of: list.filter(function (row) { return !isOther(row) && String(row.permType || '').toUpperCase() === 'O/F'; }).length, other: list.filter(isOther).length, operatorCount: list.map(function (row) { return row.oper; }).filter(function (oper, index, all) { return String(oper || '').trim() && all.indexOf(oper) === index; }).length, serverTime: serverTime, trend: Object.keys(trendMap).sort().map(function (key) { return trendMap[key]; }) };
+    }
     function renderKpis(data) {
         var total = Number(data.total || 0), ld = Number(data.ld || 0), of = Number(data.of || 0);
         var other = data.other == null ? rows.filter(isOther).length : Number(data.other || 0);
@@ -133,8 +148,22 @@
     function statusText(status) {
         return Number(status) === 1 ? 'VVHN' : (Number(status) === 2 ? 'VVHM' : 'Không xác định');
     }
-    function renderEndDay(data) {
-        var list = (data && (data.rows || data.Rows) || []).map(normalizeRow);
+    function endDayColumnValue(row, key) {
+        if (key === 'permType') return isOther(row) ? 'OTHER' : row.permType;
+        if (key === 'status') return statusText(row.status);
+        return row[key];
+    }
+    function filteredEndDayRows() {
+        return endDayRows.filter(function (row) {
+            return Object.keys(endDayFilters).every(function (key) {
+                var expected = String(endDayFilters[key] || '').trim().toLowerCase();
+                var actual = endDayColumnValue(row, key);
+                return !expected || String(actual == null ? '' : actual).toLowerCase().indexOf(expected) >= 0;
+            });
+        });
+    }
+    function renderEndDayRows() {
+        var list = filteredEndDayRows();
         byId('adsbEndDayBody').innerHTML = list.map(function (row) {
             return '<tr><td><strong>' + escapeHtml(row.callsign) + '</strong></td><td>' + escapeHtml(row.oper || '-') + '</td>' +
                 '<td><span class="adsb-perm ' + (isOther(row) ? 'other' : (row.permType === 'LD' ? 'ld' : 'of')) + '">' + escapeHtml(isOther(row) ? 'OTHER' : (row.permType || '-')) + '</span></td>' +
@@ -142,7 +171,22 @@
                 '<td>' + escapeHtml(statusText(row.status)) + '</td><td>' + escapeHtml(row.timeIn || '-') + '</td><td>' + escapeHtml(row.timeOut || '-') + '</td><td>' + escapeHtml(row.date || '-') + '</td></tr>';
         }).join('');
         if (!list.length) byId('adsbEndDayBody').innerHTML = '<tr><td colspan="11" class="adsb-no-data">Không có dữ liệu.</td></tr>';
-        byId('adsbEndDayInfo').textContent = number(list.length) + ' bản ghi · ' + (data && data.fromDate ? data.fromDate + ' đến ' + data.toDate : 'theo bộ lọc hiện tại');
+        byId('adsbEndDayInfo').textContent = number(list.length) + ' bản ghi · ' + endDayInfoLabel;
+    }
+    function renderEndDay(data) {
+        endDayRows = (data && (data.rows || data.Rows) || []).map(normalizeRow);
+        endDayFilters = {};
+        document.querySelectorAll('[data-endday-filter]').forEach(function (input) { input.value = ''; });
+        endDayInfoLabel = data && data.fromDate ? data.fromDate + ' đến ' + data.toDate : 'theo bộ lọc hiện tại';
+        renderEndDayRows();
+    }
+    function applyEndDayFilters() {
+        endDayFilters = {};
+        document.querySelectorAll('[data-endday-filter]').forEach(function (input) {
+            var filter = String(input.value || '').trim();
+            if (filter) endDayFilters[input.getAttribute('data-endday-filter')] = filter;
+        });
+        renderEndDayRows();
     }
     function toggleSidebarForModal(opening) {
         var workspace = document.querySelector('#main-container > .atfm-workspace');
@@ -311,22 +355,72 @@
         });
     }
 
-    function renderTable() {
-        var size = Number(value('adsbPageSize')), pages = Math.max(1, Math.ceil(rows.length / size));
+    function parseClock(clock) {
+        var match = String(clock || '').trim().match(/(\d{1,2})[:.]?(\d{2})/);
+        if (!match) return null;
+        var hour = Number(match[1]), minute = Number(match[2]);
+        return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 ? hour * 60 + minute : null;
+    }
+    function applyTimeFilter(list) {
+        var from = new Date(value('adsbFromTime')), to = new Date(value('adsbToTime'));
+        var useEta = byId('adsbTimeEta').checked, useEtd = byId('adsbTimeEtd').checked;
+        timeFilter = { from: from, to: to, eta: useEta, etd: useEtd };
+        if (isNaN(from.getTime()) || isNaN(to.getTime()) || from > to || (!useEta && !useEtd)) return list;
+        return list.filter(function (row) {
+            var match = String(row.date || '').match(/(\d{2})[\/-](\d{2})[\/-](\d{4})/);
+            if (!match) return false;
+            var day = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+            function inRange(clock) {
+                var minutes = parseClock(clock);
+                if (minutes == null) return false;
+                var instant = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60);
+                return instant >= from && instant <= to;
+            }
+            var eta = inRange(row.eta), etd = inRange(row.etd);
+            return useEta && useEtd ? eta || etd : (useEta ? eta : etd);
+        });
+    }
+    function columnValue(row, key) {
+        if (key === 'permType') return isOther(row) ? 'OTHER' : row.permType;
+        if (key === 'status') return statusText(row.status);
+        return row[key];
+    }
+    function filteredRows() {
+        var filtered = applyTimeFilter(rows);
+        return filtered.filter(function (row) {
+            return Object.keys(columnFilters).every(function (key) {
+                var expected = String(columnFilters[key] || '').trim().toLowerCase();
+                var actual = columnValue(row, key);
+                return !expected || String(actual == null ? '' : actual).toLowerCase().indexOf(expected) >= 0;
+            });
+        });
+    }
+    function renderTable(visibleRows) {
+        visibleRows = visibleRows || filteredRows();
+        var size = Number(value('adsbPageSize')), pages = Math.max(1, Math.ceil(visibleRows.length / size));
         pageIndex = Math.min(Math.max(1, pageIndex), pages);
-        var start = (pageIndex - 1) * size, current = rows.slice(start, start + size);
-        byId('adsbTableBody').innerHTML = current.map(function (row) {
+        var start = (pageIndex - 1) * size, current = visibleRows.slice(start, start + size);
+        byId('adsbTableBody').innerHTML = current.map(function (row, rowIndex) {
             var statusClass = Number(row.status) === 1 ? 's1' : (Number(row.status) === 2 ? 's2' : 'unknown');
             var rowClass = isOther(row) ? ' class="is-other"' : '';
-            return '<tr' + rowClass + '><td>' + row.no + '</td><td><strong>' + escapeHtml(row.callsign) + '</strong></td><td>' + escapeHtml(row.oper || '-') + '</td>' +
+            return '<tr' + rowClass + '><td>' + (start + rowIndex + 1) + '</td><td><strong>' + escapeHtml(row.callsign) + '</strong></td><td>' + escapeHtml(row.oper || '-') + '</td>' +
                 '<td><span class="adsb-perm ' + (isOther(row) ? 'other' : (row.permType === 'LD' ? 'ld' : 'of')) + '">' + escapeHtml(isOther(row) ? 'OTHER' : (row.permType || '-')) + '</span></td>' +
                 '<td>' + escapeHtml(row.fromAirp || '-') + '</td><td>' + escapeHtml(row.toAirp || '-') + '</td><td>' + escapeHtml(row.etd || '-') + '</td><td>' + escapeHtml(row.eta || '-') + '</td>' +
                 '<td><span class="adsb-status ' + statusClass + '">' + escapeHtml(row.statusText) + '</span></td><td>' + escapeHtml(row.date) + '</td><td>' + escapeHtml(row.updatedAtUtc || '-') + '</td></tr>';
         }).join('');
         if (!current.length) byId('adsbTableBody').innerHTML = '<tr><td colspan="11" class="adsb-no-data">Không có dữ liệu.</td></tr>';
-        byId('adsbTableInfo').textContent = number(rows.length) + ' bản ghi';
+        byId('adsbTableInfo').textContent = number(visibleRows.length) + ' bản ghi phù hợp';
         byId('adsbPageInfo').textContent = 'Trang ' + pageIndex + '/' + pages;
         byId('adsbPrev').disabled = pageIndex <= 1; byId('adsbNext').disabled = pageIndex >= pages;
+    }
+    function refreshDisplay() {
+        var visibleRows = filteredRows();
+        var displayData = filteredSummary(visibleRows, currentServerTime);
+        currentTrend = displayData.trend || [];
+        renderKpis(displayData);
+        renderChart(currentTrend);
+        renderTotalChart(currentTrend);
+        renderTable(visibleRows);
     }
     function loadData() {
         // var button = byId('adsbApply'); button.disabled = true; hideError();
@@ -336,7 +430,9 @@
         var button = byId('adsbApply'); button.disabled = true; hideError();
         return post(page.dataset.endpoint, payload(true)).then(function (data) {
             data = normalizeData(data);
-            rows = data.rows || []; currentTrend = data.trend || []; pageIndex = 1; renderKpis(data); renderChart(currentTrend); renderTotalChart(currentTrend); renderTable();
+            rows = data.rows || [];
+            currentServerTime = data.serverTime || '';
+            pageIndex = 1; refreshDisplay();
         }).catch(showError).then(function () { button.disabled = false; });
     }
     function apply() { loadOperators(true).then(loadData).catch(showError); }
@@ -344,10 +440,25 @@
     byId('adsbApply').addEventListener('click', apply);
     byId('adsbEndDay').addEventListener('click', openEndDay);
     byId('adsbEndDayClose').addEventListener('click', closeEndDay);
+    byId('adsbEndDaySearch').addEventListener('click', applyEndDayFilters);
+    document.querySelectorAll('[data-endday-filter]').forEach(function (input) {
+        input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); applyEndDayFilters(); } });
+    });
     byId('adsbEndDayModal').addEventListener('click', function (event) { if (event.target === this) closeEndDay(); });
     document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closeEndDay(); });
     byId('adsbPermType').addEventListener('change', function () { loadOperators(false).catch(showError); });
-    byId('adsbPageSize').addEventListener('change', function () { pageIndex = 1; renderTable(); });
+    byId('adsbPageSize').addEventListener('change', function () { pageIndex = 1; refreshDisplay(); });
+    document.querySelectorAll('[data-column-filter]').forEach(function (input) {
+        input.addEventListener('input', function () { columnFilters[this.getAttribute('data-column-filter')] = this.value; pageIndex = 1; refreshDisplay(); });
+    });
+    byId('adsbClearColumnFilters').addEventListener('click', function () {
+        columnFilters = {};
+        document.querySelectorAll('[data-column-filter]').forEach(function (input) { input.value = ''; });
+        pageIndex = 1; refreshDisplay();
+    });
+    [byId('adsbFromTime'), byId('adsbToTime'), byId('adsbTimeEta'), byId('adsbTimeEtd')].forEach(function (control) {
+        control.addEventListener('change', function () { pageIndex = 1; refreshDisplay(); });
+    });
     byId('adsbPrev').addEventListener('click', function () { if (pageIndex > 1) { pageIndex--; renderTable(); } });
     byId('adsbNext').addEventListener('click', function () { pageIndex++; renderTable(); });
     byId('adsbExportPdf').addEventListener('click', exportPdf);

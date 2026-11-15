@@ -35,5 +35,6 @@ namespace prjInfo
         public string BILLINGADDRESS { get; set; }
         public string PERMCONTENT { get; set; }
         public string LinkFiles { get; set; }
+        public int? ISACCEPT { get; set; }
     }
 }

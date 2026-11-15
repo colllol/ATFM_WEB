@@ -333,7 +333,7 @@
             var trend = dashboardData.trend;
             var html = '<div class="rn-grid"><article class="rn-card wide rn-dashboard-chart-card"><div class="rn-chart-head"><h2>Trạng thái chuyến bay</h2><select class="rn-chart-type-select" id="rnStatusChartType" title="Chọn kiểu biểu đồ"><option value="donut">Biểu đồ tròn</option><option value="bar">Biểu đồ cột</option></select></div><p class="rn-card-subtitle" id="rnDashboardStatusSubtitle"></p><div id="rnDashboardDonut"></div></article>' +
                 '<article class="rn-card wide rn-dashboard-chart-card"><div class="rn-chart-head"><h2>Cất/hạ cánh sân bay</h2><select class="rn-chart-type-select" id="rnAirportChartType" title="Chọn kiểu biểu đồ"><option value="bar">Biểu đồ cột</option><option value="line">Biểu đồ đường</option><option value="donut">Biểu đồ tròn</option></select></div><p class="rn-card-subtitle">Chỉ tính Finished và Delay</p><div class="rn-airport-chart-scroll rn-dashboard-chart-scroll" id="rnDashboardBarsWrap"><div class="rn-airport-chart" id="rnDashboardBars"></div></div><div class="rn-legend"><span><i class="rn-dot" style="background:#2387c8"></i>Cất cánh</span><span><i class="rn-dot" style="background:#20b486"></i>Hạ cánh</span></div><div class="rn-card-subtitle rn-dashboard-bar-detail" id="rnDashboardBarDetail">Nhấn vào một cụm cột để xem trạng thái của sân bay</div></article>' +
-                '<article class="rn-card wide rn-trend-card"><div class="rn-trend-head"><div><h2>Xu hướng khai thác theo ' + (trend.period === 'month' ? 'tháng' : 'ngày') + '</h2><p class="rn-card-subtitle">Chỉ gồm chuyến Hoàn thành và Delay • Nguồn: ' + esc(trend.source) + '</p></div><div class="rn-trend-legend"><span><i style="background:#9bb0c1"></i>Cùng kỳ năm trước</span><span><i style="background:#2387c8"></i>Kỳ hiện tại</span><select class="rn-chart-type-select" id="rnTrendChartType" title="Chọn kiểu biểu đồ"><option value="line">Biểu đồ đường</option><option value="bar">Biểu đồ cột</option></select></div></div><div class="rn-trend-chart-wrap"><canvas id="rnDashboardTrend" class="rn-trend-canvas"></canvas><div id="rnDashboardTrendTooltip" class="rn-trend-tooltip" role="status"></div></div><p class="rn-trend-hint"><i class="fa fa-mouse-pointer"></i> Di chuột lên từng mốc để xem số lượng chuyến bay.</p></article>' +
+                '<article class="rn-card wide rn-trend-card"><div class="rn-trend-head"><div><h2>Xu hướng khai thác theo ' + (trend.period === 'month' ? 'tháng' : 'ngày') + '</h2><p class="rn-card-subtitle">Chỉ gồm chuyến Hoàn thành và Delay • Nguồn: ' + esc(trend.source) + '</p></div><div class="rn-trend-legend"><span><i style="background:#9bb0c1"></i>Cùng kỳ năm trước</span><span><i style="background:#2387c8"></i>Kỳ hiện tại</span><select class="rn-chart-type-select" id="rnTrendChartType" title="Chọn kiểu hiển thị"><option value="line">Biểu đồ đường</option><option value="bar">Biểu đồ cột</option><option value="list">Danh sách</option></select></div></div><div class="rn-trend-chart-wrap" id="rnDashboardTrendChart"><canvas id="rnDashboardTrend" class="rn-trend-canvas"></canvas><div id="rnDashboardTrendTooltip" class="rn-trend-tooltip" role="status"></div></div><div id="rnDashboardTrendList" hidden></div><p class="rn-trend-hint" id="rnDashboardTrendHint"><i class="fa fa-mouse-pointer"></i> Di chuột lên từng mốc để xem số lượng chuyến bay.</p></article>' +
                 '<article class="rn-card wide"><h2>Truy cập nhanh báo cáo</h2><p class="rn-card-subtitle">Mở báo cáo chi tiết tương ứng với từng khu vực dữ liệu</p><div class="rn-links"><a class="rn-link" href="../ReportNew/FlightOperationOverview.aspx">Tổng quan khai thác <i class="fa fa-arrow-right"></i></a><a class="rn-link" href="../ReportNew/FlightStatusRate.aspx">Tỷ lệ trạng thái <i class="fa fa-arrow-right"></i></a><a class="rn-link" href="../ReportNew/FlightTrendAnalysis.aspx">Phân tích xu hướng <i class="fa fa-arrow-right"></i></a></div></article></div>';
             var old = app.querySelector('.rn-grid');
             if (old) old.outerHTML = html;
@@ -359,6 +359,29 @@
             var labels = data.labels || [];
             var current = data.current || [];
             var previous = data.previous || [];
+            var chartHost = app.querySelector('#rnDashboardTrendChart');
+            var listHost = app.querySelector('#rnDashboardTrendList');
+            var hint = app.querySelector('#rnDashboardTrendHint');
+            var listMode = chartTypes.trend === 'list';
+            chartHost.hidden = listMode;
+            listHost.hidden = !listMode;
+            hint.hidden = listMode;
+            if (listMode) {
+                var currentTotal = 0, previousTotal = 0;
+                var rows = labels.map(function (label, index) {
+                    var currentValue = Number(current[index] || 0);
+                    var previousValue = Number(previous[index] || 0);
+                    var difference = currentValue - previousValue;
+                    currentTotal += currentValue;
+                    previousTotal += previousValue;
+                    return '<tr><td>' + (index + 1) + '</td><td><b>' + esc(label) + '</b></td><td>' + number(currentValue) + '</td><td>' + number(previousValue) + '</td><td>' + (difference > 0 ? '+' : '') + number(difference) + '</td></tr>';
+                }).join('');
+                if (!rows) rows = '<tr><td colspan="5" class="rn-no-data">Không có dữ liệu xu hướng.</td></tr>';
+                var totalDifference = currentTotal - previousTotal;
+                listHost.innerHTML = '<div class="rn-table-wrap" style="max-height:520px"><table class="rn-table"><thead><tr><th>STT</th><th>' + (data.period === 'month' ? 'THÁNG' : 'NGÀY') + '</th><th>KỲ HIỆN TẠI</th><th>CÙNG KỲ NĂM TRƯỚC</th><th>CHÊNH LỆCH</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><th colspan="2">TỔNG</th><th>' + number(currentTotal) + '</th><th>' + number(previousTotal) + '</th><th>' + (totalDifference > 0 ? '+' : '') + number(totalDifference) + '</th></tr></tfoot></table></div>';
+                tooltip.classList.remove('is-visible');
+                return;
+            }
             var hover = -1;
             var progress = 0;
             var startedAt = null;

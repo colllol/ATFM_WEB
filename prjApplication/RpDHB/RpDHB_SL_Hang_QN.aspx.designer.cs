@@ -38,6 +38,11 @@ namespace prjApplication.RpDHB {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.HtmlControls.HtmlInputText txtToDate;
+
+        /// <summary>
+        /// cblDomesticCarriers control.
+        /// </summary>
+        protected global::System.Web.UI.WebControls.CheckBoxList cblDomesticCarriers;
         
         /// <summary>
         /// btnSearch control.

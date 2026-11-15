@@ -100,7 +100,7 @@ DUMPFILE=t_day_flights_goingon_ge_20261001_%U.dmp
 LOGFILE=exp_t_day_flights_goingon_ge_20261001.log
 TABLES=ATFM.T_DAY_FLIGHTS_GOINGON
 CONTENT=DATA_ONLY
-QUERY=ATFM.T_DAY_FLIGHTS_GOINGON:"WHERE FLIGHTDATE >= DATE '2026-07-01'"
+QUERY=ATFM.T_DAY_FLIGHTS_GOINGON:"WHERE FLIGHTDATE >= DATE '2026-10-29'"
 FLASHBACK_TIME=SYSTIMESTAMP
 METRICS=Y
 LOGTIME=ALL
@@ -110,6 +110,9 @@ chmod 640 /home/oracle/backup/exp_t_day_flights_goingon_202610.par
 Chay export (se hoi password):
 
   expdp ATFM@qllkl parfile=/home/oracle/backup/exp_t_day_flights_goingon_202610.par
+
+expdp //db19:1521/PDBORCL parfile=/home/oracle/backup/exp_t_day_flights_goingon_202610.par
+impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_day_flights_goingon_202610.par
 
 Chep file t_day_flights_goingon_ge_20261001_*.dmp sang /home/oracle/backup
 tren DB dich.

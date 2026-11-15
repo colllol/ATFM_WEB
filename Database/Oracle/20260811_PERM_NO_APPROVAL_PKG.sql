@@ -38,6 +38,23 @@ BEGIN
 END;
 /
 
+DECLARE
+    v_count PLS_INTEGER;
+BEGIN
+    SELECT COUNT(*)
+      INTO v_count
+      FROM USER_TAB_COLUMNS
+     WHERE TABLE_NAME = 'T_PERMMASTER_NO'
+       AND COLUMN_NAME = 'ISACCEPT';
+
+    IF v_count = 0 THEN
+        EXECUTE IMMEDIATE
+            'ALTER TABLE T_PERMMASTER_NO ADD '
+            || '(ISACCEPT NUMBER(1) DEFAULT 0 NOT NULL)';
+    END IF;
+END;
+/
+
 CREATE OR REPLACE PACKAGE PERM_NO_APPROVAL_PKG AS
     PROCEDURE ACCEPT_PERM_NO
     (
@@ -157,6 +174,16 @@ CREATE OR REPLACE PACKAGE BODY PERM_NO_APPROVAL_PKG AS
         IF v_insert_count = 0 THEN
             ROLLBACK;
             P_RETURN_CODE := -3;
+            RETURN;
+        END IF;
+
+        UPDATE T_PERMMASTER_NO
+           SET ISACCEPT = 1
+         WHERE PERM_ID = P_ID;
+
+        IF SQL%ROWCOUNT = 0 THEN
+            ROLLBACK;
+            P_RETURN_CODE := -4;
             RETURN;
         END IF;
 

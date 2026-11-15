@@ -895,6 +895,45 @@
                 width: auto;
             }
 
+            .atfm-menu-hover-tooltip {
+                position: fixed;
+                z-index: 10050;
+                max-width: 320px;
+                padding: 8px 12px;
+                border: 1px solid rgba(8, 57, 91, .18);
+                border-radius: 6px;
+                background: #123f63;
+                color: #fff;
+                box-shadow: 0 5px 14px rgba(17, 58, 88, .25);
+                font-size: 13px;
+                font-weight: 600;
+                line-height: 1.35;
+                white-space: nowrap;
+                pointer-events: none;
+                opacity: 0;
+                visibility: hidden;
+                transform: translateX(-4px);
+                transition: opacity .12s ease, transform .12s ease, visibility 0s linear .12s;
+            }
+
+            .atfm-menu-hover-tooltip:before {
+                content: "";
+                position: absolute;
+                top: 50%;
+                left: -6px;
+                width: 11px;
+                height: 11px;
+                background: #123f63;
+                transform: translateY(-50%) rotate(45deg);
+            }
+
+            .atfm-menu-hover-tooltip.atfm-tooltip-visible {
+                opacity: 1;
+                visibility: visible;
+                transform: translateX(0);
+                transition-delay: 0s;
+            }
+
             #sidebar.atfm-modern-menu .sidebar-shortcuts {
                 display: none !important;
             }
@@ -1785,6 +1824,57 @@
                     var workspace = document.querySelector('#main-container > .atfm-workspace');
                     var sidebar = document.getElementById('sidebar');
                     var toggleButton = document.querySelector('#sidebar .atfm-sidebar-toggle');
+                    var menuTooltip = document.createElement('div');
+                    menuTooltip.className = 'atfm-menu-hover-tooltip';
+                    menuTooltip.setAttribute('role', 'tooltip');
+                    document.body.appendChild(menuTooltip);
+
+                    function hideMenuTooltip() {
+                        menuTooltip.classList.remove('atfm-tooltip-visible');
+                    }
+
+                    function showMenuTooltip(link) {
+                        if (!isDesktop() || !workspace ||
+                            !workspace.classList.contains('atfm-sidebar-collapsed')) {
+                            hideMenuTooltip();
+                            return;
+                        }
+
+                        var menuName = link.getAttribute('data-menu-title');
+                        if (!menuName) {
+                            var textNode = link.querySelector('.menu-text');
+                            menuName = textNode ? textNode.textContent.trim() : '';
+                        }
+                        if (!menuName) return;
+
+                        menuTooltip.textContent = menuName;
+                        menuTooltip.style.left = '0px';
+                        menuTooltip.style.top = '0px';
+                        menuTooltip.classList.add('atfm-tooltip-visible');
+
+                        var linkRect = link.getBoundingClientRect();
+                        var tooltipRect = menuTooltip.getBoundingClientRect();
+                        var left = linkRect.right + 12;
+                        var top = linkRect.top + ((linkRect.height - tooltipRect.height) / 2);
+                        top = Math.max(8, Math.min(top, window.innerHeight - tooltipRect.height - 8));
+                        menuTooltip.style.left = left + 'px';
+                        menuTooltip.style.top = top + 'px';
+                    }
+
+                    for (var menuIndex = 0; menuIndex < menu.children.length; menuIndex++) {
+                        var topMenuLink = directChildByClass(menu.children[menuIndex], 'dropdown-toggle') ||
+                            menu.children[menuIndex].querySelector('a');
+                        if (!topMenuLink) continue;
+
+                        topMenuLink.addEventListener('mouseenter', function () {
+                            showMenuTooltip(this);
+                        });
+                        topMenuLink.addEventListener('mouseleave', hideMenuTooltip);
+                        topMenuLink.addEventListener('focus', function () {
+                            showMenuTooltip(this);
+                        });
+                        topMenuLink.addEventListener('blur', hideMenuTooltip);
+                    }
 
                     function isDesktop() {
                         return window.innerWidth >= 992;
@@ -1814,6 +1904,7 @@
 
                     function setSidebarCollapsed(collapsed, saveState) {
                         if (!workspace || !toggleButton) return;
+                        hideMenuTooltip();
                         if (collapsed) closeMenuPanels(menu);
                         else ensureSidebarWidth();
 
@@ -1918,6 +2009,7 @@
                     });
 
                     window.addEventListener('resize', function () {
+                        hideMenuTooltip();
                         var desktop = isDesktop();
                         if (desktop === wasDesktop) return;
                         if (!desktop) {
@@ -1933,6 +2025,8 @@
                         }
                         wasDesktop = desktop;
                     });
+
+                    window.addEventListener('scroll', hideMenuTooltip, true);
                 }
 
                 if (document.readyState === 'loading') {

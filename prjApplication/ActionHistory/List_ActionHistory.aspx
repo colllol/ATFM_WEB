@@ -118,7 +118,17 @@
                             <ItemTemplate>                               
                                     <%# DataBinder.Eval(Container.DataItem, "HostIP") %>
                             </ItemTemplate>
-                        </asp:TemplateField>                       
+                        </asp:TemplateField>
+                        <asp:TemplateField>
+                            <HeaderStyle HorizontalAlign="Left" Width="30%"></HeaderStyle>
+                            <ItemStyle HorizontalAlign="left" Width="30%" Wrap="true"></ItemStyle>
+                            <HeaderTemplate>
+                                Ghi chú
+                            </HeaderTemplate>
+                            <ItemTemplate>
+                                <%# DataBinder.Eval(Container.DataItem, "NOTES") %>
+                            </ItemTemplate>
+                        </asp:TemplateField>
                     </Columns>
                 </asp:GridView>
 

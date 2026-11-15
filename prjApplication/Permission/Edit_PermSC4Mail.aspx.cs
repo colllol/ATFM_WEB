@@ -4,6 +4,7 @@ using prjComponents;
 using prjInfo;
 using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.Data;
 using System.IO;
 using System.Linq;
@@ -12,6 +13,7 @@ using System.Web;
 using System.Web.Script.Serialization;
 using System.Web.UI;
 using System.Web.UI.WebControls;
+using Oracle.ManagedDataAccess.Client;
 
 namespace prjApplication.Permission
 {
@@ -43,17 +45,6 @@ namespace prjApplication.Permission
 
         public string _phanCach = "::::";
         public string _IdSelect = "0";
-
-        protected bool CanDeletePermission
-        {
-            get
-            {
-                return _user != null
-                    && String.Equals((_user.UserName ?? String.Empty).Trim(), "admin", StringComparison.OrdinalIgnoreCase)
-                    && _Role != null
-                    && _Role.R_Del;
-            }
-        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -173,6 +164,20 @@ namespace prjApplication.Permission
         private string GetOneFlight(string ThamSo)
         {
             PermMasterSc obj = new PermMasterScDAL().GetOneObject(ThamSo);
+            DataTable statusTable = new clsResuftAPI().GetTableApiExtension(
+                "PERM_PKG",
+                "PERMMASTER_SC_GET_ID",
+                new { P_ID = ThamSo });
+
+            if (obj != null
+                && statusTable != null
+                && statusTable.Rows.Count > 0
+                && statusTable.Columns.Contains("ISACCEPT")
+                && statusTable.Rows[0]["ISACCEPT"] != DBNull.Value)
+            {
+                obj.ISACCEPT = Convert.ToInt32(statusTable.Rows[0]["ISACCEPT"]);
+            }
+
             var ser = new JavaScriptSerializer();
             ser.RegisterConverters(new JavaScriptConverter[] { new DateTimeConverter() });
             return ser.Serialize(obj);
@@ -184,11 +189,54 @@ namespace prjApplication.Permission
 
         protected void GetInfoByFirstLoad()
         {
-            if (Request.QueryString["ID"] == null)
+            long permId;
+            if (!Int64.TryParse(Request.QueryString["ID"], out permId) || permId <= 0)
                 return;
-            string kq = GetOneFlight(Request.Params["ID"]);
+
+            bool? permissionExists = PermissionExists(permId);
+            if (permissionExists == false)
+            {
+                string emailUrl = ResolveUrl("~/SLOTS/EmailReports.aspx");
+                string menuId = Request.QueryString["Menu_ID"];
+                if (!String.IsNullOrWhiteSpace(menuId))
+                    emailUrl += "?Menu_ID=" + HttpUtility.UrlEncode(menuId);
+                string safeUrl = HttpUtility.JavaScriptStringEncode(emailUrl);
+                this.ExcuteJavascript(
+                    "alert('Phép không tồn tại.'); window.location.replace('" + safeUrl + "');");
+                return;
+            }
+
+            string kq = GetOneFlight(permId.ToString());
             this.ExcuteJavascript($"ReadInfoPerm('{kq}'); listfile();");
             
+        }
+
+        private static bool? PermissionExists(long permId)
+        {
+            ConnectionStringSettings setting = ConfigurationManager.ConnectionStrings["SlotsOracle"];
+            if (setting == null || String.IsNullOrWhiteSpace(setting.ConnectionString))
+                return null;
+
+            try
+            {
+                using (var connection = new OracleConnection(setting.ConnectionString))
+                using (var command = connection.CreateCommand())
+                {
+                    connection.Open();
+                    command.BindByName = true;
+                    command.CommandText = @"
+SELECT COUNT(*)
+  FROM T_PERMMASTER_SC
+ WHERE PERM_ID = :P_ID";
+                    command.Parameters.Add("P_ID", OracleDbType.Int64).Value = permId;
+                    return Convert.ToInt32(command.ExecuteScalar()) > 0;
+                }
+            }
+            catch
+            {
+                // Không kết luận phép không tồn tại khi kết nối Oracle đang lỗi.
+                return null;
+            }
         }
 
         private PermDetailSc_Search GetObjectSearch()
@@ -299,6 +347,9 @@ namespace prjApplication.Permission
         }
         private string btnDeleteOnclick(string thamso)
         {
+            if (_Role == null || !_Role.R_Del)
+                return "You do not have delete permission!";
+
             bool kq = new PermDetailScDAL().DeleteObject(thamso);
             string ax = kq.ToString() == true.ToString() ? "Delete sussess" : "Delete error";
             WriteLogHistory2Database.WriteHistory2Database(_user.UserID, _user.UserFullName, "[PermDetailScDAL]", 0, $"[DeleteObject] [{ax}]", 0.0);
@@ -309,8 +360,8 @@ namespace prjApplication.Permission
 
         private string deletePermMaster(string permId)
         {
-            if (!CanDeletePermission)
-                return "Only admin can delete permission!";
+            if (_Role == null || !_Role.R_Del)
+                return "You do not have delete permission!";
 
             long parsedPermId;
             if (String.IsNullOrWhiteSpace(permId) || !long.TryParse(permId, out parsedPermId) || parsedPermId <= 0)

@@ -11,6 +11,7 @@
         emailDetail: page.getAttribute('data-email-detail-endpoint'),
         incomingDetail: page.getAttribute('data-incoming-detail-endpoint'),
         job: page.getAttribute('data-job-endpoint'),
+        jobs: page.getAttribute('data-jobs-endpoint'),
         sendReport: page.getAttribute('data-send-report-endpoint')
     };
     var sourceMode = 'email', currentPage = 1, pageSize = 50;
@@ -19,7 +20,7 @@
     var appliedFilters = null, forceReload = false;
     var viewCache = {}, viewCacheOrder = [], VIEW_CACHE_MAX = 20, VIEW_CACHE_TTL = 5 * 60 * 1000;
     var inFlight = {}, activeAbort = null, activeLoad = null, generation = 0, snapshotAt = 0;
-    var detailCache = new Map(), jobCache = new Map();
+    var detailCache = new Map(), jobCache = new Map(), permitIdByJob = {}, permitJobsPending = {};
     var displayed = null;
     var sourceStates = { email: null, incoming: null };
     var $ = function (id) { return document.getElementById(id); };
@@ -48,7 +49,7 @@
     }
     function postJson(url, body, signal) {
         var controller = window.AbortController ? new window.AbortController() : null;
-        var timeout = /Summary/.test(url) ? 40000 : /Detail/.test(url) ? 100000 : url === endpoints.job ? 40000 : 315000;
+        var timeout = /Summary/.test(url) ? 40000 : /Detail/.test(url) ? 100000 : (url === endpoints.job || url === endpoints.jobs) ? 100000 : 315000;
         return new Promise(function (resolve, reject) {
             var timer, finished = false;
             function finish(error, value) {
@@ -122,6 +123,15 @@
         $('emailFrom').value = (filters.fromDate || '').slice(0, 10);
         $('emailTo').value = (filters.toDate || '').slice(0, 10);
     }
+    function localToday() {
+        var now = new Date();
+        var pad = function (value) { return value < 10 ? '0' + value : String(value); };
+        return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+    }
+    function defaultFilters() {
+        var today = localToday();
+        return { query: '', processingStatus: '', fileType: 'word', fromDate: today, toDate: today };
+    }
     function rememberSourceState() {
         if (displayed) sourceStates[sourceMode] = displayed;
     }
@@ -130,7 +140,7 @@
         if (displayed) { applyView(displayed); writeFilters(displayed.filters); return; }
         appliedFilters = null; currentPage = 1; pageSize = 50; summary = null; snapshotId = ''; snapshotAt = 0;
         rows = []; totalItems = 0; totalPages = 1;
-        writeFilters({ query: '', processingStatus: '', fileType: 'word', fromDate: '', toDate: '' });
+        writeFilters(defaultFilters());
         $('emailPageSize').value = '50';
     }
     function cachedDetail(cache, key, url, body) {
@@ -192,6 +202,55 @@
         if (!state && (item.hasDatabaseData === true || item.HasDatabaseData === true)) state = 'found';
         return /^(found|missing|error|pending|unknown)$/.test(state) ? state : 'unknown';
     }
+    function permitNumber(item) {
+        var directValue = text(item, ['targetPermId','TargetPermId','targetMasterId','TargetMasterId','normalizedPermitId','NormalizedPermitId','permId','PERM_ID']);
+        if (directValue) return directValue;
+        var syncJobId = text(item, ['syncJobId','SyncJobId']);
+        return syncJobId && Object.prototype.hasOwnProperty.call(permitIdByJob, syncJobId) && permitIdByJob[syncJobId].targetPermId
+            ? String(permitIdByJob[syncJobId].targetPermId) : '--';
+    }
+    function acceptValue(item) {
+        var directValue = text(item, ['isAccept','IsAccept','ISACCEPT']);
+        if (directValue) return directValue;
+        var syncJobId = text(item, ['syncJobId','SyncJobId']);
+        var cached = syncJobId && permitIdByJob[syncJobId];
+        return cached ? String(cached.isAccept) : '';
+    }
+    function isAccepted(item) {
+        var value = acceptValue(item).toLowerCase();
+        return value === '1' || value === 'true';
+    }
+    function hydratePermitNumbers(items) {
+        if (!endpoints.jobs || !items || !items.length) return;
+        var jobs = [];
+        items.forEach(function (item) {
+            var syncJobId = text(item, ['syncJobId','SyncJobId']);
+            if (databaseState(item) !== 'found' || !syncJobId ||
+                (permitNumber(item) !== '--' && acceptValue(item) !== '') ||
+                permitJobsPending[syncJobId] || Object.prototype.hasOwnProperty.call(permitIdByJob, syncJobId)) return;
+            permitJobsPending[syncJobId] = true;
+            if (jobs.indexOf(syncJobId) < 0) jobs.push(syncJobId);
+        });
+        if (!jobs.length) return;
+        postJson(endpoints.jobs, { syncJobIds: jobs }).then(function (result) {
+            jobs.forEach(function (jobId) { permitIdByJob[jobId] = { targetPermId: null, isAccept: false }; });
+            (Array.isArray(result) ? result : []).forEach(function (entry) {
+                var jobId = text(entry, ['syncJobId','SyncJobId']);
+                var targetPermId = text(entry, ['targetPermId','TargetPermId']);
+                if (jobId && /^\d+$/.test(targetPermId) && Number(targetPermId) > 0) {
+                    permitIdByJob[jobId] = {
+                        targetPermId: targetPermId,
+                        isAccept: String(text(entry, ['isAccept','IsAccept','ISACCEPT'])).toLowerCase() === 'true' || text(entry, ['isAccept','IsAccept','ISACCEPT']) === '1'
+                    };
+                }
+            });
+            if (rows.some(function (item) { return jobs.indexOf(text(item, ['syncJobId','SyncJobId'])) >= 0; })) draw();
+        }).catch(function () {
+            // Danh sách vẫn sử dụng được; lần vẽ/tải tiếp theo sẽ thử lấy lại số phép bay.
+        }).then(function () {
+            jobs.forEach(function (jobId) { delete permitJobsPending[jobId]; });
+        });
+    }
     function oper(item) { return text(item, ['operName','operatorName','airlineName','OPER_NAME','oper','OPER','airline','carrier']) || '--'; }
     function sourceLabel() { return sourceMode === 'incoming' ? 'Incoming' : 'email'; }
     function setConnection(ok, message) {
@@ -238,20 +297,23 @@
         $('emailRows').innerHTML = rows.length ? rows.map(function (item, index) {
             var state = status(item), subject = text(item,['subject','title']) || '(Không có tiêu đề)';
             var sender = text(item,['sender','from','senderEmail']), errorMsg = text(item,['errorMessage']);
-            var dbState = databaseState(item);
-            var rowClass = dbState === 'found' ? 'email-row--has-data' : /^(missing|error)$/.test(dbState) ? 'email-row--no-data' : '';
-            var dbTitle = dbState === 'found' ? 'Có dữ liệu trong database' : dbState === 'pending' ? 'Đang chờ xử lý' : dbState === 'unknown' ? 'Chưa xác minh được database' : 'Không có dữ liệu trong database';
+            var dbState = databaseState(item), accepted = isAccepted(item), permit = permitNumber(item);
+            var missingSavedPermit = permit === '--' && /^(SAVED|SKIPPED)$/.test(state.trim().toUpperCase());
+            var rowClass = accepted ? 'email-row--accepted' : missingSavedPermit ? 'email-row--missing-permit' : dbState === 'found' ? 'email-row--has-data' : /^(missing|error)$/.test(dbState) ? 'email-row--no-data' : '';
+            var dbTitle = missingSavedPermit ? 'Email đã xử lý nhưng chưa có Số phép bay' : dbState === 'found' ? 'Có dữ liệu trong database' : dbState === 'pending' ? 'Đang chờ xử lý' : dbState === 'unknown' ? 'Chưa xác minh được database' : 'Không có dữ liệu trong database';
             return '<tr class="' + rowClass + '" title="' + dbTitle + '"><td>' + (start + index + 1) + '</td>' +
                 '<td><span class="email-cell-clamp" title="' + esc(date(item)) + '">' + esc(date(item)) + '</span></td>' +
                 '<td class="email-subject" title="' + esc(subject) + '"><span class="email-cell-clamp">' + esc(subject) + '</span></td>' +
                 '<td><span class="email-cell-clamp" title="' + esc(sender) + '">' + esc(sender) + '</span></td>' +
                 '<td><span class="email-cell-clamp" title="' + esc(errorMsg) + '">' + esc(errorMsg) + '</span></td>' +
                 '<td><span class="email-status ' + statusClass(state) + '">' + esc(state) + '</span></td>' +
+                '<td class="email-permit-number" title="' + esc(permit) + '">' + esc(permit) + '</td>' +
                 '<td><button type="button" class="email-detail-button" data-index="' + index + '" title="Xem chi tiết email"><i class="fa fa-eye"></i></button></td></tr>';
-        }).join('') : '<tr><td colspan="7" class="email-empty-cell">' + (loading ? 'Đang tải dữ liệu...' : 'Không có email phù hợp.') + '</td></tr>';
+        }).join('') : '<tr><td colspan="8" class="email-empty-cell">' + (loading ? 'Đang tải dữ liệu...' : 'Không có email phù hợp.') + '</td></tr>';
         Array.prototype.forEach.call(document.querySelectorAll('.email-detail-button'), function (button) {
             button.onclick = function () { showDetail(rows[parseInt(this.getAttribute('data-index'), 10)]); };
         });
+        hydratePermitNumbers(rows);
         $('emailTotal').textContent = displayed || rows.length ? totalItems.toLocaleString('vi-VN') : '--';
         $('emailSent').textContent = summary ? summary.successFiles.toLocaleString('vi-VN') : '--';
         $('emailFailed').textContent = summary ? summary.errorFiles.toLocaleString('vi-VN') : '--';
@@ -454,5 +516,6 @@
     $('emailReportDownload').onclick=downloadReport; $('emailReportSend').onclick=sendReport;
     Array.prototype.forEach.call(document.querySelectorAll('[data-report-source]'),function(button){button.onclick=function(){if(this.getAttribute('data-report-source')!==sourceMode)selectSource(this.getAttribute('data-report-source'));};});
     $('emailDetailClose').onclick=closeDetail; $('emailDetailBackdrop').onclick=function(event){if(event.target===this)closeDetail();};
+    writeFilters(defaultFilters());
     loadPage();
 }());

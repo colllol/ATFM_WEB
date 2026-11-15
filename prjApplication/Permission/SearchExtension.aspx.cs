@@ -21,6 +21,8 @@ namespace prjApplication.Permission
             public string ToFlightDate { get; set; }
             public string FromEtd { get; set; }
             public string ToEtd { get; set; }
+            public string FromEta { get; set; }
+            public string ToEta { get; set; }
             public string FlightType { get; set; }
             public string PermType { get; set; }
             public string Purpose { get; set; }
@@ -44,6 +46,7 @@ namespace prjApplication.Permission
             public string FROM_AIRP { get; set; }
             public string TO_AIRP { get; set; }
             public string ETD { get; set; }
+            public string ETA { get; set; }
             public string PERMTYPE { get; set; }
             public string FTYPE { get; set; }
             public string OPER_ID { get; set; }
@@ -85,12 +88,25 @@ namespace prjApplication.Permission
                     throw new ArgumentException("Từ giờ ETD không được lớn hơn Đến giờ ETD.");
                 string fromEtdHhmm = selectedFromEtd.ToString(@"hhmm", CultureInfo.InvariantCulture);
                 string toEtdHhmm = selectedToEtd.ToString(@"hhmm", CultureInfo.InvariantCulture);
+                bool hasFromEta = !String.IsNullOrWhiteSpace(request.FromEta);
+                bool hasToEta = !String.IsNullOrWhiteSpace(request.ToEta);
+                bool useEtaFilter = hasFromEta || hasToEta;
+                TimeSpan selectedFromEta = hasFromEta
+                    ? ParseSearchTime(request.FromEta, "Từ giờ ETA")
+                    : TimeSpan.Zero;
+                TimeSpan selectedToEta = hasToEta
+                    ? ParseSearchTime(request.ToEta, "Đến giờ ETA")
+                    : new TimeSpan(23, 59, 0);
+                if (useEtaFilter && selectedFromEta > selectedToEta)
+                    throw new ArgumentException("Từ giờ ETA không được lớn hơn Đến giờ ETA.");
+                string fromEtaHhmm = selectedFromEta.ToString(@"hhmm", CultureInfo.InvariantCulture);
+                string toEtaHhmm = selectedToEta.ToString(@"hhmm", CultureInfo.InvariantCulture);
                 var items = new List<SearchItem>();
 
                 const string sql = @"
                     SELECT RNUM, RECORD_SUM, SOURCE_TYPE, PERM_ID, PERMNBR_ID, PERMDATE,
                            DAYLY, VALIDDATE, VALIDDATEPER, FLIGHTNBR,
-                           FROM_AIRP, TO_AIRP, ETD, PERMTYPE, FTYPE,
+                           FROM_AIRP, TO_AIRP, ETD, ETA, PERMTYPE, FTYPE,
                            OPER_ID, PURPOSE_ID, CRAFT, VIA, REMARK
                     FROM
                     (
@@ -112,6 +128,7 @@ namespace prjApplication.Permission
                                candidates.FROM_AIRP,
                                candidates.TO_AIRP,
                                candidates.ETD,
+                                candidates.ETA,
                                candidates.PERMTYPE,
                                candidates.FTYPE,
                                candidates.OPER_ID,
@@ -140,6 +157,7 @@ namespace prjApplication.Permission
                                TRIM(d.FROM_AIRP) FROM_AIRP,
                                TRIM(d.TO_AIRP) TO_AIRP,
                                TRIM(d.ETD) ETD,
+                                TRIM(d.ETA) ETA,
                                TRIM(m.PERMTYPE) PERMTYPE,
                                TRIM(m.FLIGHTTYPE) FTYPE,
                                TRIM(m.OPER_ID) OPER_ID,
@@ -159,6 +177,11 @@ namespace prjApplication.Permission
                           (
                               :useEtdFilter = 0
                               OR LPAD(TRIM(d.ETD), 4, '0') BETWEEN :fromEtd AND :toEtd
+                          )
+                          AND
+                          (
+                              :useEtaFilter = 0
+                              OR LPAD(TRIM(d.ETA), 4, '0') BETWEEN :fromEta AND :toEta
                           )
                           AND (:flightType IS NULL OR UPPER(TRIM(m.FLIGHTTYPE)) = :flightType)
                           AND (:permType IS NULL OR UPPER(TRIM(m.PERMTYPE)) = :permType)
@@ -231,6 +254,7 @@ namespace prjApplication.Permission
                                TRIM(d.FROM_AIRP) FROM_AIRP,
                                TRIM(d.TO_AIRP) TO_AIRP,
                                TRIM(d.ETD) ETD,
+                                TRIM(d.ETA) ETA,
                                TRIM(m.PERMTYPE) PERMTYPE,
                                TRIM(m.FLIGHTTYPE) FTYPE,
                                TRIM(m.OPER_ID) OPER_ID,
@@ -250,6 +274,11 @@ namespace prjApplication.Permission
                           (
                               :useEtdFilter = 0
                               OR LPAD(TRIM(d.ETD), 4, '0') BETWEEN :fromEtd AND :toEtd
+                          )
+                          AND
+                          (
+                              :useEtaFilter = 0
+                              OR LPAD(TRIM(d.ETA), 4, '0') BETWEEN :fromEta AND :toEta
                           )
                           AND (:flightType IS NULL OR UPPER(TRIM(m.FLIGHTTYPE)) = :flightType)
                           AND (:permType IS NULL OR UPPER(TRIM(m.PERMTYPE)) = :permType)
@@ -280,6 +309,9 @@ namespace prjApplication.Permission
                     command.Parameters.Add("useEtdFilter", OracleDbType.Int32).Value = useEtdFilter ? 1 : 0;
                     command.Parameters.Add("fromEtd", OracleDbType.Varchar2).Value = fromEtdHhmm;
                     command.Parameters.Add("toEtd", OracleDbType.Varchar2).Value = toEtdHhmm;
+                    command.Parameters.Add("useEtaFilter", OracleDbType.Int32).Value = useEtaFilter ? 1 : 0;
+                    command.Parameters.Add("fromEta", OracleDbType.Varchar2).Value = fromEtaHhmm;
+                    command.Parameters.Add("toEta", OracleDbType.Varchar2).Value = toEtaHhmm;
                     AddString(command, "flightType", Normalize(request.FlightType));
                     AddString(command, "permType", Normalize(request.PermType));
                     AddString(command, "purpose", Normalize(request.Purpose));
@@ -311,6 +343,7 @@ namespace prjApplication.Permission
                                 FROM_AIRP = ReadString(reader, "FROM_AIRP"),
                                 TO_AIRP = ReadString(reader, "TO_AIRP"),
                                 ETD = ReadString(reader, "ETD"),
+                                ETA = ReadString(reader, "ETA"),
                                 PERMTYPE = ReadString(reader, "PERMTYPE"),
                                 FTYPE = ReadString(reader, "FTYPE"),
                                 OPER_ID = ReadString(reader, "OPER_ID"),

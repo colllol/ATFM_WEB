@@ -55,11 +55,11 @@
                 <i class="fa fa-eraser"></i> Clear
             </button>
             <button id="spaExportExcel" class="spa-button spa-button-excel" type="button" disabled>
-                <i class="fa fa-file-excel-o"></i> Export Excel
+                <i class="fa fa-file-excel-o"></i> Exp Excel
             </button>
             <button id="spaExportPdf" class="spa-button spa-button-pdf" type="button" disabled
                 title="Xuất toàn bộ danh sách phép đã lọc: chọn Save as PDF trong hộp thoại in">
-                <i class="fa fa-file-pdf-o"></i> Export PDF
+                <i class="fa fa-file-pdf-o"></i> Exp PDF
             </button>
         </div>
 

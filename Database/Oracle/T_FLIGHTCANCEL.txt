@@ -123,10 +123,22 @@ DUMPFILE=t_flightcancel_ge_20260701_%U.dmp
 LOGFILE=exp_t_flightcancel_ge_20260701.log
 TABLES=ATFM.T_FLIGHTCANCEL
 CONTENT=DATA_ONLY
-QUERY=ATFM.T_FLIGHTCANCEL:"WHERE TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR', 'NLS_DATE_LANGUAGE=ENGLISH') >= DATE '2026-07-01'"
+QUERY=ATFM.T_FLIGHTCANCEL:"WHERE TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR', 'NLS_DATE_LANGUAGE=ENGLISH') >= DATE '2026-10-01'"
 METRICS=Y
 LOGTIME=ALL
 EOF
+
+cat > /home/oracle/backup/exp_t_flightcancel_202607.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_flightcancel_ge_20261001_%U.dmp
+LOGFILE=exp_t_flightcancel_ge_20261001.log
+TABLES=ATFM.T_FLIGHTCANCEL
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_FLIGHTCANCEL:"WHERE ATFM.FN_SAFE_FLIGHTCANCEL_DATE(FLIGHTDATE) >= DATE '2026-10-01'"
+METRICS=Y
+LOGTIME=ALL
+EOF
+
   chmod 640 /home/oracle/backup/exp_t_flightcancel_202607.par
 
 Chay export (se hoi password):
@@ -147,8 +159,8 @@ Tao parameter file import. Chi import khi buoc 2 da xoa sach du lieu tu 01/07:
 
   cat > /home/oracle/backup/imp_t_flightcancel_202607.par <<'EOF'
 DIRECTORY=DP_MIG
-DUMPFILE=t_flightcancel_ge_20260701_%U.dmp
-LOGFILE=imp_t_flightcancel_ge_20260701.log
+DUMPFILE=t_flightcancel_ge_20261001_%U.dmp
+LOGFILE=imp_t_flightcancel_ge_01.log
 TABLES=ATFM.T_FLIGHTCANCEL
 CONTENT=DATA_ONLY
 TABLE_EXISTS_ACTION=APPEND

@@ -11,11 +11,14 @@ using System.IO;
 using TuesPechkin;
 using System.Data;
 using System.Configuration;
+using System.Globalization;
 
 namespace prjApplication.RpDHB
 {
     public partial class RpDHB_Hang_QN : System.Web.UI.Page
     {
+        private static readonly string[] DomesticCarrierCodes = { "HVN", "VJC", "SPQ", "PIC", "VFC", "VAG", "BAV", "VSA", "VNC", "BSF", "SAV", "VNA", "VNB", "SFC", "NSF", "HAI", "HAV", "QSU" };
+
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
@@ -62,9 +65,51 @@ namespace prjApplication.RpDHB
         }
         public string BuildContent()
         {
+            if (!HasDateRange()) return EmptyReportMessage();
+
             ReportDHBDAL _rpDAL = new ReportDHBDAL();
-            DataTable _dt = null;
-            _dt = _rpDAL.BCDHB03_Get_HHKVN(txtFromDate.Value.ToString(), txtToDate.Value.ToString());
+            DataTable _dt = _rpDAL.BCDHB03_Get_HHKVN(txtFromDate.Value.ToString(), txtToDate.Value.ToString());
+            if (_dt == null) _dt = new DataTable();
+            if (!_dt.Columns.Contains("OPER_ID")) _dt.Columns.Add("OPER_ID");
+            var domesticCarrierCatalog = new OperDAL().GetAllObject() ?? new List<Oper>();
+            var domesticCarriers = DomesticCarrierCodes
+                .Select(code => domesticCarrierCatalog.FirstOrDefault(item => item != null
+                    && String.Equals(item.OPER_ICAO, code, StringComparison.OrdinalIgnoreCase)))
+                .Where(item => item != null)
+                .ToList();
+            var domesticCarrierCodes = new HashSet<string>(domesticCarriers.Select(item => item.OPER_ICAO.Trim()), StringComparer.OrdinalIgnoreCase);
+            var carrierTotals = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
+            foreach (Oper carrier in domesticCarriers)
+            {
+                string code = carrier.OPER_ICAO.Trim();
+                carrierTotals[code] = new[]
+                {
+                    ParseReportValue(_rpDAL.DHB_HQN_SumQN_MUCDICH(code, "PAX", txtFromDate.Value, txtToDate.Value)),
+                    ParseReportValue(_rpDAL.DHB_HQN_SumQN_MUCDICH(code, "VIP", txtFromDate.Value, txtToDate.Value)),
+                    ParseReportValue(_rpDAL.DHB_HQN_SumQN_MUCDICH(code, "FER", txtFromDate.Value, txtToDate.Value)),
+                    ParseReportValue(_rpDAL.DHB_HQN_SumQN_MUCDICH(code, "QRF", txtFromDate.Value, txtToDate.Value)),
+                    ParseReportValue(_rpDAL.DHB_HQN_SumQT_MUCDICH(code, "PAX", txtFromDate.Value, txtToDate.Value)),
+                    ParseReportValue(_rpDAL.DHB_HQN_SumQT_MUCDICH(code, "VIP", txtFromDate.Value, txtToDate.Value)),
+                    ParseReportValue(_rpDAL.DHB_HQN_SumQT_MUCDICH(code, "FER", txtFromDate.Value, txtToDate.Value)),
+                    ParseReportValue(_rpDAL.DHB_HQN_SumQT_MUCDICH(code, "QRF", txtFromDate.Value, txtToDate.Value))
+                };
+            }
+            var existingCarrierCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (DataRow row in _dt.Rows.Cast<DataRow>().ToList())
+            {
+                var carrierCode = Convert.ToString(row["OPER_ID"]).Trim();
+                if (!domesticCarrierCodes.Contains(carrierCode) || !existingCarrierCodes.Add(carrierCode))
+                {
+                    row.Delete();
+                }
+            }
+            _dt.AcceptChanges();
+            foreach (var carrier in domesticCarriers.Where(item => !existingCarrierCodes.Contains(item.OPER_ICAO.Trim())))
+            {
+                DataRow carrierRow = _dt.NewRow();
+                carrierRow["OPER_ID"] = carrier.OPER_ICAO.Trim();
+                _dt.Rows.Add(carrierRow);
+            }
             DataRow _mrow = null;
 
             string strPAX = "0"; string strVIP = "0"; string strFER = "0"; string strQRF = "0";string strTotal = "0";
@@ -113,22 +158,18 @@ namespace prjApplication.RpDHB
                     {
                         _mrow = _dt.Rows[j];
 
-                         strPAX = _rpDAL.DHB_HQN_SumQN_MUCDICH(_mrow["OPER_ID"].ToString(), "PAX", txtFromDate.Value.ToString(), txtToDate.Value.ToString());
-                        strVIP = _rpDAL.DHB_HQN_SumQN_MUCDICH(_mrow["OPER_ID"].ToString(),"VIP", txtFromDate.Value.ToString(), txtToDate.Value.ToString());
-
-                          strFER = _rpDAL.DHB_HQN_SumQN_MUCDICH(_mrow["OPER_ID"].ToString(), "FER", txtFromDate.Value.ToString(), txtToDate.Value.ToString());
-
-
-                        strQRF = _rpDAL.DHB_HQN_SumQN_MUCDICH(_mrow["OPER_ID"].ToString(),"QRF", txtFromDate.Value.ToString(), txtToDate.Value.ToString());
+                         int[] totals = carrierTotals[_mrow["OPER_ID"].ToString().Trim()];
+                         strPAX = totals[0].ToString();
+                         strVIP = totals[1].ToString();
+                         strFER = totals[2].ToString();
+                         strQRF = totals[3].ToString();
 
                         strTotal = (Convert.ToInt32(strPAX) + Convert.ToInt32(strVIP) + Convert.ToInt32(strFER) + Convert.ToInt32(strQRF)).ToString();
 
-                         strPAX_QT = _rpDAL.DHB_HQN_SumQT_MUCDICH(_mrow["OPER_ID"].ToString(), "PAX", txtFromDate.Value.ToString(), txtToDate.Value.ToString());
-
-                        strVIP_QT = _rpDAL.DHB_HQN_SumQT_MUCDICH(_mrow["OPER_ID"].ToString(), "VIP", txtFromDate.Value.ToString(), txtToDate.Value.ToString());
-                        strFER_QT = _rpDAL.DHB_HQN_SumQT_MUCDICH(_mrow["OPER_ID"].ToString(), "FER", txtFromDate.Value.ToString(), txtToDate.Value.ToString());
-
-                        strQRF_QT = _rpDAL.DHB_HQN_SumQT_MUCDICH(_mrow["OPER_ID"].ToString(), "QRF", txtFromDate.Value.ToString(), txtToDate.Value.ToString());
+                        strPAX_QT = totals[4].ToString();
+                        strVIP_QT = totals[5].ToString();
+                        strFER_QT = totals[6].ToString();
+                        strQRF_QT = totals[7].ToString();
 
                         strTotal_QT = (Convert.ToInt32(strPAX_QT) + Convert.ToInt32(strVIP_QT) + Convert.ToInt32(strFER_QT) + Convert.ToInt32(strQRF_QT)).ToString();
 
@@ -184,6 +225,33 @@ namespace prjApplication.RpDHB
             _htmlContent += "</tr></table>";           
             _htmlContent +="</div>";
             return _htmlContent;
+        }
+
+        private bool HasDateRange()
+        {
+            DateTime fromDate;
+            DateTime toDate;
+            return TryParseReportDate(txtFromDate.Value, out fromDate)
+                && TryParseReportDate(txtToDate.Value, out toDate)
+                && fromDate.Date <= toDate.Date;
+        }
+
+        private static bool TryParseReportDate(string value, out DateTime date)
+        {
+            string[] formats = { "dd-MM-yyyy", "dd/MM/yyyy", "MM/dd/yyyy" };
+            return DateTime.TryParseExact(value == null ? String.Empty : value.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
+                || DateTime.TryParse(value, CultureInfo.CurrentCulture, DateTimeStyles.None, out date);
+        }
+
+        private static int ParseReportValue(string value)
+        {
+            int result;
+            return Int32.TryParse(value, out result) ? result : 0;
+        }
+
+        private string EmptyReportMessage()
+        {
+            return "<div class=\"alert alert-info\" role=\"alert\">Vui lòng chọn Từ ngày và Đến ngày, sau đó nhấn Search.</div>";
         }
         public string BuildFooter()
         {

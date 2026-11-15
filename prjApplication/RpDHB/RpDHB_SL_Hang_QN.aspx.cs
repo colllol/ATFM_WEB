@@ -16,8 +16,14 @@ namespace prjApplication.RpDHB
 {
     public partial class RpDHB_SL_Hang_QN : System.Web.UI.Page
     {
+        private static readonly string[] DomesticCarrierCodes = { "HVN", "VJC", "SPQ", "PIC", "VFC", "VAG", "BAV", "VSA", "VNC", "BSF", "SAV", "VNA", "VNB", "SFC", "NSF", "HAI", "HAV", "QSU" };
         ReportDHBDAL _DAL = new ReportDHBDAL();
         public DataTable _dtnew = null;
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            if (!IsPostBack) BindDomesticCarriers();
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
@@ -48,22 +54,68 @@ namespace prjApplication.RpDHB
             _htmlHeader += "</td>";
             _htmlHeader += "</tr>";
             _htmlHeader += "<tr>";
-            _htmlHeader += "<td class=\"tg-5fpg fontRp14\" colspan=\"18\" style = \"text-align:center;\"><span style = \"font-weight:bold;text-align:center;\"> BÁO CÁO SỐ LIỆU CÁC HÃNG HK TRONG NƯỚC</span>";
+            int columns = 18;
+            _htmlHeader += "<td class=\"tg-5fpg fontRp14\" colspan=\"" + columns + "\" style = \"text-align:center;\"><span style = \"font-weight:bold;text-align:center;\"> BÁO CÁO SỐ LIỆU CÁC HÃNG HK TRONG NƯỚC</span>";
             _htmlHeader += "</td></tr>";
             _htmlHeader += "<tr>";
-            _htmlHeader += "<td class=\"tg-mqab fontRp14\"  colspan=\"8\" style=\"text-align:right;font-weight:bold;\">Từ ngày :" + txtFromDate.Value.ToString() + " </td>";
+            _htmlHeader += "<td class=\"tg-mqab fontRp14\"  colspan=\"" + (columns / 2) + "\" style=\"text-align:right;font-weight:bold;\">Từ ngày :" + txtFromDate.Value.ToString() + " </td>";
             _htmlHeader += "<td class=\"tg-oqgr\"></td>";
-            _htmlHeader += "<td class=\"tg-31sd fontRp14\"  colspan=\"9\" style=\"text-align:left;font-weight:bold;\">Đến ngày:" + txtToDate.Value.ToString() + "</td>";
+            _htmlHeader += "<td class=\"tg-31sd fontRp14\"  colspan=\"" + (columns - columns / 2 - 1) + "\" style=\"text-align:left;font-weight:bold;\">Đến ngày:" + txtToDate.Value.ToString() + "</td>";
             _htmlHeader += "</tr>";
             _htmlHeader += "<tr>";
-            _htmlHeader += "<td style = \"text-align:center;\" class=\"fontRp14\" colspan=\"18\">Kính gửi: Ban tài chính - Tổng Công ty Quản lý bay Việt Nam</td>";
+            _htmlHeader += "<td style = \"text-align:center;\" class=\"fontRp14\" colspan=\"" + columns + "\">Kính gửi: Ban tài chính - Tổng Công ty Quản lý bay Việt Nam</td>";
             _htmlHeader += "</tr>";
             _htmlHeader += "<tr>";
             _htmlHeader += "<td class=\"tg-5fpg\" colspan=\"18\"></td></tr></table></div>";
             return _htmlHeader;
         }
 
+        private void BindDomesticCarriers()
+        {
+            cblDomesticCarriers.Items.Clear();
+            foreach (string code in DomesticCarrierCodes)
+                cblDomesticCarriers.Items.Add(new ListItem(code, code) { Selected = true });
+        }
+
         public string BuildContent_New()
+        {
+            string fromDate = txtFromDate.Value.Trim(), toDate = txtToDate.Value.Trim();
+            DataTable airports = _DAL.DHB_GET_SB_BYMIEN("");
+
+            _dtnew = _DAL.DHB_GET_SLB_HHKVN_BAY_QN_QT(fromDate, toDate);
+
+            var carriers = cblDomesticCarriers.Items.Cast<ListItem>().Where(item => item.Selected).Select(item => item.Value).ToList();
+            var html = new System.Text.StringBuilder("<div id = \"content\"><table class=\"tg\" style=\"width: 100%\"><tr><th class=\"tg-hgcj\" rowspan=\"2\">SÂN BAY</th>");
+            foreach (string carrier in carriers) html.Append("<th class=\"tg-amwm\" colspan=\"3\">").Append(HttpUtility.HtmlEncode(carrier)).Append("</th>");
+            html.Append("<th class=\"tg-amwm\" colspan=\"2\">SUM ALL</th></tr><tr>");
+            foreach (string carrier in carriers) html.Append("<td class=\"tg-baqh\">QN</td><td class=\"tg-baqh\">QT</td><td class=\"tg-baqh\">SUM</td>");
+            html.Append("<td class=\"tg-baqh\"><b>QN</b></td><td class=\"tg-baqh\"><b>QT</b></td></tr>");
+            int[] totals = new int[carriers.Count * 3 + 2];
+            if (!String.IsNullOrEmpty(fromDate) && !String.IsNullOrEmpty(toDate))
+            {
+                if (airports != null)
+                foreach (DataRow airport in airports.Rows)
+                {
+                    string code = airport["AE_CODE"].ToString(); int sumQn = 0, sumQt = 0;
+                    html.Append("<tr><td class=\"tg-baqh\">").Append(HttpUtility.HtmlEncode(code)).Append("</td>");
+                    for (int i = 0; i < carriers.Count; i++)
+                    {
+                        int qn = Convert.ToInt32(GetValue(code, carriers[i], "QN"));
+                        int qt = Convert.ToInt32(GetValue(code, carriers[i], "QT")); int sum = qn + qt;
+                        sumQn += qn; sumQt += qt; totals[i * 3] += qn; totals[i * 3 + 1] += qt; totals[i * 3 + 2] += sum;
+                        html.Append("<td class=\"tg-baqh\">").Append(qn).Append("</td><td class=\"tg-baqh\">").Append(qt).Append("</td><td class=\"tg-baqh\">").Append(sum).Append("</td>");
+                    }
+                    totals[totals.Length - 2] += sumQn; totals[totals.Length - 1] += sumQt;
+                    html.Append("<td class=\"tg-baqh\"><b>").Append(sumQn).Append("</b></td><td class=\"tg-baqh\"><b>").Append(sumQt).Append("</b></td></tr>");
+                }
+                html.Append("<tr><td class=\"tg-baqh\"><b>Tổng</b></td>");
+                foreach (int total in totals) html.Append("<td class=\"tg-baqh\"><b>").Append(total).Append("</b></td>");
+                html.Append("</tr>");
+            }
+            return html.Append("</table></div>").ToString();
+        }
+
+        private string BuildContent_FixedLegacy()
         {
             string _fromDate = txtFromDate.Value.ToString().Trim();
             string _toDate = txtToDate.Value.ToString().Trim();
@@ -83,12 +135,15 @@ namespace prjApplication.RpDHB
             string _qn8 = "0"; string _qt8 = "0"; int _total8 = 0;
             string _qn9 = "0"; string _qt9 = "0"; int _total9 = 0;
             string _qn10 = "0"; string _qt10 = "0"; int _total10 = 0;
+            string _qn11 = "0"; string _qt11 = "0"; int _total11 = 0;
+            string _qn12 = "0"; string _qt12 = "0"; int _total12 = 0;
 
             int _sumqn1 = 0; int _sumqt1 = 0;
 
             int _t1 = 0; int _t2 = 0; int _t3 = 0; int _t4 = 0; int _t5 = 0; int _t6 = 0; int _t7 = 0; int _t8 = 0; int _t9 = 0; int _t10 = 0; int _t11 = 0; int _t12 = 0; int _t13 = 0; int _t14 = 0; int _t15 = 0; int _t16 = 0; int _t17 = 0;int _t18 = 0; int _t19 = 0; int _t20 = 0;
             int _t21 = 0; int _t22 = 0; int _t23 = 0; int _t24 = 0; int _t25 = 0; int _t26 = 0;
             int _t27 = 0; int _t28 = 0; int _t29 = 0; int _t30 = 0; int _t31 = 0; int _t32 = 0;
+            int _t33 = 0; int _t34 = 0; int _t35 = 0; int _t36 = 0; int _t37 = 0; int _t38 = 0;
             string _htmlContent = "";
             _htmlContent += "<div id = \"content\">";
             _htmlContent += "<table class=\"tg\" style=\"width: 100%\">";
@@ -105,6 +160,8 @@ namespace prjApplication.RpDHB
             _htmlContent += "<th class=\"tg-amwm\" colspan=\"3\">VNC</th>";
             _htmlContent += "<th class=\"tg-amwm\" colspan=\"3\">SFC</th>";
             _htmlContent += "<th class=\"tg-amwm\" colspan=\"3\">VAG</th>";
+            _htmlContent += "<th class=\"tg-amwm\" colspan=\"3\">SPQ</th>";
+            _htmlContent += "<th class=\"tg-amwm\" colspan=\"3\">SAV</th>";
             _htmlContent += "<th class=\"tg-amwm\" colspan=\"2\">SUM ALL</th>";
             _htmlContent += "</tr>";
             _htmlContent += "<tr>";
@@ -141,6 +198,12 @@ namespace prjApplication.RpDHB
             _htmlContent += "<td class=\"tg-baqh\">QT</td>";
             _htmlContent += "<td class=\"tg-baqh\">SUM</td>";
 
+            _htmlContent += "<td class=\"tg-baqh\">QN</td>";
+            _htmlContent += "<td class=\"tg-baqh\">QT</td>";
+            _htmlContent += "<td class=\"tg-baqh\">SUM</td>";
+            _htmlContent += "<td class=\"tg-baqh\">QN</td>";
+            _htmlContent += "<td class=\"tg-baqh\">QT</td>";
+            _htmlContent += "<td class=\"tg-baqh\">SUM</td>";
             _htmlContent += "<td class=\"tg-baqh\"><b>QN</b></td>";
             _htmlContent += "<td class=\"tg-baqh\"><b>QT</b></td>";
             _htmlContent += "</tr>";
@@ -251,9 +314,22 @@ namespace prjApplication.RpDHB
                             _t31 += Int32.Parse(_qt10);
                             _t32 += _total10;
 
+                            _qn11 = GetValue(_mrow["AE_CODE"].ToString(), "SPQ", "QN");
+                            _qt11 = GetValue(_mrow["AE_CODE"].ToString(), "SPQ", "QT");
+                            _total11 = Int32.Parse(_qn11) + Int32.Parse(_qt11);
+                            _t33 += Int32.Parse(_qn11);
+                            _t34 += Int32.Parse(_qt11);
+                            _t35 += _total11;
 
-                            _sumqn1 = Int32.Parse(_qn1) + Int32.Parse(_qn2) + Int32.Parse(_qn3) + Int32.Parse(_qn4) + Int32.Parse(_qn5)+ Int32.Parse(_qn6) + Int32.Parse(_qn7) + Int32.Parse(_qn8) + Int32.Parse(_qn9) + Int32.Parse(_qn10);
-                            _sumqt1 = Int32.Parse(_qt1) + Int32.Parse(_qt2) + Int32.Parse(_qt3) + Int32.Parse(_qt4) + Int32.Parse(_qt5)+ Int32.Parse(_qt6) + Int32.Parse(_qt7) + Int32.Parse(_qt8) + Int32.Parse(_qt9) + Int32.Parse(_qn10);
+                            _qn12 = GetValue(_mrow["AE_CODE"].ToString(), "SAV", "QN");
+                            _qt12 = GetValue(_mrow["AE_CODE"].ToString(), "SAV", "QT");
+                            _total12 = Int32.Parse(_qn12) + Int32.Parse(_qt12);
+                            _t36 += Int32.Parse(_qn12);
+                            _t37 += Int32.Parse(_qt12);
+                            _t38 += _total12;
+
+                            _sumqn1 = Int32.Parse(_qn1) + Int32.Parse(_qn2) + Int32.Parse(_qn3) + Int32.Parse(_qn4) + Int32.Parse(_qn5)+ Int32.Parse(_qn6) + Int32.Parse(_qn7) + Int32.Parse(_qn8) + Int32.Parse(_qn9) + Int32.Parse(_qn10) + Int32.Parse(_qn11) + Int32.Parse(_qn12);
+                            _sumqt1 = Int32.Parse(_qt1) + Int32.Parse(_qt2) + Int32.Parse(_qt3) + Int32.Parse(_qt4) + Int32.Parse(_qt5)+ Int32.Parse(_qt6) + Int32.Parse(_qt7) + Int32.Parse(_qt8) + Int32.Parse(_qt9) + Int32.Parse(_qt10) + Int32.Parse(_qt11) + Int32.Parse(_qt12);
 
                             _t16 += _sumqn1;
                             _t17 += _sumqt1;
@@ -293,6 +369,12 @@ namespace prjApplication.RpDHB
                             _htmlContent += "<td class=\"tg-baqh\">" + _qn10 + "</td>";
                             _htmlContent += "<td class=\"tg-baqh\">" + _qt10 + "</td>";
                             _htmlContent += "<td class=\"tg-baqh\">" + _total10 + "</td>";
+                            _htmlContent += "<td class=\"tg-baqh\">" + _qn11 + "</td>";
+                            _htmlContent += "<td class=\"tg-baqh\">" + _qt11 + "</td>";
+                            _htmlContent += "<td class=\"tg-baqh\">" + _total11 + "</td>";
+                            _htmlContent += "<td class=\"tg-baqh\">" + _qn12 + "</td>";
+                            _htmlContent += "<td class=\"tg-baqh\">" + _qt12 + "</td>";
+                            _htmlContent += "<td class=\"tg-baqh\">" + _total12 + "</td>";
 
 
                             _htmlContent += "<td class=\"tg-baqh\"><b>" + _sumqn1 + "</b></td>";
@@ -337,7 +419,15 @@ namespace prjApplication.RpDHB
                 _htmlContent += "<td class=\"tg-baqh\"><b>" + _t27 + "</b></td>";
                 _htmlContent += "<td class=\"tg-baqh\"><b>" + _t28 + "</b></td>";
                 _htmlContent += "<td class=\"tg-baqh\"><b>" + _t29 + "</b></td>";
+                _htmlContent += "<td class=\"tg-baqh\"><b>" + _t30 + "</b></td>";
+                _htmlContent += "<td class=\"tg-baqh\"><b>" + _t31 + "</b></td>";
                 _htmlContent += "<td class=\"tg-baqh\"><b>" + _t32 + "</b></td>";
+                _htmlContent += "<td class=\"tg-baqh\"><b>" + _t33 + "</b></td>";
+                _htmlContent += "<td class=\"tg-baqh\"><b>" + _t34 + "</b></td>";
+                _htmlContent += "<td class=\"tg-baqh\"><b>" + _t35 + "</b></td>";
+                _htmlContent += "<td class=\"tg-baqh\"><b>" + _t36 + "</b></td>";
+                _htmlContent += "<td class=\"tg-baqh\"><b>" + _t37 + "</b></td>";
+                _htmlContent += "<td class=\"tg-baqh\"><b>" + _t38 + "</b></td>";
 
                 _htmlContent += "<td class=\"tg-baqh\"><b>" + _t16 + "</b></td>";
                 _htmlContent += "<td class=\"tg-baqh\"><b>" + _t17 + "</b></td>";
@@ -353,32 +443,35 @@ namespace prjApplication.RpDHB
 
         public string GetValue(string aero, string oper, string type)
         {
-            string _return = "0";
-            int _total = 0;
-            try
+            if (_dtnew == null || _dtnew.Rows.Count == 0
+                || String.IsNullOrWhiteSpace(type)
+                || !_dtnew.Columns.Contains("AERO")
+                || !_dtnew.Columns.Contains("OPER")
+                || !_dtnew.Columns.Contains(type))
             {
-                if (_dtnew.Rows.Count > 0)
+                return "0";
+            }
+
+            string aeroValue = (aero ?? String.Empty).Trim();
+            string operValue = (oper ?? String.Empty).Trim();
+            long total = 0;
+
+            foreach (DataRow row in _dtnew.Rows)
+            {
+                if (!String.Equals(aeroValue, Convert.ToString(row["AERO"]).Trim(), StringComparison.Ordinal)
+                    || !String.Equals(operValue, Convert.ToString(row["OPER"]).Trim(), StringComparison.Ordinal))
                 {
-                    for (int i = 0; i < _dtnew.Rows.Count; i++)
-                    {
-                        if ((aero.Trim() == _dtnew.Rows[i]["AERO"].ToString().Trim()) && (oper.Trim() == _dtnew.Rows[i]["OPER"].ToString().Trim()) && (_dtnew.Rows[i][type].ToString() != "0"))
-                        {
-                            _total += Int32.Parse(_dtnew.Rows[i][type].ToString());                           
-                        }
-
-                    }
-                    _return = _total.ToString();
+                    continue;
                 }
-                else
-                    _return = "0";
-            }
-            catch (Exception ex)
-            {
-                _return = "0";
-                throw ex;
 
+                long value;
+                if (Int64.TryParse(Convert.ToString(row[type]).Trim(), out value))
+                {
+                    total += value;
+                }
             }
-            return _return;
+
+            return total.ToString();
         }
 
 

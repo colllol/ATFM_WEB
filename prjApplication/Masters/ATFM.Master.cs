@@ -328,11 +328,20 @@ namespace prjApplication.Masters
                 bool isActive = activeParentID > 0 ? parent.ID == activeParentID : i == 0;
                 html.Append(isActive ? "<li class=\"active open hover\">" : "<li class=\"hover\">");
 
-                html.Append("<a href=\"#\" class=\"dropdown-toggle\" data-toggle=\"dropdown\">");
+                string parentMenuName = HttpUtility.HtmlAttributeEncode(parent.Name);
+                html.Append("<a href=\"#\" class=\"dropdown-toggle\" data-toggle=\"dropdown\" data-menu-title=\"")
+                    .Append(parentMenuName)
+                    .Append("\" title=\"")
+                    .Append(parentMenuName)
+                    .Append("\" aria-label=\"")
+                    .Append(parentMenuName)
+                    .Append("\">");
                 if (!string.IsNullOrWhiteSpace(parent.Icon))
                 {
                     html.Append("<i class=\"menu-icon\"><img src=\"")
                         .Append(HttpUtility.HtmlAttributeEncode(Global.ApplicationPath + parent.Icon))
+                        .Append("\" alt=\"")
+                        .Append(parentMenuName)
                         .Append("\" style=\"width:28px; height:28px;\" /></i>");
                 }
                 else
@@ -351,8 +360,13 @@ namespace prjApplication.Masters
                     {
                         string separator = child.Url.Contains("?") ? "&" : "?";
                         string childUrl = Global.ApplicationPath + "/" + child.Url + separator + "Menu_ID=" + child.ID;
+                        string childMenuName = HttpUtility.HtmlAttributeEncode(child.Name);
                         html.Append("<li class=\"hover\"><a href=\"")
                             .Append(HttpUtility.HtmlAttributeEncode(childUrl))
+                            .Append("\" title=\"")
+                            .Append(childMenuName)
+                            .Append("\" aria-label=\"")
+                            .Append(childMenuName)
                             .Append("\"><i class=\"menu-icon fa fa-caret-right\"></i>")
                             .Append(HttpUtility.HtmlEncode(child.Name))
                             .Append("</a><b class=\"arrow\"></b></li>");

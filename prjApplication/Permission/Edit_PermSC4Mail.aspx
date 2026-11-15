@@ -331,7 +331,7 @@
         <label id="lblTotalRecord"></label>
         <button type="button" id="btnUpdateList" class="btn btn-sm btn-primary" onclick="btnUpdateList_Onclick()">Update all</button>
         <button type="button" id="btnAcceptedPermSC" class="btn btn-sm btn-success" onclick="btnAcceptedPermSC_Onclick()">Accepted</button>
-        <% if (CanDeletePermission) { %>
+        <% if (_Role != null && _Role.R_Del) { %>
         <button type="button" id="btnDeletePermSC" class="btn btn-sm btn-danger" onclick="btnDeletePermSC_Onclick()"><span class="ace-icon fa fa-trash-o"></span> Delete</button>
         <% } %>
         <button type="button" id="btnGenList" class="btn btn-sm btn-primary" style="display:none;" onclick="btnUpdate_GenBack()">Gen Flights</button>
@@ -493,7 +493,7 @@
                                                         <a runat="server" data-toggle="tooltip" title="Edit">
                                                             <i class="ace-icon fa fa-pencil bigger-130" onclick="mShowDetail(<%# Eval("ID") %>);"></i>
                                                         </a>
-                                                        <a runat="server" data-toggle="tooltip" title="Delete">
+                                                        <a runat="server" data-toggle="tooltip" title="Delete" Visible="<%# _Role != null && _Role.R_Del %>">
                                                             <i class="ace-icon fa fa-trash-o bigger-130" onclick="btnDeleteOnclick(<%# Eval("ID") %>);"></i>
                                                         </a>
                                                         <a data-toggle="tooltip" onclick="LoadShowHisEventClick(this);" class="bigger-140 show-details-btn" title="Show history">
@@ -540,7 +540,23 @@
             $('.detail-row').attr('style','');
         }
         var qEdit = '<%= _Role.R_Edit %>';
-        var canDeletePermSC = <%= CanDeletePermission ? "true" : "false" %>;
+        var canDeletePermSC = <%= (_Role != null && _Role.R_Del) ? "true" : "false" %>;
+        var isPermAccepted = false;
+
+        function setAcceptedState(value) {
+            isPermAccepted = value === true || $.trim(String(value == null ? '' : value)) === '1';
+            var acceptedButton = document.getElementById('btnAcceptedPermSC');
+            var deleteButton = document.getElementById('btnDeletePermSC');
+
+            if (acceptedButton) {
+                acceptedButton.disabled = isPermAccepted || qEdit !== 'True';
+                acceptedButton.title = isPermAccepted ? 'This permission has already been accepted.' : '';
+            }
+            if (deleteButton) {
+                deleteButton.disabled = isPermAccepted;
+                deleteButton.title = isPermAccepted ? 'Accepted permission cannot be deleted.' : '';
+            }
+        }
         
         var phanCach= '<%= _phanCach%>';
         var isCreatePermMaster=false;
@@ -681,7 +697,13 @@
         }
         function ReadInfoPerm(data) {
             
-            var obj = JSON.parse(data.replace(/\n/gi,'<br>').replace(/\\/gi,'\\\\').replace(/\t/gi, '     '));
+            const cleanedData = data
+                .replace(/\r\n|\n|\r/g, '<br>')
+                .replace(/\t/g, '      ');
+
+            const obj = JSON.parse(cleanedData);
+
+            //var obj = JSON.parse(data.replace(/\n/gi, '<br>').replace(/\\/gi, '\\\\').replace(/\t/gi, '     '));
             //var obj = JSON.parse(data);
             txtPERMDATE.value = obj['PERMDATE'] == null ? null : obj['PERMDATE']['DateTime'].replace(/\//g,'-');
             txtPERMNBR_ID.value = obj['PERMNBR_ID'];
@@ -699,6 +721,7 @@
             txtBILLINGADDRESS.value = obj['BILLINGADDRESS']==null?null: obj['BILLINGADDRESS'].replace(/<br>/gi, '\r\n');
             txtPERMCONTENT.value = obj['PERMCONTENT'] == null ? null: obj['PERMCONTENT'].replace(/<br>/gi, '\r\n');
             $('#lblLinkFile').html(obj['LinkFiles']);
+            setAcceptedState(obj['ISACCEPT']);
         }
         function ReadObj() {
             var obj = {
@@ -783,7 +806,10 @@
                 url: url,
                 contentType: "application/json; charset=utf-8",
                 dataType: "json",
-                data: JSON.stringify({ P_ID: parseInt(permId, 10) }),
+                data: JSON.stringify({
+                    P_ID: parseInt(permId, 10),
+                    P_USER: '<%= System.Web.HttpUtility.JavaScriptStringEncode(_user.UserName ?? string.Empty) %>'
+                }),
                 beforeSend: function () {
                     $button.prop('disabled', true);
                     loadingData();
@@ -793,7 +819,8 @@
                     ? null
                     : (data.Value != null ? data.Value : data.ListValue);
                 var result = parseInt(rawResult, 10);
-                if (data != null && data.Code !== '-99' && result !== -1 && result !== -2) {
+                if (data != null && data.Code !== '-99' && result > 0) {
+                    setAcceptedState(1);
                     alert('Accepted successfully.');
                     LoadDataAjax();
                     return;
@@ -809,9 +836,14 @@
                     return;
                 }
 
+                if (result === -4) {
+                    alert('Permission status could not be updated.');
+                    return;
+                }
+
                 alert('Accepted error.');
             }).fail(function (xhr, textStatus, errorThrown) {
-                console.error('[PAcceptedPermSC] Request failed:', {
+                console.error('[PERM_PKG.PAcceptedPermSC] Request failed:', {
                     status: xhr.status,
                     textStatus: textStatus,
                     error: errorThrown,
@@ -819,7 +851,7 @@
                 });
                 alert('Accepted error: ' + (xhr.responseText || errorThrown || textStatus));
             }).always(function () {
-                $button.prop('disabled', false);
+                $button.prop('disabled', isPermAccepted || qEdit !== 'True');
                 unLoadingData('loaddingData');
             });
         }
@@ -828,6 +860,10 @@
             var permId = $.trim($('#perm_id').text());
             if (!canDeletePermSC) {
                 alert('Bạn không có quyền xóa phép.');
+                return;
+            }
+            if (isPermAccepted) {
+                alert('Phép đã Accepted, không thể xóa.');
                 return;
             }
             if (!permId || permId === '0') {
@@ -1324,8 +1360,7 @@
         var rowId = 0;
         var inputId = '';
         var qEdit = '<%= _Role.R_Edit %>';
-        //var qDel = '<%= _Role.R_Del %>';
-         var qDel = 'True';
+        var qDel = '<%= _Role.R_Del %>';
         var dt = ReadObj();
         function GetHisById(_url, _id, user){
             var rHis ='';

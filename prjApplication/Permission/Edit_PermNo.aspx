@@ -328,8 +328,10 @@
         Update all</button> 
     <button type="button" id="btnAcceptedPermNo" class="btn btn-sm btn-success" style="display:none;"
         onclick="btnAcceptedPermNo_Onclick()">Accepted</button>
+    <% if (_Role != null && _Role.R_Del) { %>
     <button type="button" id="btnDeletePermNo" class="btn btn-sm btn-danger" style="display:none;"
         onclick="btnDeletePermNo_Onclick()"><span class="ace-icon fa fa-trash-o"></span> Delete</button>
+    <% } %>
     <button type="button" id="btnGenMess" class="btn btn-sm btn-primary"  onclick="btnGenMessage()">Export Mess Cancel</button>  
     <a  href="<%= Page.ResolveUrl("~/Permission/ListPermissionNo.aspx?Menu_ID=" + Page.Request["Menu_ID"].ToString()) %>"
             class="btn btn-sm btn-primary">
@@ -512,8 +514,23 @@
     <script>
         var qEdit = '<%= _Role.R_Edit %>';
         var qPublish = '<%= _Role.R_Pub %>';
-        var canDeletePermNo = <%= CanDeletePermission ? "true" : "false" %>;
+        var canDeletePermNo = <%= (_Role != null && _Role.R_Del) ? "true" : "false" %>;
         var isPermNoApprovalMode = /\/Edit_PermNO4Mail\.aspx$/i.test(window.location.pathname);
+        var isPermNoAccepted = false;
+
+        function setPermNoAcceptedState(value) {
+            isPermNoAccepted = value === true || $.trim(String(value == null ? '' : value)) === '1';
+            var acceptedButton = document.getElementById('btnAcceptedPermNo');
+            var deleteButton = document.getElementById('btnDeletePermNo');
+            if (acceptedButton) {
+                acceptedButton.disabled = isPermNoAccepted || qPublish !== 'True';
+                acceptedButton.title = isPermNoAccepted ? 'This permission has already been accepted.' : '';
+            }
+            if (deleteButton) {
+                deleteButton.disabled = isPermNoAccepted;
+                deleteButton.title = isPermNoAccepted ? 'Accepted permission cannot be deleted.' : '';
+            }
+        }
         var phanCach = '<%= _phanCach%>';
         var IdSelect = $.trim($('#perm_id').html());
         if (IdSelect === '' || IdSelect === '0') {
@@ -657,6 +674,7 @@
             setSelectedValue(ddlFLIGHTTYPE.id, obj['FLIGHTTYPE'] || (isPermNoApprovalMode ? 'NO' : ''));            
             txtBillingAddress.value = obj['BILLINGADDRESS'] == null ? '' : obj['BILLINGADDRESS'].replace(/<br>/gi, '\r\n');
             txtPermContent.value = obj['PERMCONTENT'] == null ? '' : obj['PERMCONTENT'].replace(/<br>/gi, '\r\n');
+            setPermNoAcceptedState(obj['ISACCEPT']);
         }
         function ReadObj() {
             var x = 0;
@@ -749,14 +767,17 @@
                 method: 'PUT',
                 url: urlApi
                     + 'api/ApiExtension/ExcuteReturnInt'
-                    + '?packageName=PERM_NO_APPROVAL_PKG'
-                    + '&storeName=ACCEPT_PERM_NO',
+                    + '?packageName=PERM_PKG'
+                    + '&storeName=PAcceptedPermNO',
                 contentType: 'application/json; charset=utf-8',
                 dataType: 'json',
-                data: JSON.stringify({ P_ID: permId }),
+                data: JSON.stringify({
+                    P_ID: permId,
+                    P_USER: '<%= System.Web.HttpUtility.JavaScriptStringEncode(_user.UserName ?? string.Empty) %>'
+                }),
                 beforeSend: function () {
                     $button.prop('disabled', true);
-                    loadingData();
+                    preLoadingData();
                 }
             }).done(function (data) {
                 var rawResult = data == null
@@ -767,6 +788,7 @@
                 if (data != null
                     && String(data.Code || '00') !== '-99'
                     && result === 1) {
+                    setPermNoAcceptedState(1);
                     alert('Accepted successfully.');
                     LoadDataAjax(true);
                     return;
@@ -780,7 +802,7 @@
                     alert((data && data.Message) || 'Accepted error.');
                 }
             }).fail(function (xhr, textStatus, errorThrown) {
-                console.error('[PERM_NO_APPROVAL_PKG.ACCEPT_PERM_NO] Request failed:', {
+                console.error('[PERM_PKG.PAcceptedPermNO] Request failed:', {
                     status: xhr.status,
                     textStatus: textStatus,
                     error: errorThrown,
@@ -788,15 +810,21 @@
                 });
                 alert('Accepted error: ' + (xhr.responseText || errorThrown || textStatus));
             }).always(function () {
-                if (qPublish == 'True') {
-                    $button.prop('disabled', false);
-                }
-                unLoadingData('loaddingData');
+                $button.prop('disabled', isPermNoAccepted || qPublish !== 'True');
+                unPreLoadingData();
             });
         }
 
         function btnDeletePermNo_Onclick() {
             var permId = $.trim($('#perm_id').text());
+            if (!canDeletePermNo) {
+                alert('Bạn không có quyền xóa phép.');
+                return;
+            }
+            if (isPermNoAccepted) {
+                alert('Phép đã Accepted, không thể xóa.');
+                return;
+            }
             if (!permId || permId === '0') {
                 alert('Không xác định được phép cần xóa.');
                 return;

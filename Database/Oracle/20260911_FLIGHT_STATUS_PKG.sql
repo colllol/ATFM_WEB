@@ -230,9 +230,14 @@ CREATE OR REPLACE PACKAGE BODY FLIGHT_STATUS_PKG AS
                 ), classified_rows AS (
                     SELECT m.*,
                            CASE
-                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1 AND delay_minutes>=60 THEN 'DELAY_60_PLUS'
-                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1 AND delay_minutes>=30 THEN 'DELAY_30_59'
-                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1 AND delay_minutes>=15 THEN 'DELAY_15_29'
+                             -- Noi dia VVxx-VVxx chi duoc tinh delay sau khi da co ATA;
+                             -- chuyen tu Viet Nam di nuoc ngoai van ket thuc khi co ATD.
+                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1
+                                  AND (domestic=0 OR has_ata=1) AND delay_minutes>=60 THEN 'DELAY_60_PLUS'
+                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1
+                                  AND (domestic=0 OR has_ata=1) AND delay_minutes>=30 THEN 'DELAY_30_59'
+                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1
+                                  AND (domestic=0 OR has_ata=1) AND delay_minutes>=15 THEN 'DELAY_15_29'
                              WHEN (domestic=1 AND has_from=1 AND has_to=1 AND has_atd=1 AND has_ata=1)
                                OR (domestic=0 AND (
                                     (foreign_from=1 AND has_to=1 AND has_ata=1)
@@ -412,9 +417,13 @@ CREATE OR REPLACE PACKAGE BODY FLIGHT_STATUS_PKG AS
                 ), classified_rows AS (
                     SELECT m.*,
                            CASE
-                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1 AND delay_minutes>=60 THEN 'DELAY_60_PLUS'
-                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1 AND delay_minutes>=30 THEN 'DELAY_30_59'
-                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1 AND delay_minutes>=15 THEN 'DELAY_15_29'
+                             -- Ap dung cung quy tac cho du lieu lich su.
+                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1
+                                  AND (domestic=0 OR has_ata=1) AND delay_minutes>=60 THEN 'DELAY_60_PLUS'
+                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1
+                                  AND (domestic=0 OR has_ata=1) AND delay_minutes>=30 THEN 'DELAY_30_59'
+                             WHEN departing_vietnam=1 AND has_to=1 AND has_atd=1
+                                  AND (domestic=0 OR has_ata=1) AND delay_minutes>=15 THEN 'DELAY_15_29'
                              WHEN (domestic=1 AND has_from=1 AND has_to=1 AND has_atd=1 AND has_ata=1)
                                OR (domestic=0 AND (
                                     (foreign_from=1 AND has_to=1 AND has_ata=1)

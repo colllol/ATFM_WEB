@@ -136,3 +136,6 @@ END View_Message;
     END IF;
 END;
 /
+
+
+PLS-00323: subprogram or cursor 'GETDAYLYFLIGHT_GETALL_ADV' is declared in a package specification and must be defined in the package body

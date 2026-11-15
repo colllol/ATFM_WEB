@@ -9,16 +9,42 @@
     };
 
     function post(method, data) {
-        return fetch(window.reportApiBase + 'api/FlightOperationOverview/' + method, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        return fetch(window.location.pathname + '/' + method, {
+            method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' },
             body: JSON.stringify(data)
         }).then(function (response) {
-            return response.json().then(function (result) {
-                if (!response.ok || (result.Code && result.Code !== '00')) throw new Error(result.Message || 'Không thể tải dữ liệu báo cáo.');
-                return camelize(Object.prototype.hasOwnProperty.call(result, 'ListValue') ? result.ListValue : result.d);
+            return response.text().then(function (text) {
+                var result;
+                try { result = JSON.parse(text); }
+                catch (_) { throw new Error('Không nhận được dữ liệu JSON. Vui lòng đăng nhập lại hoặc thử lại.'); }
+                result = result && Object.prototype.hasOwnProperty.call(result, 'd') ? result.d : result;
+                if (!response.ok || !result || (result.Code && result.Code !== '00'))
+                    throw new Error(result && result.Message || 'Không thể tải dữ liệu báo cáo.');
+                return camelize(Object.prototype.hasOwnProperty.call(result, 'ListValue') ? result.ListValue : result);
             });
         });
+    }
+
+    function airportSeries(flights, code, fromDate, toDate) {
+        var daily = fromDate.slice(0, 7) === toDate.slice(0, 7);
+        var start = new Date(fromDate + 'T00:00:00Z'), end = new Date(toDate + 'T00:00:00Z');
+        if (!daily) start.setUTCDate(1);
+        var buckets = [], lookup = {};
+        while (start <= end) {
+            var key = start.toISOString().slice(0, daily ? 10 : 7);
+            var item = { key: key, label: daily ? key.slice(8) + '/' + key.slice(5,7) : key.slice(5,7) + '/' + key.slice(0,4), departures: 0, arrivals: 0 };
+            buckets.push(item); lookup[key] = item;
+            if (daily) start.setUTCDate(start.getUTCDate() + 1); else start.setUTCMonth(start.getUTCMonth() + 1);
+        }
+        flights.forEach(function (flight) {
+            var date = String(flight.flightDate || '').slice(0,10);
+            if (date < fromDate || date > toDate) return;
+            var bucket = lookup[date.slice(0, daily ? 10 : 7)];
+            if (!bucket) return;
+            if (flight.fromAirp === code) bucket.departures++;
+            if (flight.toAirp === code) bucket.arrivals++;
+        });
+        return { daily: daily, buckets: buckets };
     }
 
     function esc(value) {
@@ -29,11 +55,22 @@
 
     function number(value) { return Number(value || 0).toLocaleString('vi-VN'); }
     function airportName(code) { return airportNames[code] || code; }
-    function statusKey(value) { return String(value || '').indexOf('DELAY') === 0 ? 'delay' : 'finished'; }
-    function statusColor(value) { return statusKey(value) === 'finished' ? '#20b486' : '#f5a623'; }
+    function statusKey(value) {
+        value = String(value || '').trim().toUpperCase();
+        if (value.indexOf('DELAY') === 0) return 'delay';
+        if (value === 'FINISHED') return 'finished';
+        return 'not-finished';
+    }
+    function statusColor(value) {
+        var key = statusKey(value);
+        return key === 'finished' ? '#20b486' : key === 'delay' ? '#f5a623' : '#ef5b5b';
+    }
     function statusLabel(value) {
+        value = String(value || '').trim().toUpperCase();
         if (value === 'FINISHED') return 'Hoàn thành';
-        return String(value || '').replace('DELAY_', 'Delay ').replace('_PLUS', '+').replace('_', '–') + ' phút';
+        if (value === 'CANCEL') return 'NOT FINISHED';
+        if (value.indexOf('DELAY') === 0) return value.replace('DELAY_', 'Delay ').replace('_PLUS', '+').replace('_', '–') + ' phút';
+        return value;
     }
 
     function formatDate(value) {
@@ -43,26 +80,34 @@
     function init() {
         var app = document.querySelector('.rn-app[data-report-view="overview"]');
         if (!app) return;
+        var overviewKpis = app.querySelector('.rn-kpis');
+        if (overviewKpis) overviewKpis.remove();
+        app.querySelector('.rn-filters').insertAdjacentHTML('afterend', '<div class="rn-kpis" id="rnOverviewKpis"></div>');
         var airport = app.querySelector('#rnAirport');
         var from = app.querySelector('#rnFrom');
         var to = app.querySelector('#rnTo');
         var apply = app.querySelector('#rnApply');
+        var toLabel = to.closest('.rn-field').querySelector('label');
+        if (toLabel) toLabel.textContent = 'Đến ngày (bao gồm cả ngày này)';
         app.querySelector('.rn-filters').insertAdjacentHTML('beforeend', '<button class="rn-filter-button rn-export-button" type="button" id="rnOverviewExport"><i class="fa fa-file-excel-o"></i> Export Excel</button>');
-        if (window.ReportControls) window.ReportControls.enhanceAll(app.querySelector('.rn-filters'));
+        if (window.ReportControls && window.ReportControls.enhanceAll) window.ReportControls.enhanceAll(app.querySelector('.rn-filters'));
         var today = new Date();
         var firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-        var data = null;
+        var data = { flights: [] };
+        var appliedFrom = '', appliedTo = '';
+        app.querySelector('.rn-filters').insertAdjacentHTML('afterend', '<p id="rnOverviewLoadState" role="status" aria-live="polite" hidden></p>');
+        var loadState = app.querySelector('#rnOverviewLoadState');
         var selectedBar = null;
-        var selectedStatus = '';
         var page = 1;
         var pageSize = 100;
+        var columnFilters = {};
 
         var heroTitle = app.querySelector('.rn-hero h1');
         var heroSubtitle = app.querySelector('.rn-hero p');
         var liveNote = app.querySelector('.rn-live small');
         if (heroTitle) heroTitle.textContent = 'Thông tin tổng quan khai thác bay';
         if (heroSubtitle) heroSubtitle.textContent = 'Tổng hợp chuyến hoàn thành và chuyến delay từ dữ liệu khai thác thực tế';
-        if (liveNote) liveNote.textContent = 'Nguồn T_FINISHED_FLIGHTS';
+        if (liveNote) liveNote.hidden = true;
 
         from.value = formatDate(firstDay);
         to.value = formatDate(today);
@@ -95,66 +140,57 @@
                         : flight.toAirp === selectedBar.code;
                 });
             }
-            if (selectedStatus) flights = flights.filter(function (flight) { return statusKey(flight.status) === selectedStatus; });
+            var filterKeys = ['callsign', 'oper', 'registration', 'permType', 'fromAirp', 'toAirp', 'atdDay', 'ataDay', 'eobtDay', 'status'];
+            flights = flights.filter(function (flight) {
+                return filterKeys.every(function (key) {
+                    var keyword = String(columnFilters[key] || '').trim().toLocaleLowerCase('vi-VN');
+                    if (!keyword) return true;
+                    var value = key === 'status' ? statusLabel(flight.status) : flight[key];
+                    return String(value || '').toLocaleLowerCase('vi-VN').indexOf(keyword) >= 0;
+                });
+            });
             return flights;
         }
 
         function renderKpis() {
-            var total = data.total || 0;
-            var kpis = '<div class="rn-kpis">' +
-                '<div class="rn-kpi" style="--accent:#2387c8"><span>Tổng chuyến bay</span><strong>' + number(total) + '</strong><small>Hoàn thành + Delay</small></div>' +
-                '<div class="rn-kpi" style="--accent:#20b486"><span>Chuyến hoàn thành</span><strong>' + number(data.finished) + '</strong><small>' + (total ? (data.finished * 100 / total).toFixed(1) : 0) + '%</small></div>' +
-                '<div class="rn-kpi" style="--accent:#f5a623"><span>Chuyến Delay</span><strong>' + number(data.delay) + '</strong><small>' + (total ? (data.delay * 100 / total).toFixed(1) : 0) + '%</small></div>' +
-                '<div class="rn-kpi" style="--accent:#8a6ee8"><span>Sân bay khai thác</span><strong>' + number(data.airportCount) + '</strong><small>Nguồn ' + esc(data.source) + '</small></div></div>';
-            var old = app.querySelector('.rn-kpis');
-            if (old) old.outerHTML = kpis;
+            var total = Number(data.total || 0);
+            var items = [
+                { label: 'Tổng chuyến bay', value: total, note: 'Hoàn thành + Delay', color: '#2387c8' },
+                { label: 'Hoàn thành', value: data.finished, note: total ? (Number(data.finished || 0) * 100 / total).toFixed(1) + '%' : '0%', color: '#20b486' },
+                { label: 'Delay', value: data.delay, note: total ? (Number(data.delay || 0) * 100 / total).toFixed(1) + '%' : '0%', color: '#f5a623' },
+                { label: 'Sân bay khai thác', value: data.airportCount, note: '', color: '#8a6ee8' }
+            ];
+            app.querySelector('#rnOverviewKpis').innerHTML = items.map(function (item) {
+                return '<div class="rn-kpi" style="--accent:' + item.color + '"><span>' + item.label + '</span><strong>' + number(item.value) + '</strong>' + (item.note ? '<small>' + esc(item.note) + '</small>' : '') + '</div>';
+            }).join('');
         }
 
-        function donutHtml() {
-            var flights = airportFlights(selectedBar ? selectedBar.code : '');
-            var finished = flights.filter(function (flight) { return statusKey(flight.status) === 'finished'; }).length;
-            var delay = flights.length - finished;
-            var total = flights.length;
-            var items = [
-                { key: 'finished', name: 'Hoàn thành', value: finished, color: '#20b486' },
-                { key: 'delay', name: 'Delay', value: delay, color: '#f5a623' }
+        function renderStatusDonut() {
+            var finished = Number(data.finished || 0), delay = Number(data.delay || 0), total = finished + delay;
+            var radius = 82, circumference = 2 * Math.PI * radius, offset = 0;
+            var values = [
+                { key: 'finished', label: 'Hoàn thành', value: finished, color: '#20b486' },
+                { key: 'delay', label: 'Delay', value: delay, color: '#f5a623' }
             ];
-            var circumference = 2 * Math.PI * 82;
-            var offset = 0;
-            var segments = items.map(function (item) {
+            var segments = values.map(function (item) {
                 var length = total ? item.value / total * circumference : 0;
-                var segment = '<circle class="rn-donut-segment' + (selectedStatus === item.key ? ' is-active' : '') + '" data-status="' + item.key + '" stroke="' + item.color + '" cx="120" cy="120" r="82" stroke-dasharray="' + length + ' ' + (circumference - length) + '" stroke-dashoffset="' + (-offset) + '"></circle>';
+                var segment = '<circle class="rn-donut-segment" data-status="' + item.key + '" data-value="' + item.value + '" cx="120" cy="120" r="' + radius + '" stroke="' + item.color + '" stroke-dasharray="' + length + ' ' + (circumference - length) + '" stroke-dashoffset="-' + offset + '"></circle>';
                 offset += length;
                 return segment;
             }).join('');
-            var cards = items.map(function (item) {
-                return '<div class="rn-status' + (selectedStatus === item.key ? ' is-active' : '') + '" data-status="' + item.key + '" style="--status-color:' + item.color + '"><span>' + item.name + '</span><b>' + number(item.value) + '</b><small>' + (total ? (item.value * 100 / total).toFixed(1) : 0) + '%</small></div>';
+            var cards = values.map(function (item) {
+                var percent = total ? Math.round(item.value / total * 100) : 0;
+                return '<div class="rn-status" style="--status-color:' + item.color + '" data-status="' + item.key + '"><span>' + item.label + '</span><b>' + number(item.value) + '</b><small>' + percent + '%</small></div>';
             }).join('');
-            var centerValue = selectedStatus ? items.filter(function (item) { return item.key === selectedStatus; })[0].value : total;
-            var centerLabel = selectedStatus === 'finished' ? 'Hoàn thành' : selectedStatus === 'delay' ? 'Delay' : selectedBar ? selectedBar.code : 'Tổng chuyến';
-            return '<div class="rn-donut-layout"><div class="rn-donut' + (selectedStatus ? ' has-active' : '') + '"><svg viewBox="0 0 240 240"><circle class="rn-donut-track" cx="120" cy="120" r="82"></circle>' + segments + '</svg><div class="rn-donut-center"><strong>' + number(centerValue) + '</strong><span>' + esc(centerLabel) + '</span></div></div><div class="rn-status-list' + (selectedStatus ? ' has-active' : '') + '">' + cards + '</div></div>';
-        }
-
-        function renderDonut() {
-            var holder = app.querySelector('#rnOverviewDonut');
-            holder.innerHTML = donutHtml();
-            Array.prototype.forEach.call(holder.querySelectorAll('.rn-status,.rn-donut-segment'), function (node) {
-                node.onclick = function () {
-                    var key = this.getAttribute('data-status');
-                    selectedStatus = selectedStatus === key ? '' : key;
-                    page = 1;
-                    renderDonut();
-                    renderPage();
-                };
-            });
-            var subtitle = app.querySelector('#rnDonutSubtitle');
-            subtitle.textContent = selectedBar
-                ? selectedBar.code + ' - ' + airportName(selectedBar.code) + ' • Hoàn thành + Delay'
-                : 'Tất cả sân bay • Hoàn thành + Delay';
+            app.querySelector('#rnOverviewDonut').innerHTML = '<div class="rn-donut-layout"><div class="rn-donut"><svg viewBox="0 0 240 240" role="img" aria-label="Cơ cấu trạng thái chuyến bay"><circle class="rn-donut-track" cx="120" cy="120" r="' + radius + '"></circle>' + segments + '</svg><div class="rn-donut-center"><strong>' + number(total) + '</strong><span>Tổng chuyến</span></div></div><div class="rn-status-list">' + cards + '</div></div>';
         }
 
         function renderBars() {
             var items = data.airports || [];
+            if (!items.length) {
+                var codes = airport.value && airport.value !== 'ALL' ? [airport.value] : Object.keys(airportNames);
+                items = codes.map(function (code) { return { code: code, departures: 0, arrivals: 0 }; });
+            }
             var max = 0;
             items.forEach(function (item) { max = Math.max(max, item.departures, item.arrivals); });
             var bars = items.map(function (item) {
@@ -174,13 +210,34 @@
                     var clicked = { code: this.getAttribute('data-airport'), movement: this.getAttribute('data-movement') };
                     if (selectedBar && selectedBar.code === clicked.code && selectedBar.movement === clicked.movement) selectedBar = null;
                     else selectedBar = clicked;
-                    selectedStatus = '';
                     page = 1;
                     renderBars();
-                    renderDonut();
+                    renderAirportTrend();
                     renderPage();
                 };
             });
+        }
+
+        function renderAirportTrend() {
+            var host = app.querySelector('#rnAirportTrend');
+            host.hidden = !selectedBar;
+            if (!selectedBar) { host.innerHTML = ''; return; }
+            var series = airportSeries(data.flights || [], selectedBar.code, appliedFrom, appliedTo);
+            var width = Math.max(760, series.buckets.length * 58), height = 300, left = 55, top = 25, plotH = 225;
+            var maximum = Math.max(1, series.buckets.reduce(function (m, b) { return Math.max(m,b.departures,b.arrivals); }, 0));
+            var step = (width - left - 20) / Math.max(1,series.buckets.length), parts = [];
+            for (var g=0;g<=4;g++) {
+                var y=top+plotH*g/4;
+                parts.push('<line x1="'+left+'" y1="'+y+'" x2="'+(width-20)+'" y2="'+y+'" stroke="#e0e9f0"/><text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end" font-size="11">'+Math.round(maximum*(4-g)/4)+'</text>');
+            }
+            series.buckets.forEach(function (bucket,i) {
+                ['departures','arrivals'].forEach(function (key,j) {
+                    var value=bucket[key], h=value/maximum*plotH, x=left+i*step+step*(j ? .52 : .17);
+                    parts.push('<rect x="'+x+'" y="'+(top+plotH-h)+'" width="'+(step*.3)+'" height="'+h+'" fill="'+(j ? '#20b486' : '#2387c8')+'"><title>'+esc(bucket.label)+': '+(j ? 'Hạ cánh' : 'Cất cánh')+' '+value+'</title></rect>');
+                });
+                parts.push('<text x="'+(left+step*(i+.5))+'" y="280" text-anchor="middle" font-size="11">'+esc(bucket.label)+'</text>');
+            });
+            host.innerHTML='<h2>'+esc(selectedBar.code+' - '+airportName(selectedBar.code))+'</h2><p class="rn-card-subtitle">Số lượt cất/hạ cánh theo '+(series.daily ? 'ngày' : 'tháng')+'</p><div style="overflow-x:auto"><svg role="img" aria-label="Biểu đồ cất hạ cánh theo thời gian" viewBox="0 0 '+width+' '+height+'" style="width:100%;min-width:'+width+'px">'+parts.join('')+'</svg></div><div class="rn-legend"><span><i class="rn-dot" style="background:#2387c8"></i>Cất cánh</span><span><i class="rn-dot" style="background:#20b486"></i>Hạ cánh</span></div>';
         }
 
         function renderPage() {
@@ -195,7 +252,6 @@
             app.querySelector('#rnOverviewRows').innerHTML = rows;
             var title = 'Danh sách chuyến bay';
             if (selectedBar) title += ' ' + (selectedBar.movement === 'departure' ? 'cất cánh' : 'hạ cánh') + ' tại ' + selectedBar.code;
-            if (selectedStatus) title += ' - ' + (selectedStatus === 'finished' ? 'Hoàn thành' : 'Delay');
             app.querySelector('#rnOverviewListTitle').textContent = title + ' (' + number(flights.length) + ')';
             app.querySelector('#rnOverviewPageInfo').textContent = 'Trang ' + page + '/' + pages + ' • ' + number(flights.length) + ' dòng';
             app.querySelector('#rnOverviewPrev').disabled = page <= 1;
@@ -204,32 +260,54 @@
 
         function render(result) {
             data = result;
+            appliedFrom = result.fromDate; appliedTo = result.toDate;
             selectedBar = null;
-            selectedStatus = '';
             page = 1;
             syncAirportOptions(data.airports);
-            renderKpis();
-            var grid = '<div class="rn-grid"><article class="rn-card"><h2>Cơ cấu trạng thái</h2><p class="rn-card-subtitle" id="rnDonutSubtitle"></p><div id="rnOverviewDonut"></div></article>' +
-                '<article class="rn-card"><h2>Cất/hạ cánh theo sân bay</h2><p class="rn-card-subtitle">Nhấn vào từng cột để cập nhật biểu đồ trạng thái và danh sách chi tiết</p><div class="rn-airport-chart-scroll rn-overview-chart-scroll"><div class="rn-airport-chart" id="rnOverviewBars"></div></div><div class="rn-legend"><span><i class="rn-dot" style="background:#2387c8"></i>Cất cánh</span><span><i class="rn-dot" style="background:#20b486"></i>Hạ cánh</span></div></article>' +
-                '<article class="rn-card wide rn-flight-list-card"><div class="rn-flight-list-head"><div><h2 id="rnOverviewListTitle">Danh sách chuyến bay</h2><p class="rn-card-subtitle">Dữ liệu chi tiết giống báo cáo trạng thái; có thể lọc tiếp bằng cột sân bay và biểu đồ tròn</p></div><label class="rn-page-size">Số dòng <select id="rnOverviewPageSize"><option>25</option><option>50</option><option selected>100</option><option>200</option><option>500</option><option>1000</option></select></label></div>' +
-                '<div class="rn-table-wrap rn-flight-detail-wrap"><table class="rn-table rn-flight-detail-table"><thead><tr><th>STT</th><th>CALLSIGN</th><th>OPER</th><th>REGISTRATION</th><th>PERMTYPE</th><th>FROM_AIRP</th><th>TO_AIRP</th><th>ATDDAY</th><th>ATADAY</th><th>EOBTDAY</th><th>TRẠNG THÁI</th></tr></thead><tbody id="rnOverviewRows"></tbody></table></div>' +
-                '<div class="rn-flight-pager"><button type="button" class="rn-filter-button" id="rnOverviewPrev">‹ Trước</button><span id="rnOverviewPageInfo"></span><button type="button" class="rn-filter-button" id="rnOverviewNext">Sau ›</button></div></article></div>';
+            var grid = '<div class="rn-grid"><article class="rn-card wide"><h2>Cơ cấu trạng thái chuyến bay</h2><p class="rn-card-subtitle">Chuyến hoàn thành và chuyến delay trong kỳ</p><div id="rnOverviewDonut"></div></article><article class="rn-card wide"><h2>C\u1ea5t/h\u1ea1 c\u00e1nh theo s\u00e2n bay</h2><p class="rn-card-subtitle">Ch\u1ecdn c\u1ed9t \u0111\u1ec3 l\u1ecdc danh s\u00e1ch chi ti\u1ebft chuy\u1ebfn bay</p><div class="rn-airport-chart-scroll rn-overview-chart-scroll"><div class="rn-airport-chart" id="rnOverviewBars"></div></div><div class="rn-legend"><span><i class="rn-dot" style="background:#2387c8"></i>C\u1ea5t c\u00e1nh</span><span><i class="rn-dot" style="background:#20b486"></i>H\u1ea1 c\u00e1nh</span></div></article>' +
+                '<article id="rnAirportTrend" class="rn-card wide" hidden></article><article class="rn-card wide rn-flight-list-card"><div class="rn-flight-list-head"><div><h2 id="rnOverviewListTitle">Danh s\u00e1ch chuy\u1ebfn bay</h2><p class="rn-card-subtitle">Chi ti\u1ebft c\u00e1c chuy\u1ebfn bay theo b\u1ed9 l\u1ecdc v\u00e0 s\u00e2n bay \u0111\u00e3 ch\u1ecdn</p></div><label class="rn-page-size">S\u1ed1 d\u00f2ng <select id="rnOverviewPageSize"><option>25</option><option>50</option><option selected>100</option><option>200</option><option>500</option><option>1000</option></select></label></div>' +
+                '<div class="rn-table-wrap rn-flight-detail-wrap"><table class="rn-table rn-flight-detail-table"><thead>' +
+                '<tr class="rn-overview-filter-row"><th></th><th><input data-column="callsign" aria-label="Tìm CALLSIGN" placeholder="Tìm..."></th><th><input data-column="oper" aria-label="Tìm OPER" placeholder="Tìm..."></th><th><input data-column="registration" aria-label="Tìm REGISTRATION" placeholder="Tìm..."></th><th><input data-column="permType" aria-label="Tìm PERMTYPE" placeholder="Tìm..."></th><th><input data-column="fromAirp" aria-label="Tìm FROM_AIRP" placeholder="Tìm..."></th><th><input data-column="toAirp" aria-label="Tìm TO_AIRP" placeholder="Tìm..."></th><th><input data-column="atdDay" aria-label="Tìm ATDDAY" placeholder="Tìm..."></th><th><input data-column="ataDay" aria-label="Tìm ATADAY" placeholder="Tìm..."></th><th><input data-column="eobtDay" aria-label="Tìm EOBTDAY" placeholder="Tìm..."></th><th><input data-column="status" aria-label="Tìm trạng thái" placeholder="Tìm..."></th></tr>' +
+                '<tr class="rn-overview-column-head"><th>STT</th><th>CALLSIGN</th><th>OPER</th><th>REGISTRATION</th><th>PERMTYPE</th><th>FROM_AIRP</th><th>TO_AIRP</th><th>ATDDAY</th><th>ATADAY</th><th>EOBTDAY</th><th>TR\u1ea0NG TH\u00c1I</th></tr></thead><tbody id="rnOverviewRows"></tbody></table></div>' +
+                '<div class="rn-flight-pager"><button type="button" class="rn-filter-button" id="rnOverviewPrev">\u2039 Tr\u01b0\u1edbc</button><span id="rnOverviewPageInfo"></span><button type="button" class="rn-filter-button" id="rnOverviewNext">Sau \u203a</button></div></article></div>';
             var oldGrid = app.querySelector('.rn-grid');
             if (oldGrid) oldGrid.outerHTML = grid;
             app.querySelector('#rnOverviewPageSize').onchange = function () { pageSize = parseInt(this.value, 10); page = 1; renderPage(); };
             app.querySelector('#rnOverviewPrev').onclick = function () { if (page > 1) { page--; renderPage(); } };
             app.querySelector('#rnOverviewNext').onclick = function () { var pages = Math.max(1, Math.ceil(detailFlights().length / pageSize)); if (page < pages) { page++; renderPage(); } };
+            Array.prototype.forEach.call(app.querySelectorAll('.rn-overview-filter-row input[data-column]'), function (input) {
+                var key = input.getAttribute('data-column');
+                input.value = columnFilters[key] || '';
+                input.oninput = function () {
+                    columnFilters[key] = this.value;
+                    page = 1;
+                    renderPage();
+                };
+            });
+            renderKpis();
+            renderStatusDonut();
             renderBars();
-            renderDonut();
+            renderAirportTrend();
             renderPage();
         }
 
         function load() {
+            if (!from.value || !to.value || from.value > to.value || to.value > formatDate(new Date())) { alert('Khoảng ngày lọc không hợp lệ.'); return; }
+            loadState.hidden = false;
+            loadState.textContent = 'Đang tải dữ liệu khai thác bay…';
             apply.disabled = true;
             apply.textContent = 'Đang tải...';
             post('GetData', { fromDate: from.value, toDate: to.value, airport: airport.value })
-                .then(render)
-                .catch(function (error) { alert(error.message); })
+                .then(function (result) {
+                    render(result);
+                    loadState.textContent = (result.flights || []).length ? '' : 'Không có chuyến bay trong khoảng lọc đã chọn.';
+                    loadState.hidden = !!(result.flights || []).length;
+                })
+                .catch(function (error) {
+                    loadState.hidden = false;
+                    loadState.textContent = 'Không tải được dữ liệu: ' + error.message;
+                    if (!appliedFrom) app.querySelector('.rn-grid').innerHTML = '<article class="rn-card wide"><p>Chưa có dữ liệu báo cáo. Kiểm tra thông báo phía trên và nhấn Áp dụng để thử lại.</p></article>';
+                })
                 .then(function () {
                     apply.disabled = false;
                     apply.innerHTML = '<i class="fa fa-filter"></i> Áp dụng';
@@ -240,8 +318,9 @@
         app.querySelector('#rnOverviewExport').onclick = function () {
             var rows = detailFlights();
             if (!rows.length) { alert('Không có dữ liệu để xuất Excel.'); return; }
+            if (!window.ReportControls || !window.ReportControls.exportExcel) { alert('Chức năng xuất Excel chưa sẵn sàng.'); return; }
             window.ReportControls.exportExcel({
-                fileName: 'FlightOperationOverview_' + from.value + '_' + to.value,
+                fileName: 'FlightOperationOverview_' + appliedFrom + '_' + appliedTo,
                 rows: rows,
                 columns: [
                     { label: 'No', key: '__no' }, { label: 'CALLSIGN', key: 'callsign' },
@@ -253,6 +332,7 @@
                 ]
             });
         };
+        render({ flights: [], airports: [], fromDate: from.value, toDate: to.value, source: 'dữ liệu khai thác bay' });
         load();
     }
 

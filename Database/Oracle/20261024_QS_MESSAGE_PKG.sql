@@ -29,6 +29,7 @@ CREATE OR REPLACE PACKAGE QS_MESSAGE_PKG AS
     (
         p_StartDate  IN VARCHAR2,
         p_FinishDate IN VARCHAR2,
+        p_FlightIds  IN VARCHAR2,
         p_User       IN VARCHAR2 DEFAULT NULL,
         p_ReturnCode OUT NUMBER
     );
@@ -184,6 +185,7 @@ CREATE OR REPLACE PACKAGE BODY QS_MESSAGE_PKG AS
     (
         p_StartDate  IN VARCHAR2,
         p_FinishDate IN VARCHAR2,
+        p_FlightIds  IN VARCHAR2,
         p_User       IN VARCHAR2 DEFAULT NULL,
         p_ReturnCode OUT NUMBER
     )
@@ -202,11 +204,20 @@ CREATE OR REPLACE PACKAGE BODY QS_MESSAGE_PKG AS
         v_last_oper_group   VARCHAR2(50);
         v_oper_group        VARCHAR2(50);
         v_group_header      VARCHAR2(100);
+        v_flight_ids        VARCHAR2(32767);
     BEGIN
         v_start_date := PARSE_DATE(p_StartDate);
         v_finish_date := PARSE_DATE(p_FinishDate);
         IF v_finish_date < v_start_date THEN
             RAISE_APPLICATION_ERROR(-20001, 'P_FINISHDATE must be >= P_STARTDATE');
+        END IF;
+
+        -- The caller must explicitly select the accepted flights to export.
+        -- Validate the comma-separated IDs before using them in the query.
+        v_flight_ids := REPLACE(TRIM(p_FlightIds), ' ', '');
+        IF v_flight_ids IS NULL
+           OR NOT REGEXP_LIKE(v_flight_ids, '^[0-9]+(,[0-9]+)*$') THEN
+            RAISE_APPLICATION_ERROR(-20002, 'P_FLIGHTIDS must contain selected flight IDs');
         END IF;
 
         DELETE FROM T_PLAN_MESSAGE
@@ -222,6 +233,7 @@ CREATE OR REPLACE PACKAGE BODY QS_MESSAGE_PKG AS
              WHERE ISACCEPTED = 1
                AND FLIGHTDATE >= v_start_date
                AND FLIGHTDATE < v_finish_date + 1
+               AND INSTR(',' || v_flight_ids || ',', ',' || TO_CHAR(FLIGHT_ID) || ',') > 0
              GROUP BY TRUNC(FLIGHTDATE)
              ORDER BY TRUNC(FLIGHTDATE)
         )
@@ -242,6 +254,7 @@ CREATE OR REPLACE PACKAGE BODY QS_MESSAGE_PKG AS
                  WHERE ISACCEPTED = 1
                    AND FLIGHTDATE >= d.FLIGHT_DATE
                    AND FLIGHTDATE < d.FLIGHT_DATE + 1
+                   AND INSTR(',' || v_flight_ids || ',', ',' || TO_CHAR(FLIGHT_ID) || ',') > 0
                  ORDER BY CASE
                               WHEN UPPER(TRIM(OPER)) IN ('QS', 'QSU') THEN 'QS'
                               ELSE NVL(UPPER(TRIM(OPER)), 'KHAC')
@@ -268,9 +281,19 @@ CREATE OR REPLACE PACKAGE BODY QS_MESSAGE_PKG AS
 
                 v_line := v_line
                     || LPAD(TO_CHAR(v_flight_number), 2, '0') || ' '
-                    || RPAD(CLEAN_SINGLE_LINE(f.CALLSIGN, 30), 20)
+                    -- Keep the complete CALLSIGN.  Its length is variable, so
+                    -- separate it from FROM by two spaces instead of padding
+                    -- it to a fixed-width column (which also truncated it).
+                    || CLEAN_SINGLE_LINE(f.CALLSIGN, 32767) || '  '
                     || RPAD(CLEAN_SINGLE_LINE(f.FROM_AIRP, 180), 34)
-                    || 'H:' || RPAD(CLEAN_SINGLE_LINE(f.VIA, 20), 8)
+                    -- VIA is the flight level.  Preserve a level entered in
+                    -- its complete form (for example H:3000); otherwise add
+                    -- the conventional H: prefix to the numeric value.
+                    || CASE
+                           WHEN REGEXP_LIKE(CLEAN_SINGLE_LINE(f.VIA, 20), '^H:', 'i')
+                               THEN RPAD(CLEAN_SINGLE_LINE(f.VIA, 20), 10)
+                           ELSE 'H:' || RPAD(CLEAN_SINGLE_LINE(f.VIA, 20), 8)
+                       END
                     || CLEAN_SINGLE_LINE(f.ETD, 10)
                     || NVL(FORMAT_TO(f.TO_AIRP), '')
                     || CHR(10);
@@ -342,3 +365,14 @@ SELECT OBJECT_NAME, OBJECT_TYPE, STATUS
   FROM USER_OBJECTS
  WHERE OBJECT_NAME = 'QS_MESSAGE_PKG'
  ORDER BY OBJECT_TYPE;
+
+SELECT TYPE, LINE, POSITION, TEXT
+  FROM USER_ERRORS
+ WHERE NAME = 'QS_MESSAGE_PKG'
+ ORDER BY TYPE, SEQUENCE;
+
+SELECT ARGUMENT_NAME, POSITION, IN_OUT, DATA_TYPE, DEFAULTED
+  FROM USER_ARGUMENTS
+ WHERE PACKAGE_NAME = 'QS_MESSAGE_PKG'
+   AND OBJECT_NAME = 'EXPORT_QS_PLAN_MESSAGE'
+ ORDER BY OVERLOAD, SEQUENCE;

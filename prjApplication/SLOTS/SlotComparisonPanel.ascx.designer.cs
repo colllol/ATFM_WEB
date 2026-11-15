@@ -16,6 +16,7 @@ namespace prjApplication.SLOTS
         protected global::System.Web.UI.WebControls.LinkButton btnKQ3;
         protected global::System.Web.UI.WebControls.LinkButton btnKQ4;
         protected global::System.Web.UI.WebControls.Button btnExport;
+        protected global::System.Web.UI.WebControls.Button btnExportAll;
         protected global::System.Web.UI.WebControls.Literal litResultTitle;
         protected global::System.Web.UI.WebControls.Literal litResultDescription;
         protected global::System.Web.UI.WebControls.Label lblResultTotal;

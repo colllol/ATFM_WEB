@@ -95,12 +95,12 @@ Xoa du lieu tu 01/07/2026 tro di tren dich, sau do commit. Thuc hien trong cua
 chuyen doi khi ung dung da dung ghi vao bang:
 
   DELETE FROM DAY_FLIGHTS_BAK
-  WHERE FLIGHTDATE >= DATE '2026-07-01';
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
   COMMIT;
 
   SELECT COUNT(*) AS remaining_rows_from_july
   FROM DAY_FLIGHTS_BAK
-  WHERE FLIGHTDATE >= DATE '2026-07-01';
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
 
 Ket qua remaining_rows_from_july phai bang 0 truoc khi import.
 
@@ -121,7 +121,7 @@ DUMPFILE=day_flights_bak_%U.dmp
 LOGFILE=exp_day_flights_bak_202610.log
 TABLES=ATFM.DAY_FLIGHTS_BAK
 CONTENT=DATA_ONLY
-QUERY=ATFM.DAY_FLIGHTS_BAK:"WHERE FLIGHTDATE >= DATE '2026-07-01'"
+QUERY=ATFM.DAY_FLIGHTS_BAK:"WHERE FLIGHTDATE >= DATE '2026-10-01'"
 FLASHBACK_TIME=SYSTIMESTAMP
 METRICS=Y
 LOGTIME=ALL
