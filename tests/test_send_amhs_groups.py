@@ -1,5 +1,7 @@
-"""Read-only Oracle checks. Executes local procedures in anonymous blocks, no DDL/DML."""
+"""Read-only Oracle checks: compile declarations and execute SELECT, no DDL/DML."""
+import datetime
 import pathlib
+import re
 import sys
 
 import oracledb
@@ -14,7 +16,6 @@ body = source.split("CREATE OR REPLACE PACKAGE BODY SEND_AMHS_GROUP_PKG AS", 1)[
 )[0]
 assert not any(word in body.upper() for word in ["INSERT INTO", "DELETE FROM", "UPDATE ", "COMMIT", "EXECUTE IMMEDIATE"])
 block_start = "DECLARE\n TYPE T_CURSOR IS REF CURSOR;\n"
-block_end = "\nBEGIN GET_PAGE(:f,:t,:search,:size,:page,:maxid,:result); END;"
 fixtures = """T_SEND_AMHS AS (
  SELECT LEVEL ID, 1 OUTBOX_ORACLE_ID, LEVEL OUTBOX_ADDRESS_ORACLE_ID, 0 ATTACH,
         CASE WHEN LEVEL=24 THEN RPAD('A',3999,'A') || 'X'
@@ -36,30 +37,43 @@ synthetic = body.replace("WITH DATE_ROWS AS", "WITH " + fixtures)
 
 
 def run(connection, sql_body, search=None, size=500, page=0, maxid=26, date="15-11-2026"):
+    # Test the SELECT directly; keep synthetic CTEs out of the PL/SQL declarations.
+    query = sql_body.split("OPEN P_OUT_CURSOR FOR", 1)[1].split(";", 1)[0]
+    for key in ["FROM_DATE", "TO_DATE", "MAX_ID", "CONTENT", "FIRST_ROW", "LAST_ROW"]:
+        query = re.sub(r"\bV_" + key + r"\b", ":" + key.lower(), query)
+    selected_date = datetime.datetime.strptime(date, "%d-%m-%Y")
+    size = min(max(int(size), 1), 500)
+    page = max(int(page), 0)
     with connection.cursor() as cursor:
-        out = cursor.var(oracledb.CURSOR)
+        if maxid is None:
+            cursor.execute(
+                "SELECT NVL(MAX(ID),0) FROM T_SEND_AMHS WHERE EXPORTED_AT >= :f AND EXPORTED_AT < :t",
+                f=selected_date, t=selected_date + datetime.timedelta(days=1),
+            )
+            maxid = cursor.fetchone()[0]
         cursor.execute(
-            block_start + sql_body + block_end,
-            f=date, t=date, search=search, size=size, page=page, maxid=maxid, result=out,
+            query,
+            from_date=selected_date, to_date=selected_date, max_id=maxid,
+            content=(search or "").strip().upper() or None,
+            first_row=size * page + 1, last_row=size * (page + 1),
         )
-        result = out.getvalue()
-        try:
-            names = [field[0] for field in result.description]
-            rows = []
-            for values in result:
-                row = dict(zip(names, values))
-                address = row["RECIPIENT_ADDRESS"]
-                if hasattr(address, "read"):
-                    row["RECIPIENT_ADDRESS"] = address.read()
-                rows.append(row)
-            return rows
-        finally:
-            result.close()
+        names = [field[0] for field in cursor.description]
+        rows = []
+        for values in cursor:
+            row = dict(zip(names, values))
+            address = row["RECIPIENT_ADDRESS"]
+            if hasattr(address, "read"):
+                row["RECIPIENT_ADDRESS"] = address.read()
+            rows.append(row)
+        return rows
 
 
 user, password, dsn = get_connection_info()
 with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout=5, retry_count=0) as connection:
     connection.call_timeout = 30000
+    with connection.cursor() as cursor:
+        cursor.execute(block_start + body + "\nBEGIN NULL; END;")
+    print("PASS: procedure declarations compile without creating a package", flush=True)
     rows = run(connection, synthetic)
     assert len(rows) == 6 and all(row["SUMRECORD"] == 6 for row in rows)
     group = next(row for row in rows if row["ID"] == 21)

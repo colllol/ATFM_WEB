@@ -570,14 +570,18 @@
                 return null;
             }
 
-            return {
+            var request = {
                 P_FROM_DATE: fromText,
                 P_TO_DATE: toText,
                 P_CONTENT: $.trim($('#txtAmhsContent').val()),
                 P_PAGE_SIZE: exportAll ? 500 : (parseInt($('#ddlAmhsPageSize').val(), 10) || 100),
-                P_PAGE_INDEX: exportAll ? 0 : amhsOutboxPageIndex,
-                P_MAX_ID: exportAll ? null : amhsOutboxSnapshotId
+                P_PAGE_INDEX: exportAll ? 0 : amhsOutboxPageIndex
             };
+            // ApiExtension rejects an explicit null NUMBER; omit it to use the Oracle default.
+            if (!exportAll && amhsOutboxSnapshotId != null) {
+                request.P_MAX_ID = amhsOutboxSnapshotId;
+            }
+            return request;
         }
 
         function setAmhsOutboxLoading(loading) {

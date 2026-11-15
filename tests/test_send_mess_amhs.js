@@ -108,17 +108,26 @@ function row(id, total = 1) {
     equal(h.requests[1].body.P_PAGE_INDEX, 1, 'Next page advances one group page');
     h.ctx.searchAmhsOutbox();
     await settle();
-    equal(h.requests[2].body.P_MAX_ID, null, 'New search resets high-water mark');
+    equal(h.requests[2].body.P_MAX_ID, undefined, 'New search omits empty high-water mark');
+    check(!Object.prototype.hasOwnProperty.call(h.requests[0].body, 'P_MAX_ID'), 'First load never sends explicit null NUMBER');
 
     h = harness(request => ({ Code: '00', ListValue: request.P_PAGE_INDEX === 0
         ? Array.from({ length: 500 }, (_, i) => row(i + 1, 501)) : [row(501, 501)] }));
     h.ctx.exportAmhsOutbox();
     await settle();
     equal(h.requests.length, 2, 'Export loads beyond first 500 groups');
+    check(!Object.prototype.hasOwnProperty.call(h.requests[0].body, 'P_MAX_ID'), 'First export page omits empty numeric parameter');
     equal(h.requests[1].body.P_MAX_ID, 9000, 'Export pages share a high-water mark');
     equal(h.downloads[0].rows.length, 501, 'Excel receives every group');
     equal(h.ctx.amhsOutboxExporting, false, 'Export unlocks UI');
     equal(h.alerts.length, 0, 'Successful export has no error');
+
+    h = harness(request => request.P_MAX_ID === null
+        ? { Code: '-99', Message: 'Cannot bind null NUMBER' }
+        : { Code: '00', ListValue: [row(1)] });
+    h.ctx.loadAmhsOutbox();
+    await settle();
+    equal(h.alerts.length, 0, 'API rejecting null NUMBER still loads successfully');
 
     h = harness(request => request.P_PAGE_INDEX === 0
         ? { Code: '00', ListValue: [row(1, 2)] } : new Error('offline'));
