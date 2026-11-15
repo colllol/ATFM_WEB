@@ -128,7 +128,7 @@
 
         #tblAmhsOutbox {
             width: 100%;
-            min-width: 1180px;
+            min-width: 1360px;
             margin: 0;
             table-layout: fixed;
         }
@@ -173,6 +173,21 @@
             overflow: auto;
             white-space: pre-wrap;
             word-break: break-word;
+        }
+
+        #tblAmhsOutbox .amhs-recipient-cell {
+            max-height: 96px;
+            overflow: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .amhs-recipient-count {
+            display: block;
+            margin-bottom: 3px;
+            color: #15527f;
+            font-size: 11px;
+            font-weight: 700;
         }
 
         .amhs-address-link {
@@ -364,7 +379,7 @@
         </div>
 
         <div class="amhs-outbox-summary">
-            <span id="amhsOutboxTotal">Tổng số: 0</span>
+            <span id="amhsOutboxTotal">Tổng số: 0 nhóm điện văn</span>
             <span id="amhsOutboxCriteria"></span>
         </div>
 
@@ -377,15 +392,15 @@
                     <col style="width: 70px;" />
                     <col style="width: 225px;" />
                     <col style="width: 120px;" />
-                    <col style="width: 78px;" />
+                    <col style="width: 250px;" />
                     <col style="width: 70px;" />
                     <col style="width: 360px;" />
                 </colgroup>
                 <thead>
                     <tr>
                         <th>No</th>
-                        <th>ID</th>
-                        <th>Thời gian</th>
+                        <th title="ID lịch sử của lần gửi gần nhất trong nhóm">ID</th>
+                        <th>Gửi gần nhất</th>
                         <th>Ưu tiên</th>
                         <th>Địa chỉ gửi</th>
                         <th>Tiêu đề</th>
@@ -439,15 +454,18 @@
         var amhsOutboxPageIndex = 0;
         var amhsOutboxTotalRecords = 0;
         var amhsOutboxLoading = false;
+        var amhsOutboxExporting = false;
+        var amhsOutboxSnapshotId = null;
         var amhsOutboxUrl = (window.reportApiBase || '')
-            + 'api/ApiExtension/ExcuteTable?packageName=SEND_AMHS_HISTORY_PKG&storeName=GET_PAGE';
+            + 'api/ApiExtension/ExcuteTable?packageName=SEND_AMHS_GROUP_PKG&storeName=GET_PAGE';
         var amhsAddressUrl = (window.reportApiBase || '')
             + 'api/ApiExtension/ExcuteTable?packageName=AMHS_OUTBOX_PKG&storeName=GET_OUTBOX_ADDRESSES';
         var amhsAddressTrigger = null;
         var amhsAddressRequest = null;
 
         function escapeAmhsHtml(value) {
-            return $('<div/>').text(value == null ? '' : String(value)).html();
+            return $('<div/>').text(value == null ? '' : String(value)).html()
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
 
         function parseAmhsDate(value) {
@@ -557,7 +575,8 @@
                 P_TO_DATE: toText,
                 P_CONTENT: $.trim($('#txtAmhsContent').val()),
                 P_PAGE_SIZE: exportAll ? 500 : (parseInt($('#ddlAmhsPageSize').val(), 10) || 100),
-                P_PAGE_INDEX: exportAll ? 0 : amhsOutboxPageIndex
+                P_PAGE_INDEX: exportAll ? 0 : amhsOutboxPageIndex,
+                P_MAX_ID: exportAll ? null : amhsOutboxSnapshotId
             };
         }
 
@@ -584,18 +603,21 @@
             $.each(rows, function (_, row) {
                 var content = row.CONTENT == null ? '' : String(row.CONTENT);
                 var fromAddress = row.FROM_ADDRESS == null ? '' : String(row.FROM_ADDRESS);
+                var recipients = row.RECIPIENT_ADDRESS == null ? '' : String(row.RECIPIENT_ADDRESS).trim();
+                var addressCount = parseInt(row.ADDRESS_COUNT, 10) || 0;
 
                 html.push('<tr data-outbox-id="' + escapeAmhsHtml(row.ID) + '">');
                 html.push('<td>' + escapeAmhsHtml(row.RNUM) + '</td>');
-                html.push('<td>' + escapeAmhsHtml(row.ID) + '</td>');
+                html.push('<td title="' + escapeAmhsHtml((row.SEND_COUNT || 0) + ' dòng lịch sử trong nhóm')
+                    + '">' + escapeAmhsHtml(row.ID) + '</td>');
                 html.push('<td>' + escapeAmhsHtml(formatAmhsTimestamp(row.EXPORTED_AT)) + '</td>');
                 html.push('<td>' + escapeAmhsHtml(getAmhsPriority(row.PRIORITY)) + '</td>');
                 html.push('<td class="amhs-text-left amhs-cell-ellipsis" title="'
                     + escapeAmhsHtml(fromAddress) + '">' + escapeAmhsHtml(fromAddress) + '</td>');
                 html.push('<td>' + escapeAmhsHtml(row.SUBJECT) + '</td>');
-                html.push('<td class="amhs-text-left amhs-cell-ellipsis" title="'
-                    + escapeAmhsHtml(row.RECIPIENT_ADDRESS) + '">'
-                    + escapeAmhsHtml(row.RECIPIENT_ADDRESS) + '</td>');
+                html.push('<td class="amhs-text-left"><span class="amhs-recipient-count">'
+                    + addressCount + ' địa chỉ</span><div class="amhs-recipient-cell">'
+                    + escapeAmhsHtml(recipients || '--') + '</div></td>');
                 html.push('<td>' + escapeAmhsHtml(row.ATTACH) + '</td>');
                 html.push('<td class="amhs-text-left"><div class="amhs-content-cell">'
                     + escapeAmhsHtml(content) + '</div></td>');
@@ -713,15 +735,15 @@
             var currentPage = Math.min(amhsOutboxPageIndex + 1, totalPages);
 
             $('#amhsOutboxPageInfo').text('Trang ' + currentPage + '/' + totalPages);
-            $('#btnAmhsOutboxPrev').prop('disabled', amhsOutboxLoading || amhsOutboxPageIndex <= 0);
+            $('#btnAmhsOutboxPrev').prop('disabled', amhsOutboxLoading || amhsOutboxExporting || amhsOutboxPageIndex <= 0);
             $('#btnAmhsOutboxNext').prop(
                 'disabled',
-                amhsOutboxLoading || amhsOutboxPageIndex + 1 >= totalPages
+                amhsOutboxLoading || amhsOutboxExporting || amhsOutboxPageIndex + 1 >= totalPages
             );
         }
 
         function loadAmhsOutbox() {
-            if (amhsOutboxLoading) return;
+            if (amhsOutboxLoading || amhsOutboxExporting) return;
 
             var request = buildAmhsOutboxRequest(false);
             if (!request) return;
@@ -735,6 +757,7 @@
             $.ajax({
                 method: 'PUT',
                 url: amhsOutboxUrl,
+                timeout: 60000,
                 contentType: 'application/json; charset=utf-8',
                 dataType: 'json',
                 data: JSON.stringify(request)
@@ -747,7 +770,7 @@
                     console.error('[GET_SEND_AMHS_HISTORY] API error:', data);
                     amhsOutboxTotalRecords = 0;
                     renderAmhsOutboxRows([]);
-                    $('#amhsOutboxTotal').text('Tổng số: 0');
+                    $('#amhsOutboxTotal').text('Tổng số: 0 nhóm điện văn');
                     alert('Không thể tải danh sách điện văn AMHS: ' + apiMessage);
                     return;
                 }
@@ -756,9 +779,10 @@
                 amhsOutboxTotalRecords = rows.length > 0
                     ? parseInt(rows[0].SUMRECORD, 10) || 0
                     : 0;
+                if (rows.length > 0) amhsOutboxSnapshotId = rows[0].SNAPSHOT_MAX_ID;
 
                 renderAmhsOutboxRows(rows);
-                $('#amhsOutboxTotal').text('Tổng số: ' + amhsOutboxTotalRecords);
+                $('#amhsOutboxTotal').text('Tổng số: ' + amhsOutboxTotalRecords + ' nhóm điện văn');
             }).fail(function (xhr) {
                 console.error(
                     '[GET_SEND_AMHS_HISTORY] Request failed:',
@@ -766,7 +790,7 @@
                 );
                 amhsOutboxTotalRecords = 0;
                 renderAmhsOutboxRows([]);
-                $('#amhsOutboxTotal').text('Tổng số: 0');
+                $('#amhsOutboxTotal').text('Tổng số: 0 nhóm điện văn');
                 alert('Không thể tải danh sách điện văn AMHS.');
             }).always(function () {
                 setAmhsOutboxLoading(false);
@@ -775,12 +799,14 @@
         }
 
         function searchAmhsOutbox() {
+            if (amhsOutboxLoading || amhsOutboxExporting) return;
             amhsOutboxPageIndex = 0;
+            amhsOutboxSnapshotId = null;
             loadAmhsOutbox();
         }
 
         function changeAmhsOutboxPage(direction) {
-            if (amhsOutboxLoading) return;
+            if (amhsOutboxLoading || amhsOutboxExporting) return;
             var nextPage = amhsOutboxPageIndex + direction;
             if (nextPage < 0) return;
             amhsOutboxPageIndex = nextPage;
@@ -791,7 +817,7 @@
             var html = [
                 '<table border="1"><thead><tr>',
                 '<th>NO</th><th>ID</th><th>TIME</th><th>PRIORITY</th>',
-                '<th>FROM ADDRESS</th><th>SUBJECT</th><th>ADDRESS COUNT</th>',
+                '<th>FROM ADDRESS</th><th>SUBJECT</th><th>RECIPIENT ADDRESSES</th>',
                 '<th>ATTACH</th><th>CONTENT</th></tr></thead><tbody>'
             ];
 
@@ -803,7 +829,8 @@
                 html.push('<td>' + escapeAmhsHtml(getAmhsPriority(row.PRIORITY)) + '</td>');
                 html.push('<td>' + escapeAmhsHtml(row.FROM_ADDRESS) + '</td>');
                 html.push('<td>' + escapeAmhsHtml(row.SUBJECT) + '</td>');
-                html.push('<td>' + escapeAmhsHtml(row.RECIPIENT_ADDRESS) + '</td>');
+                html.push('<td style="white-space:pre-wrap">'
+                    + escapeAmhsHtml(row.RECIPIENT_ADDRESS).replace(/\r\n|\r|\n/g, '<br style="mso-data-placement:same-cell" />') + '</td>');
                 html.push('<td>' + escapeAmhsHtml(row.ATTACH) + '</td>');
                 html.push('<td style="white-space:pre-wrap">' + escapeAmhsHtml(row.CONTENT) + '</td>');
                 html.push('</tr>');
@@ -832,44 +859,79 @@
             window.URL.revokeObjectURL(downloadUrl);
         }
 
+        function fetchAllAmhsOutboxGroups(request) {
+            var result = $.Deferred();
+            var rows = [];
+            var expectedTotal = null;
+            var seenIds = Object.create(null);
+
+            function loadNextPage() {
+                $.ajax({
+                    method: 'PUT',
+                    url: amhsOutboxUrl,
+                    timeout: 60000,
+                    contentType: 'application/json; charset=utf-8',
+                    dataType: 'json',
+                    data: JSON.stringify(request)
+                }).done(function (data) {
+                    if (!data || String(data.Code) !== '00') {
+                        result.reject(data && data.Message ? data.Message : 'API không trả về kết quả hợp lệ.');
+                        return;
+                    }
+                    var page = data.ListValue || [];
+                    var total = page.length ? parseInt(page[0].SUMRECORD, 10) || 0 : 0;
+                    if (expectedTotal === null) {
+                        expectedTotal = total;
+                        if (page.length) request.P_MAX_ID = page[0].SNAPSHOT_MAX_ID;
+                    }
+                    if ((page.length && total !== expectedTotal) || (!page.length && rows.length < expectedTotal)) {
+                        result.reject('Dữ liệu đã thay đổi trong lúc xuất. Vui lòng thực hiện lại.');
+                        return;
+                    }
+                    for (var i = 0; i < page.length; i++) {
+                        var id = String(page[i].ID);
+                        if (seenIds[id]) {
+                            result.reject('Dữ liệu phân trang bị trùng. Vui lòng thực hiện lại.');
+                            return;
+                        }
+                        seenIds[id] = true;
+                        rows.push(page[i]);
+                    }
+                    if (rows.length >= expectedTotal) result.resolve(rows);
+                    else {
+                        request.P_PAGE_INDEX++;
+                        loadNextPage();
+                    }
+                }).fail(function () {
+                    result.reject('Không thể tải đầy đủ các nhóm điện văn AMHS.');
+                });
+            }
+            loadNextPage();
+            return result.promise();
+        }
+
         function exportAmhsOutbox() {
-            if (amhsOutboxLoading) return;
+            if (amhsOutboxLoading || amhsOutboxExporting) return;
 
             var request = buildAmhsOutboxRequest(true);
             if (!request) return;
 
-            $('#btnExportAmhsOutbox').prop('disabled', true);
-            $.ajax({
-                method: 'PUT',
-                url: amhsOutboxUrl,
-                contentType: 'application/json; charset=utf-8',
-                dataType: 'json',
-                data: JSON.stringify(request)
-            }).done(function (data) {
-                if (!data || String(data.Code) !== '00') {
-                    var apiMessage = data && data.Message
-                        ? data.Message
-                        : 'API không trả về kết quả hợp lệ.';
-                    console.error('[EXPORT AMHS OUTBOX] API error:', data);
-                    alert('Không thể Export Excel: ' + apiMessage);
-                    return;
-                }
-
-                var rows = data.ListValue || [];
+            amhsOutboxExporting = true;
+            $('#btnSearchAmhsOutbox, #btnExportAmhsOutbox, #ddlAmhsPageSize').prop('disabled', true);
+            updateAmhsOutboxPager();
+            fetchAllAmhsOutboxGroups(request).done(function (rows) {
                 if (rows.length === 0) {
                     alert('Không có dữ liệu để Export Excel.');
                     return;
                 }
 
                 downloadAmhsOutboxExcel(rows, request);
-            }).fail(function (xhr) {
-                console.error(
-                    '[EXPORT AMHS OUTBOX] Request failed:',
-                    xhr.responseJSON || xhr.responseText
-                );
-                alert('Không thể Export Excel danh sách điện văn AMHS.');
+            }).fail(function (message) {
+                alert('Không thể Export Excel: ' + message);
             }).always(function () {
-                $('#btnExportAmhsOutbox').prop('disabled', false);
+                amhsOutboxExporting = false;
+                $('#btnSearchAmhsOutbox, #btnExportAmhsOutbox, #ddlAmhsPageSize').prop('disabled', false);
+                updateAmhsOutboxPager();
             });
         }
 
