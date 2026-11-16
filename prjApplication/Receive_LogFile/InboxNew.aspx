@@ -6,6 +6,20 @@
         .select {
         background-color: cadetblue;
         }
+        /* Inbox freshness warning */
+        .inbox-data-warning {
+            display: inline-block;
+            margin-left: 18px;
+            color: #ff0000;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+        .inbox-data-warning[hidden] { display: none !important; }
+        /* End inbox freshness warning */
     </style>
     <link href="../Style/assets/css/bootstrap.min.css" rel="stylesheet" />
     
@@ -39,6 +53,7 @@
                         </select>
         
 		<button id="btnSeacrch" type="button" class="btn btn-primary" onclick="btnSeacrch_OnClick()">Search</button>
+        <span id="inboxDataWarning" class="inbox-data-warning" role="status" aria-live="polite" aria-atomic="true" hidden="hidden">KIỂM TRA DỮ LIỆU</span>
     </div>
     <hr />
     
@@ -124,6 +139,78 @@
 
             return true;
         }
+        // Inbox freshness warning
+        var inboxDataStaleMinutes = 3;
+
+        function parseInboxCidTimestamp(value, now) {
+            var match = /^\S+[ \t]+(\d{2})(\d{2})(\d{2})$/.exec(String(value == null ? '' : value).trim());
+            if (!match || !now || isNaN(now.getTime())) return null;
+            var day = parseInt(match[1], 10);
+            var hour = parseInt(match[2], 10);
+            var minute = parseInt(match[3], 10);
+            if (day < 1 || day > 31 || hour > 23 || minute > 59) return null;
+
+            // DDHHmm has no month/year. Resolve near the browser clock, including month/year rollover.
+            var closest = null;
+            var distance = Infinity;
+            for (var offset = -1; offset <= 1; offset++) {
+                var month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+                var candidate = new Date(month.getFullYear(), month.getMonth(), day, hour, minute, 0, 0);
+                if (candidate.getMonth() !== month.getMonth() || candidate.getDate() !== day) continue;
+                var candidateDistance = Math.abs(now.getTime() - candidate.getTime());
+                if (candidateDistance < distance) {
+                    closest = candidate;
+                    distance = candidateDistance;
+                }
+            }
+            return closest;
+        }
+
+        function getInboxFreshnessState(value, now) {
+            now = now || new Date();
+            var timestamp = parseInboxCidTimestamp(value, now);
+            if (!timestamp) return null;
+            var ageMinutes = Math.floor((now.getTime() - timestamp.getTime()) / 60000);
+            if (ageMinutes < 0) return null; // Do not warn from an invalid/future message timestamp.
+            return {
+                stale: ageMinutes >= inboxDataStaleMinutes,
+                ageMinutes: ageMinutes,
+                timeText: ('0' + timestamp.getHours()).slice(-2) + ':' + ('0' + timestamp.getMinutes()).slice(-2)
+            };
+        }
+
+        function updateInboxDataWarning(data, now) {
+            var rows = data && data.ListValue;
+            var success = data && (data.Code == null || String(data.Code) === '00');
+            // The API sorts newest first. Do not scan older rows if the newest NBR cannot be parsed.
+            var state = success && Array.isArray(rows) && rows.length && rows[0]
+                ? getInboxFreshnessState(rows[0].NBR, now) : null;
+            var visible = !!(state && state.stale);
+            $('#inboxDataWarning').prop('hidden', !visible).attr('title', visible
+                ? 'Điện văn mới nhất lúc ' + state.timeText + ', chậm ' + state.ageMinutes + ' phút so với giờ máy.'
+                : '');
+        }
+
+        function isInboxFreshnessRequest(settings) {
+            var url = String(settings && settings.url || '');
+            return /[?&]packageName=MESSAGE_PKG(?:&|$)/i.test(url)
+                && /[?&]storeName=GetInboxBySearch(?:LogFile)?(?:&|$)/i.test(url);
+        }
+
+        function bindInboxFreshnessEvents() {
+            // Bind after page initialization, using the same jQuery instance as the list requests.
+            $(document).off('.inboxDataFreshness')
+                .on('ajaxSuccess.inboxDataFreshness', function (event, xhr, settings, data) {
+                    if (isInboxFreshnessRequest(settings)) updateInboxDataWarning(data);
+                })
+                .on('ajaxError.inboxDataFreshness', function (event, xhr, settings) {
+                    if (isInboxFreshnessRequest(settings)) updateInboxDataWarning(null);
+                });
+        }
+
+        $(document).ready(bindInboxFreshnessEvents);
+        // End inbox freshness warning
+
         function formatDateForApi(value) {
             var match = /^(\d{2})-(\d{2})-(\d{4})$/.exec($.trim(value));
             return match ? match[3] + '-' + match[2] + '-' + match[1] : value;
