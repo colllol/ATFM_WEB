@@ -1,6 +1,6 @@
--- Compact presentation only; all executable tokens and optimizer hints are unchanged.
+-- Compact procedure; original filters retained except the CNL cancellation bypass.
 -- Replace this procedure inside the existing package body; do not run it standalone.
--- Executable-token SHA256: cb3864f0a222c3fd95d1c895ebe09616d35e3ec1ef46850364b7ffdcce700885
+-- CNL bypasses T_FLIGHTCANCEL exclusion in all COUNT and cursor branches.
 
 PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type default null , p_STATUS in T_DAY_FLIGHTS.STATUS%type default null , p_STT number
       , p_FLIGHT_PK number , p_PERMTYPE in T_DAY_FLIGHTS.PERMTYPE%type default null , p_PURPOSE in T_DAY_FLIGHTS.PURPOSE%type default null
@@ -64,9 +64,9 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (p_LETTER_TYPE is null or p_LETTER_TYPE = '' or a.LETTER_TYPE = p_LETTER_TYPE)
       and (p_ROUTE is null or p_ROUTE = '' or regexp_like(UPPER(ROUTE), UPPER(p_ROUTE)))
       and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT)))
-      and (UPPER(a.OPER_ID) IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and NOT EXISTS (
+      and (UPPER(a.OPER_ID) IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and (p_LETTER_TYPE = 'CNL' OR NOT EXISTS (
   SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR
-  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP)
+  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP))
       order by a.DateUpdate DESC;
   open P_OUT_CURSOR for
   select * from ( select d.* , c.MA as CRAFT_T , (select T_DAY_FLIGHTS.VIA from T_DAY_FLIGHTS where T_DAY_FLIGHTS.FLIGHT_ID = d.FLIGHT_ID AND rownum = 1) VIAGOC
@@ -114,8 +114,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (UPPER(a.OPER_ID) IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA'))
       order by a.DateUpdate DESC ) g) d
     left join M_CRAFT_TYPE c on d.Craft_ID = c.CRAFT_ID
-    where NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
-  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP) )
+    where (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
+  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP)) )
     where rnum between p_RowStart and p_RowFinish
     order by DateUpdate DESC;
     ELSIF (p_STT = '1') then
@@ -159,9 +159,9 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (p_LETTER_TYPE is null or p_LETTER_TYPE = '' or a.LETTER_TYPE = p_LETTER_TYPE)
       and (p_ROUTE is null or p_ROUTE = '' or regexp_like(UPPER(ROUTE), UPPER(p_ROUTE)))
       and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT)))
-      and (UPPER(a.OPER_ID) IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and NOT EXISTS (
+      and (UPPER(a.OPER_ID) IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and (p_LETTER_TYPE = 'CNL' OR NOT EXISTS (
   SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR
-  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP)
+  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP))
       order by a.DateUpdate DESC;
   open P_OUT_CURSOR for
   select * from ( select d.* , c.MA as CRAFT_T , (select T_DAY_FLIGHTS.VIA from T_DAY_FLIGHTS where T_DAY_FLIGHTS.FLIGHT_ID = d.FLIGHT_ID AND rownum = 1) VIAGOC
@@ -208,8 +208,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (UPPER(a.OPER_ID) IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA'))
       order by a.DateUpdate DESC ) g) d
     left join M_CRAFT_TYPE c on d.Craft_ID = c.CRAFT_ID
-    where NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
-  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP) )
+    where (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
+  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP)) )
     where rnum between p_RowStart and p_RowFinish
     order by DateUpdate DESC;
     ELSE
@@ -246,9 +246,9 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (p_LETTER_TYPE is null or p_LETTER_TYPE = '' or a.LETTER_TYPE = p_LETTER_TYPE)
       and (p_ROUTE is null or p_ROUTE = '' or regexp_like(UPPER(ROUTE), UPPER(p_ROUTE)))
       and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT)))
-      and (UPPER(a.OPER_ID) IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and NOT EXISTS (
+      and (UPPER(a.OPER_ID) IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and (p_LETTER_TYPE = 'CNL' OR NOT EXISTS (
   SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR
-  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP)
+  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP))
       order by a.DateUpdate DESC;
   open P_OUT_CURSOR for
   select * from ( select d.* , c.MA as CRAFT_T , (select T_DAY_FLIGHTS.VIA from T_DAY_FLIGHTS where T_DAY_FLIGHTS.FLIGHT_ID = d.FLIGHT_ID AND rownum = 1) VIAGOC
@@ -288,8 +288,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (UPPER(a.OPER_ID) IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA'))
       order by a.DateUpdate DESC ) g) d
     left join M_CRAFT_TYPE c on d.Craft_ID = c.CRAFT_ID
-    where NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
-  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP) )
+    where (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
+  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP)) )
     where rnum between p_RowStart and p_RowFinish
     order by DateUpdate ASC;
   END IF;
@@ -336,9 +336,9 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (p_LETTER_TYPE is null or p_LETTER_TYPE = '' or a.LETTER_TYPE = p_LETTER_TYPE)
       and (p_ROUTE is null or p_ROUTE = '' or regexp_like(UPPER(ROUTE), UPPER(p_ROUTE)))
       and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT)))
-      and (UPPER(a.OPER_ID) NOT IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and NOT EXISTS (
+      and (UPPER(a.OPER_ID) NOT IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and (p_LETTER_TYPE = 'CNL' OR NOT EXISTS (
   SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR
-  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP)
+  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP))
       order by a.DateUpdate DESC;
   open P_OUT_CURSOR for
   select * from ( select d.* , c.MA as CRAFT_T , (select T_DAY_FLIGHTS.VIA from T_DAY_FLIGHTS where T_DAY_FLIGHTS.FLIGHT_ID = d.FLIGHT_ID AND rownum = 1) VIAGOC
@@ -386,8 +386,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (UPPER(a.OPER_ID) NOT IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA'))
       order by a.DateUpdate DESC ) g) d
     left join M_CRAFT_TYPE c on d.Craft_ID = c.CRAFT_ID
-    where NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
-  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP) )
+    where (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
+  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP)) )
     where rnum between p_RowStart and p_RowFinish
     order by DateUpdate DESC;
   ELSIF (p_STT = '1') then
@@ -431,9 +431,9 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (p_LETTER_TYPE is null or p_LETTER_TYPE = '' or a.LETTER_TYPE = p_LETTER_TYPE)
       and (p_ROUTE is null or p_ROUTE = '' or regexp_like(UPPER(ROUTE), UPPER(p_ROUTE)))
       and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT)))
-      and (UPPER(a.OPER_ID) NOT IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and NOT EXISTS (
+      and (UPPER(a.OPER_ID) NOT IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and (p_LETTER_TYPE = 'CNL' OR NOT EXISTS (
   SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR
-  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP)
+  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP))
       order by a.DateUpdate DESC;
   open P_OUT_CURSOR for
   select * from ( select d.* , c.MA as CRAFT_T , (select T_DAY_FLIGHTS.VIA from T_DAY_FLIGHTS where T_DAY_FLIGHTS.FLIGHT_ID = d.FLIGHT_ID AND rownum = 1) VIAGOC
@@ -480,8 +480,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (UPPER(a.OPER_ID) NOT IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA'))
       order by a.DateUpdate DESC ) g) d
     left join M_CRAFT_TYPE c on d.Craft_ID = c.CRAFT_ID
-    where NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
-  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP) )
+    where (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
+  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP)) )
     where rnum between p_RowStart and p_RowFinish
     order by DateUpdate DESC;
     ELSE
@@ -518,9 +518,9 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (p_LETTER_TYPE is null or p_LETTER_TYPE = '' or a.LETTER_TYPE = p_LETTER_TYPE)
       and (p_ROUTE is null or p_ROUTE = '' or regexp_like(UPPER(ROUTE), UPPER(p_ROUTE)))
       and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT)))
-      and (UPPER(a.OPER_ID) NOT IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and NOT EXISTS (
+      and (UPPER(a.OPER_ID) NOT IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA')) and (p_LETTER_TYPE = 'CNL' OR NOT EXISTS (
   SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR
-  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP)
+  and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP))
       order by a.DateUpdate DESC;
   open P_OUT_CURSOR for
   select * from ( select d.* , c.MA as CRAFT_T , (select T_DAY_FLIGHTS.VIA from T_DAY_FLIGHTS where T_DAY_FLIGHTS.FLIGHT_ID = d.FLIGHT_ID AND rownum = 1) VIAGOC
@@ -560,8 +560,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (UPPER(a.OPER_ID) NOT IN ('BAV', 'HVN', 'VJC', 'PIC', 'VFC', 'HAI', 'SPQ', 'VAG', 'VNC', 'VNB', 'VNA'))
       order by a.DateUpdate DESC ) g) d
     left join M_CRAFT_TYPE c on d.Craft_ID = c.CRAFT_ID
-    where NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
-  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP) )
+    where (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
+  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP)) )
     where rnum between p_RowStart and p_RowFinish
     order by DateUpdate DESC;
     END IF;
@@ -607,8 +607,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (p_ATA is null or p_ATA = '' or UPPER(TRIM(p_ATA)) = 'ATA' or UPPER(a.ATA) LIKE '%' || UPPER(TRIM(p_ATA)) || '%')
       and (p_LETTER_TYPE is null or p_LETTER_TYPE = '' or a.LETTER_TYPE = p_LETTER_TYPE)
       and (p_ROUTE is null or p_ROUTE = '' or regexp_like(UPPER(ROUTE), UPPER(p_ROUTE)))
-      and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT))) and NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE
-  b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP)
+      and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT))) and (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE
+  b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP))
       order by a.DateUpdate DESC;
       open P_OUT_CURSOR for
       select i.*
@@ -656,8 +656,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT)))
       order by a.DateUpdate DESC ) g) d
       left join M_CRAFT_TYPE c on d.Craft_ID = c.CRAFT_ID
-      where NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
-  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP) ) i
+      where (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
+  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP)) ) i
       where rnum between p_RowStart and p_RowFinish
         order by DateUpdate DESC;
     ELSIF (p_STT = '1') then
@@ -701,8 +701,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (p_ATA is null or p_ATA = '' or UPPER(TRIM(p_ATA)) = 'ATA' or UPPER(a.ATA) LIKE '%' || UPPER(TRIM(p_ATA)) || '%')
       and (p_LETTER_TYPE is null or p_LETTER_TYPE = '' or a.LETTER_TYPE = p_LETTER_TYPE)
       and (p_ROUTE is null or p_ROUTE = '' or regexp_like(UPPER(ROUTE), UPPER(p_ROUTE)))
-      and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT))) and NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE
-  b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP)
+      and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT))) and (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE
+  b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP))
       order by a.DateUpdate DESC;
     open P_OUT_CURSOR for
     select i.*
@@ -750,8 +750,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
         and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT)))
         order by a.DateUpdate DESC ) g) d
       left join M_CRAFT_TYPE c on d.Craft_ID = c.CRAFT_ID
-      where NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
-  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP) ) i
+      where (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
+  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP)) ) i
       where rnum between p_RowStart and p_RowFinish
       order by ETD ASC;
     ELSE
@@ -787,8 +787,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       and (p_ATA is null or p_ATA = '' or UPPER(TRIM(p_ATA)) = 'ATA' or UPPER(a.ATA) LIKE '%' || UPPER(TRIM(p_ATA)) || '%')
       and (p_LETTER_TYPE is null or p_LETTER_TYPE = '' or a.LETTER_TYPE = p_LETTER_TYPE)
       and (p_ROUTE is null or p_ROUTE = '' or regexp_like(UPPER(ROUTE), UPPER(p_ROUTE)))
-      and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT))) and NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE
-  b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP);
+      and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT))) and (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE
+  b.FLIGHTDATE = to_char(a.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = a.FLIGHTNBR and B.From_airp = a.FROM_AIRP and B.to_airp = a.TO_AIRP));
     open P_OUT_CURSOR for
     select i.*
     from ( select d.* , c.MA as CRAFT_T , (select T_DAY_FLIGHTS.VIA from T_DAY_FLIGHTS where T_DAY_FLIGHTS.FLIGHT_ID = d.FLIGHT_ID AND rownum = 1) VIAGOC
@@ -827,8 +827,8 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
         and (p_ROUTE_TT is null or p_ROUTE_TT = '' or regexp_like(UPPER(ROUTE_TT), UPPER(p_ROUTE_TT)))
         order by a.DateUpdate DESC, FLIGHTNBR asc ) g) d
       left join M_CRAFT_TYPE c on d.Craft_ID = c.CRAFT_ID
-      where NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
-  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP) ) i
+      where (p_LETTER_TYPE = 'CNL' OR NOT EXISTS ( SELECT 1 FROM t_flightcancel B WHERE b.FLIGHTDATE = to_char(d.FLIGHTDATE, 'DD-Mon-YY') and B.Callsign = d.FLIGHTNBR
+  and B.From_airp = d.FROM_AIRP and B.to_airp = d.TO_AIRP)) ) i
     where rnum between p_RowStart and p_RowFinish
       order by DateUpdate DESC, FLIGHTNBR asc;
     END IF;
