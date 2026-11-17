@@ -61,6 +61,7 @@ namespace prjApplication.Handlers
             string query = "userId=" + user.UserID.ToString(CultureInfo.InvariantCulture);
             long id;
             int status = -1, page = 1;
+            string keyword = string.Empty;
             if (isGet && action.Equals("state", StringComparison.OrdinalIgnoreCase)) operation = "GetState";
             else if (isGet && action.Equals("list", StringComparison.OrdinalIgnoreCase))
             {
@@ -71,6 +72,12 @@ namespace prjApplication.Handlers
                     return;
                 }
                 operation = "GetPage";
+                keyword = (context.Request["q"] ?? string.Empty).Trim();
+                if (keyword.Length > 250)
+                {
+                    WriteError(context, 400, "Từ khóa tìm kiếm không được dài quá 250 ký tự.");
+                    return;
+                }
                 query += "&status=" + status.ToString(CultureInfo.InvariantCulture) + "&page=" + page.ToString(CultureInfo.InvariantCulture) + "&source=" + source;
             }
             else if ((isGet && (action.Equals("aiJob", StringComparison.OrdinalIgnoreCase) || action.Equals("aiResult", StringComparison.OrdinalIgnoreCase)))
@@ -104,8 +111,8 @@ namespace prjApplication.Handlers
                         + "&status=-1&page=1&source=AI_QUERY", false, source) == null)
                     return;
 
-                JObject response = operation == "GetPage" && source == "AI_QUERY"
-                    ? ReadDirectAiPage(user.UserID, status, page)
+                JObject response = operation == "GetPage" && (source == "AI_QUERY" || keyword.Length > 0)
+                    ? ReadDirectNotificationPage(user.UserID, status, page, source, keyword)
                     : ReadBackend(context, operation, query, isPost, source);
                 if (response != null) context.Response.Write(response.ToString(Formatting.None));
             }
@@ -116,36 +123,53 @@ namespace prjApplication.Handlers
             }
         }
 
-        private static JObject ReadDirectAiPage(int userId, int status, int page)
+        protected virtual JObject ReadDirectNotificationPage(int userId, int status, int page, string source, string keyword)
         {
             int pageSize = 100;
             int start = ((page - 1) * pageSize) + 1;
             int end = page * pageSize;
             string cs = ConfigurationManager.ConnectionStrings["SlotsOracle"].ConnectionString;
             const string sql = @"
-SELECT ID, TITLE, CONTENT, DATETIME, SOURCE_TYPE, STATUS, TOTAL_COUNT, UNREAD_COUNT
-FROM (
-    SELECT N.ID, N.TITLE, N.CONTENT, N.DATETIME, N.SOURCE_TYPE,
-           CASE WHEN R.NOTIFICATION_ID IS NULL THEN 0 ELSE 1 END STATUS,
-           COUNT(*) OVER () TOTAL_COUNT,
-           SUM(CASE WHEN R.NOTIFICATION_ID IS NULL THEN 1 ELSE 0 END) OVER () UNREAD_COUNT,
-           ROW_NUMBER() OVER (ORDER BY N.DATETIME DESC, N.ID DESC) RN
+WITH VISIBLE_DATA AS (
+    SELECT N.ID, N.TITLE, N.CONTENT, N.DATETIME, N.SOURCE_TYPE, N.SOURCE_KEY,
+           CASE WHEN R.NOTIFICATION_ID IS NULL THEN 0 ELSE 1 END STATUS
     FROM T_NOTIFICATION N
     LEFT JOIN T_NOTIFICATION_READ R
       ON R.NOTIFICATION_ID = N.ID AND R.USER_ID = :userId
-    WHERE N.SOURCE_TYPE = 'AI'
-      AND (:status = -1 OR CASE WHEN R.NOTIFICATION_ID IS NULL THEN 0 ELSE 1 END = :status)
+    WHERE N.TARGET_TYPE = 0
+       OR EXISTS (SELECT 1 FROM T_NOTIFICATION_TARGET T
+                  WHERE T.NOTIFICATION_ID = N.ID AND T.USER_ID = :userId)
+), COUNTS AS (
+    SELECT COUNT(CASE WHEN STATUS = 0 THEN 1 END) UNREAD_COUNT,
+           COUNT(CASE WHEN STATUS = 0 AND UPPER(SOURCE_TYPE) = 'AI' THEN 1 END) AI_UNREAD_COUNT
+    FROM VISIBLE_DATA
+), FILTERED_DATA AS (
+    SELECT V.*, ROW_NUMBER() OVER (ORDER BY V.DATETIME DESC, V.ID DESC) RN
+    FROM VISIBLE_DATA V
+    WHERE (:source = 'ALL' OR UPPER(V.SOURCE_TYPE) = 'AI')
+      AND (:status = -1 OR V.STATUS = :status)
+      AND (:keyword IS NULL OR INSTR(UPPER(V.TITLE), UPPER(:keyword)) > 0
+                           OR INSTR(UPPER(V.CONTENT), UPPER(:keyword)) > 0)
+), TOTALS AS (
+    SELECT COUNT(*) TOTAL_COUNT FROM FILTERED_DATA
 )
-WHERE RN BETWEEN :startRow AND :endRow
-ORDER BY RN";
+SELECT P.ID, P.TITLE, P.CONTENT, P.DATETIME, P.SOURCE_TYPE, P.SOURCE_KEY, P.STATUS,
+       T.TOTAL_COUNT, C.UNREAD_COUNT, C.AI_UNREAD_COUNT
+FROM TOTALS T CROSS JOIN COUNTS C
+LEFT JOIN FILTERED_DATA P ON P.RN BETWEEN :startRow AND :endRow
+ORDER BY P.RN";
             JArray rows = new JArray();
-            int total = 0, unread = 0;
+            int total = 0, unread = 0, aiUnread = 0;
             using (var connection = new OracleConnection(cs))
             using (var command = new OracleCommand(sql, connection))
             {
                 command.BindByName = true;
+                command.CommandTimeout = 30;
                 command.Parameters.Add("userId", OracleDbType.Int32).Value = userId;
                 command.Parameters.Add("status", OracleDbType.Int32).Value = status;
+                command.Parameters.Add("source", OracleDbType.Varchar2, 8).Value = source;
+                command.Parameters.Add("keyword", OracleDbType.NVarchar2, 250).Value =
+                    string.IsNullOrEmpty(keyword) ? (object)DBNull.Value : keyword;
                 command.Parameters.Add("startRow", OracleDbType.Int32).Value = start;
                 command.Parameters.Add("endRow", OracleDbType.Int32).Value = end;
                 connection.Open();
@@ -155,13 +179,16 @@ ORDER BY RN";
                     {
                         total = Convert.ToInt32(reader["TOTAL_COUNT"]);
                         unread = Convert.ToInt32(reader["UNREAD_COUNT"]);
+                        aiUnread = Convert.ToInt32(reader["AI_UNREAD_COUNT"]);
+                        if (reader["ID"] == DBNull.Value) continue;
                         rows.Add(new JObject
                         {
                             ["ID"] = Convert.ToInt32(reader["ID"]),
                             ["TITLE"] = reader.GetString(reader.GetOrdinal("TITLE")),
                             ["CONTENT"] = reader.GetString(reader.GetOrdinal("CONTENT")),
                             ["DATETIME"] = reader.GetDateTime(reader.GetOrdinal("DATETIME")).ToString("yyyy-MM-ddTHH:mm:ss"),
-                            ["SOURCE_TYPE"] = reader.GetString(reader.GetOrdinal("SOURCE_TYPE")),
+                            ["SOURCE_TYPE"] = Convert.ToString(reader["SOURCE_TYPE"]),
+                            ["SOURCE_KEY"] = Convert.ToString(reader["SOURCE_KEY"]),
                             ["STATUS"] = Convert.ToInt32(reader["STATUS"])
                         });
                     }
@@ -172,7 +199,7 @@ ORDER BY RN";
                 ["Code"] = "00",
                 ["Value"] = unread,
                 ["SumRecord"] = total,
-                ["AIUnreadCount"] = unread,
+                ["AIUnreadCount"] = aiUnread,
                 ["ListValue"] = rows
             };
         }

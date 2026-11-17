@@ -2,7 +2,7 @@
     CodeBehind="Notifications.aspx.cs" Inherits="prjApplication.SLOTS.Notifications" %>
 
 <asp:Content ID="NotificationsContent" ContentPlaceHolderID="MainContent" runat="server">
-    <link rel="stylesheet" href="<%= ResolveUrl("~/SLOTS/Notifications.css?v=20260914-2") %>" />
+    <link rel="stylesheet" href="<%= ResolveUrl("~/SLOTS/Notifications.css?v=20261117-1") %>" />
 
     <section id="notificationsPage" class="notifications-page" data-endpoint="<%= ResolveUrl("~/Handlers/Notification.ashx") %>" data-ai-reports-url="<%= ResolveUrl("~/SLOTS/AIReports.aspx") %>" data-dplkl-url="<%= ResolveUrl("~/FinishFlights/ListFinishedFlights.aspx?Menu_ID=71") %>">
         <header class="notifications-page-header">
@@ -36,6 +36,20 @@
                 </div>
             </div>
             <span class="notifications-unread-total"><i class="fa fa-circle" aria-hidden="true"></i><strong id="notificationsUnreadCount">0</strong> chưa đọc</span>
+        </div>
+
+        <div class="notifications-search" role="search" aria-label="Tìm kiếm thông báo">
+            <label for="notificationsSearch">Tiêu đề / Nội dung</label>
+            <div class="notifications-search-controls">
+                <input id="notificationsSearch" type="search" maxlength="250" autocomplete="off"
+                    placeholder="Nhập từ khóa trong tiêu đề hoặc nội dung..." />
+                <button id="notificationsSearchButton" class="notifications-primary-button" type="button">
+                    <i class="fa fa-search" aria-hidden="true"></i><span>Tìm kiếm</span>
+                </button>
+                <button id="notificationsClearSearch" class="notifications-clear-search" type="button" disabled>
+                    <i class="fa fa-times" aria-hidden="true"></i><span>Xóa</span>
+                </button>
+            </div>
         </div>
 
         <div id="notificationsError" class="notifications-error" role="alert" hidden></div>
@@ -77,5 +91,5 @@
         </section>
     </section>
 
-    <script src="<%= ResolveUrl("~/SLOTS/Notifications.js?v=20260915-1") %>"></script>
+    <script src="<%= ResolveUrl("~/SLOTS/Notifications.js?v=20261117-1") %>"></script>
 </asp:Content>

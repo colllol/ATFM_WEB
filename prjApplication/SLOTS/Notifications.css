@@ -109,6 +109,37 @@
 
 .notifications-filters { display: flex; flex-wrap: wrap; gap: 10px; }
 
+.notifications-search { margin-bottom: 14px; }
+.notifications-search > label { display: block; margin-bottom: 5px; color: #315c78; font-size: 12px; font-weight: 600; }
+.notifications-search-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.notifications-search-controls input {
+    flex: 1 1 280px;
+    min-width: 160px;
+    height: 36px;
+    padding: 7px 10px;
+    border: 1px solid #bdd3e2;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--notification-text);
+    font-size: 13px;
+}
+.notifications-search-controls input:focus { outline: 2px solid #a4d2ee; outline-offset: 1px; border-color: var(--notification-blue); }
+.notifications-clear-search {
+    display: inline-flex;
+    height: 36px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 1px solid #bdd3e2;
+    border-radius: 6px;
+    background: #fff;
+    color: #315c78;
+    font-size: 12px;
+    cursor: pointer;
+}
+.notifications-clear-search:hover { background: #eef7fc; }
+.notifications-clear-search:disabled { opacity: .5; cursor: not-allowed; }
+
 .notifications-segmented {
     display: inline-flex;
     padding: 3px;

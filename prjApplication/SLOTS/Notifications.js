@@ -9,6 +9,7 @@
     var pageSize = 100;
     var currentPage = 1;
     var currentStatus = -1;
+    var currentQuery = '';
     var currentSource = readSourceFilter();
     var totalRecords = 0;
     var unreadCount = 0;
@@ -30,6 +31,9 @@
     var filterButtons = root.querySelectorAll('.notifications-segmented button[data-status]');
     var sourceButtons = root.querySelectorAll('.notifications-segmented button[data-source]');
     var aiUnreadNode = document.getElementById('notificationsAiUnreadCount');
+    var searchInput = document.getElementById('notificationsSearch');
+    var searchButton = document.getElementById('notificationsSearchButton');
+    var clearSearchButton = document.getElementById('notificationsClearSearch');
 
     function readSourceFilter() {
         var match = /(?:\?|&)source=([^&]*)/i.exec(window.location.search);
@@ -248,6 +252,8 @@
         summary.textContent = hasPageResults
             ? totalRecords + ' ' + sourceName + ' ' + filterName + ', ' + currentUnread + ' chưa đọc'
             : (requestInFlight || reloadPending ? 'Đang tải ' + sourceName + '...' : 'Chưa tải được danh sách ' + sourceName + '.');
+        if (hasPageResults && currentQuery) summary.textContent += ' · Từ khóa: "' + currentQuery + '"';
+        if (currentQuery) markAllButton.title += ' (toàn bộ loại thông báo đang chọn, không chỉ kết quả tìm kiếm)';
     }
 
     function clearPageResults(message) {
@@ -281,8 +287,10 @@
         var requestedSource = currentSource;
         var requestedStatus = currentStatus;
         var requestedPage = currentPage;
+        var requestedQuery = currentQuery;
         function isCurrentRequest() {
-            return requestedSource === currentSource && requestedStatus === currentStatus && requestedPage === currentPage;
+            return requestedSource === currentSource && requestedStatus === currentStatus
+                && requestedPage === currentPage && requestedQuery === currentQuery;
         }
         setLoading(true);
         showError('');
@@ -292,7 +300,7 @@
             url: endpoint,
             dataType: 'json',
             cache: false,
-            data: { action: 'list', status: requestedStatus, page: requestedPage, source: requestedSource }
+            data: { action: 'list', status: requestedStatus, page: requestedPage, source: requestedSource, q: requestedQuery }
         });
         requestPromise.done(function (response) {
             if (!isCurrentRequest()) return;
@@ -304,9 +312,7 @@
 
             var pageItems = response.ListValue || [];
             if (currentSource === 'AI_QUERY') pageItems = pageItems.filter(isAiNotification);
-            totalRecords = currentSource === 'AI_QUERY'
-                ? pageItems.length
-                : Math.max(0, parseInt(response.SumRecord, 10) || 0);
+            totalRecords = Math.max(0, parseInt(response.SumRecord, 10) || 0);
             unreadCount = Math.max(0, parseInt(response.Value, 10) || 0);
             var responseAiUnread = response.AIUnreadCount;
             if (responseAiUnread == null) responseAiUnread = response.AI_UNREAD_COUNT;
@@ -410,6 +416,43 @@
         loadPage();
     });
 
+    function applySearch() {
+        var query = $.trim(searchInput.value || '');
+        if (query.length > 250) {
+            showError('Từ khóa tìm kiếm không được dài quá 250 ký tự.');
+            return;
+        }
+        currentQuery = query;
+        searchInput.value = query;
+        currentPage = 1;
+        clearSearchButton.disabled = !currentQuery;
+        clearPageResults('Đang tìm thông báo...');
+        loadPage();
+    }
+
+    searchButton.addEventListener('click', applySearch);
+    searchInput.addEventListener('input', function () {
+        clearSearchButton.disabled = !$.trim(searchInput.value || '') && !currentQuery;
+    });
+    searchInput.addEventListener('keydown', function (event) {
+        if (event.isComposing || event.keyCode === 229) return;
+        if (event.key === 'Enter' || event.keyCode === 13) {
+            event.preventDefault();
+            applySearch();
+        } else if (event.key === 'Escape' || event.keyCode === 27) {
+            event.preventDefault();
+            searchInput.value = '';
+            applySearch();
+        }
+    });
+    searchInput.addEventListener('search', function () {
+        if (!searchInput.value && currentQuery) applySearch();
+    });
+    clearSearchButton.addEventListener('click', function () {
+        searchInput.value = '';
+        applySearch();
+        searchInput.focus();
+    });
     refreshButton.addEventListener('click', loadPage);
     markAllButton.addEventListener('click', function () {
         if (markAllButton.disabled || filteredUnreadCount() === 0) return;
