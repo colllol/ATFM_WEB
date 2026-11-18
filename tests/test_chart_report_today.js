@@ -1,0 +1,109 @@
+'use strict';
+const assert = require('assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const root = path.join(__dirname, '..');
+const source = fs.readFileSync(path.join(root, 'prjApplication/ReportNew/ChartReportToday.js'), 'utf8');
+let checks = 0;
+function setup() {
+    const requests = [], holder = { outerHTML: '' }, fields = [{ style: {} }, { style: {} }];
+    const inputs = fields.map(field => ({ type: 'date', closest: () => field }));
+    const app = { querySelector: selector => selector === '.rn-kpis' ? holder : null };
+    const win = { reportApiBase: 'https://example.test/atfm-api', jQuery: { ajax: options => {
+        const handlers = {}, request = {
+            done: fn => { handlers.done = fn; return request; }, fail: fn => { handlers.fail = fn; return request; },
+            abort: () => { if (handlers.fail) handlers.fail(); },
+            resolve: value => handlers.done(value), reject: () => handlers.fail()
+        };
+        requests.push({ options, request }); return request;
+    } } };
+    vm.runInNewContext(source, { window: win });
+    const api = win.ChartReportToday.create(app, inputs[0], inputs[1]);
+    return { win, api, holder, fields, inputs, requests };
+}
+function data(changes = {}) {
+    return { Code: '00', ListValue: [Object.assign({ REPORT_DAY: '2026-11-18', TOTAL_FLIGHTS: 12,
+        IN_PROGRESS_FLIGHTS: 3, UPCOMING_FLIGHTS: 4, CANCELLED_FLIGHTS: 2 }, changes)] };
+}
+let t = setup();
+assert.ok(t.fields.every(field => field.hidden && field.style.display === 'none')); checks++;
+assert.ok(t.inputs.every(input => input.type === 'hidden')); checks++;
+assert.ok(!t.holder.outerHTML.includes('1328')); checks++;
+assert.equal((t.holder.outerHTML.match(/<strong>--<\/strong>/g) || []).length, 6); checks++;
+t.api.load(' vvnb ');
+assert.equal(t.requests[0].options.method, 'PUT'); checks++;
+assert.equal(t.requests[0].options.url, 'https://example.test/atfm-api/api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=ChartReport'); checks++;
+assert.deepEqual(JSON.parse(t.requests[0].options.data), { P_AIRPORT: 'VVNB' }); checks++;
+assert.equal(t.requests[0].options.contentType, 'application/json; charset=utf-8'); checks++;
+assert.ok(!('P_FROM_DATE' in JSON.parse(t.requests[0].options.data))); checks++;
+t.requests[0].request.resolve(data());
+assert.match(t.holder.outerHTML, /Tổng số chuyến bay hôm nay<\/span><strong>12<\/strong>/); checks++;
+assert.match(t.holder.outerHTML, /Chuyến bay đang diễn ra<\/span><strong>3<\/strong>/); checks++;
+assert.match(t.holder.outerHTML, /Chuyến bay chưa diễn ra<\/span><strong>4<\/strong>/); checks++;
+assert.match(t.holder.outerHTML, /Chuyến bay hủy<\/span><strong>2<\/strong>/); checks++;
+assert.match(t.holder.outerHTML, /Ngày 18\/11\/2026/); checks++;
+t.api.setOverview({ duplicateMovements: 745, airportCount: 22 });
+assert.match(t.holder.outerHTML, /Tổng chuyến trùng nhau<\/span><strong>745<\/strong>/); checks++;
+assert.match(t.holder.outerHTML, /Sân bay khai thác<\/span><strong>22<\/strong>/); checks++;
+assert.match(t.holder.outerHTML, /Chuyến bay hủy<\/span><strong>2<\/strong>/); checks++;
+for (const response of [null, {}, { Code: '-99', ListValue: null }, { Code: '-99', ListValue: data().ListValue },
+    { Code: '00', ListValue: [] }, { Code: '00', ListValue: [null] },
+    data({ TOTAL_FLIGHTS: null }), data({ TOTAL_FLIGHTS: ' ' }), data({ TOTAL_FLIGHTS: [] }),
+    data({ TOTAL_FLIGHTS: false }), data({ TOTAL_FLIGHTS: -1 }), data({ TOTAL_FLIGHTS: 1.5 }),
+    data({ TOTAL_FLIGHTS: 'NaN' }), data({ REPORT_DAY: 'bad' }), data({ TOTAL_FLIGHTS: 1 })]) {
+    t = setup(); t.api.load('ALL'); t.requests[0].request.resolve(response);
+    assert.match(t.holder.outerHTML, /role="alert"/); checks++;
+    assert.match(t.holder.outerHTML, /<strong>--<\/strong>/); checks++;
+}
+t = setup(); t.api.load('ALL'); t.requests[0].request.reject();
+assert.match(t.holder.outerHTML, /Không tải được thống kê ngày hiện tại/); checks++;
+t = setup(); delete t.win.reportApiBase; t.api.load('ALL');
+assert.equal(t.requests.length, 0); checks++;
+assert.match(t.holder.outerHTML, /thiếu cấu hình/); checks++;
+t = setup(); t.api.load('ALL'); const old = t.requests[0]; t.api.load('VVTS');
+old.request.resolve(data({ TOTAL_FLIGHTS: 999 }));
+assert.ok(!t.holder.outerHTML.includes('999')); checks++;
+t.requests[1].request.resolve(data({ TOTAL_FLIGHTS: '12' }));
+assert.match(t.holder.outerHTML, /<strong>12<\/strong>/); checks++;
+t = setup(); t.api.load(''); t.requests[0].request.resolve(data({ TOTAL_FLIGHTS: 0, IN_PROGRESS_FLIGHTS: 0, UPCOMING_FLIGHTS: 0, CANCELLED_FLIGHTS: 0 }));
+assert.equal((t.holder.outerHTML.match(/<strong>0<\/strong>/g) || []).length, 4); checks++;
+assert.equal(JSON.parse(t.requests[0].options.data).P_AIRPORT, 'ALL'); checks++;
+
+// Run the real dashboard initial loader without resolving the unchanged lower charts.
+const dashboard = fs.readFileSync(path.join(root, 'prjApplication/ReportNew/Dashboard.js'), 'utf8');
+const calls = [], lowerCalls = [], filterFrom = { value: '2000-01-01' }, filterTo = { value: '2000-01-02' };
+const apply = {}, airport = { value: 'ALL', style: {} }, kpis = {}, grid = {};
+const app = { getAttribute: () => 'true', querySelector: selector => ({ '#rnAirport': airport,
+    '#rnFrom': filterFrom, '#rnTo': filterTo, '#rnApply': apply, '.rn-kpis': kpis, '.rn-grid': grid })[selector] || null };
+const pending = { done() { return this; }, fail() { return this; }, always() { return this; } };
+function $() {}
+$.fn = {}; $.Deferred = () => ({ promise: () => pending });
+$.ajax = options => { lowerCalls.push(options); return pending; }; $.when = () => pending;
+let todayNumber = 18;
+class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : [2026, 10, todayNumber, 10])); } }
+const win = { jQuery: $, location: { search: '?fromDate=2000-01-01&toDate=2000-01-02' },
+    ChartReportToday: { create: () => ({ load: code => calls.push(code), setOverview() {} }) } };
+vm.runInNewContext(dashboard, { window: win, document: { readyState: 'complete', querySelector: () => app,
+    createElement: () => ({ textContent: '', get innerHTML() { return this.textContent; } }) },
+    Date: FixedDate, URLSearchParams, setTimeout: fn => fn() });
+assert.equal(filterFrom.value, '2026-11-18'); checks++;
+assert.equal(filterTo.value, '2026-11-18'); checks++;
+assert.deepEqual(calls, ['ALL']); checks++;
+assert.equal(lowerCalls.length, 3); checks++;
+for (const call of lowerCalls) {
+    const sent = JSON.parse(call.data);
+    assert.equal(sent.fromDate, '2026-11-18'); checks++;
+    assert.equal(sent.toDate, '2026-11-18'); checks++;
+}
+assert.ok(lowerCalls.some(call => call.url.includes('FlightStatusRate.aspx/GetData'))); checks++;
+assert.ok(lowerCalls.some(call => call.url.includes('FlightOperationOverview.aspx/GetData'))); checks++;
+assert.ok(lowerCalls.some(call => call.url.includes('FlightTrendAnalysis.aspx/GetTrend'))); checks++;
+assert.equal(kpis.innerHTML, undefined, 'Lower-chart loading does not overwrite the new summary'); checks++;
+todayNumber = 19;
+apply.onclick();
+assert.equal(filterFrom.value, '2026-11-19'); checks++;
+assert.equal(filterTo.value, '2026-11-19'); checks++;
+assert.equal(calls.length, 2); checks++;
+assert.equal(lowerCalls.length, 6); checks++;
+console.log('PASS: ' + checks + ' ChartReport today-summary and dashboard integration checks.');

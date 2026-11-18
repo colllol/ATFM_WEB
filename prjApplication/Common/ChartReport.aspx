@@ -2,8 +2,9 @@
 <asp:Content ID="Main" ContentPlaceHolderID="MainContent" runat="server">
     <link rel="stylesheet" href="<%= ResolveUrl("~/ReportNew/ReportNew.css") %>" />
     <link rel="stylesheet" data-report-interactive="true" href="<%= ResolveUrl("~/ReportNew/ReportInteractive.css?v=20260912-1") %>" />
-    <section class="rn-app" data-report-view="dashboard"></section>
+    <section class="rn-app" data-report-view="dashboard" data-current-day-summary="true"></section>
     <script src="<%= ResolveUrl("~/Style/assets/js/select2.min.js") %>"></script>
     <script src="<%= ResolveUrl("~/ReportNew/ReportNew.js") %>"></script>
-    <script src="<%= ResolveUrl("~/ReportNew/Dashboard.js?v=20261030-1") %>"></script>
+    <script src="<%= ResolveUrl("~/ReportNew/ChartReportToday.js?v=20261118-1") %>"></script>
+    <script src="<%= ResolveUrl("~/ReportNew/Dashboard.js?v=20261118-1") %>"></script>
 </asp:Content>

@@ -57,6 +57,7 @@
     function init() {
         var app = document.querySelector('.rn-app[data-report-view="dashboard"]');
         if (!app) return;
+        var todaySummary = null;
         var airport = app.querySelector('#rnAirport');
         var from = app.querySelector('#rnFrom');
         var to = app.querySelector('#rnTo');
@@ -73,7 +74,7 @@
         function showState(title, message, iconClass) {
             var kpis = app.querySelector('.rn-kpis');
             var grid = app.querySelector('.rn-grid');
-            if (kpis) {
+            if (kpis && !todaySummary) {
                 kpis.innerHTML = '<div class="rn-kpi"><span>Dữ liệu</span><strong>--</strong><small>Đang chờ đồng bộ</small></div>' +
                     '<div class="rn-kpi"><span>Hoàn thành</span><strong>--</strong><small>Đang chờ đồng bộ</small></div>' +
                     '<div class="rn-kpi"><span>Delay</span><strong>--</strong><small>Đang chờ đồng bộ</small></div>' +
@@ -111,6 +112,13 @@
         to.max = formatDate(today);
         from.value = formatDate(today);
         to.value = formatDate(today);
+        if (app.getAttribute('data-current-day-summary') === 'true') {
+            if (!window.ChartReportToday) {
+                showState('Không thể khởi tạo thống kê', 'Chưa tải được ChartReportToday.js.', 'fa-exclamation-triangle');
+                return;
+            }
+            todaySummary = window.ChartReportToday.create(app, from, to);
+        }
         var heroSubtitle = app.querySelector('.rn-hero p');
         var liveNote = app.querySelector('.rn-live small');
         if (heroSubtitle) heroSubtitle.textContent = 'Tổng hợp trạng thái, khai thác sân bay và xu hướng từ dữ liệu thực tế';
@@ -318,6 +326,7 @@
         }
 
         function renderKpis() {
+            if (todaySummary) { todaySummary.setOverview(dashboardData.overview); return; }
             var status = dashboardData.status;
             var attention = Number(status.cancel || 0) + Number(status.wait || 0);
             var total = Number(status.total || 0);
@@ -512,6 +521,12 @@
         }
 
         function load() {
+            if (todaySummary) {
+                today = new Date();
+                from.value = formatDate(today);
+                to.value = formatDate(today);
+                todaySummary.load(airport.value);
+            }
             apply.disabled = true;
             apply.textContent = 'Đang đồng bộ...';
             showState('Đang tải dữ liệu', 'Hệ thống đang tổng hợp dữ liệu theo khoảng ngày đã chọn.', 'fa-refresh fa-spin');
