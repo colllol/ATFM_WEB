@@ -7,7 +7,8 @@ const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'prjApplication/ReportNew/ChartReportToday.js'), 'utf8');
 let checks = 0;
 function setup() {
-    const requests = [], holder = { outerHTML: '' }, fields = [{ style: {} }, { style: {} }];
+    const requests = [], chartNodes = [], holder = { outerHTML: '', nextSibling: 'GRID',
+        parentNode: { insertBefore: (node, before) => chartNodes.push({ node, before }) } }, fields = [{ style: {} }, { style: {} }];
     const inputs = fields.map(field => ({ type: 'date', closest: () => field }));
     const permTypeInput = { value: '' }, inserted = [];
     const airportField = { nextSibling: 'AFTER_AIRPORT', parentNode: { insertBefore: (field, before) => inserted.push({ field, before }) } };
@@ -24,7 +25,7 @@ function setup() {
     } } };
     vm.runInNewContext(source, { window: win });
     const api = win.ChartReportToday.create(app, inputs[0], inputs[1]);
-    return { win, api, holder, fields, inputs, requests, permTypeInput, inserted };
+    return { win, api, holder, fields, inputs, requests, permTypeInput, inserted, chartHost: chartNodes[0].node, chartNodes };
 }
 function data(changes = {}) {
     return { Code: '00', ListValue: [Object.assign({ REPORT_DAY: '2026-11-18', PERMTYPE: 'LD', TOTAL_FLIGHTS: 12,
@@ -35,7 +36,12 @@ assert.equal(t.permTypeInput.value, 'LD'); checks++;
 assert.equal(t.inserted.length, 1); checks++;
 assert.equal(t.inserted[0].before, 'AFTER_AIRPORT'); checks++;
 assert.match(t.inserted[0].field.innerHTML, /<option value="LD">LD<\/option><option value="O\/F">O\/F<\/option>/); checks++;
-assert.match(t.inserted[0].field.innerHTML, /4 ô thống kê đầu trang/); checks++;
+assert.match(t.inserted[0].field.innerHTML, /thống kê và biểu đồ trạng thái/); checks++;
+assert.equal(t.chartNodes.length, 1); checks++;
+assert.equal(t.chartNodes[0].before, 'GRID'); checks++;
+assert.equal(t.chartHost.className, 'rn-current-status-chart'); checks++;
+assert.match(t.chartHost.innerHTML, /ĐANG TẢI DỮ LIỆU/); checks++;
+assert.ok(!t.chartHost.innerHTML.includes('data-state=')); checks++;
 assert.ok(t.fields.every(field => field.hidden && field.style.display === 'none')); checks++;
 assert.ok(t.inputs.every(input => input.type === 'hidden')); checks++;
 assert.ok(!t.holder.outerHTML.includes('1328')); checks++;
@@ -53,6 +59,10 @@ assert.match(t.holder.outerHTML, /Chuyến bay đã hoàn thành<\/span><strong>
 assert.match(t.holder.outerHTML, /Chuyến bay chưa hoàn thành<\/span><strong>7<\/strong>/); checks++;
 assert.match(t.holder.outerHTML, /Chuyến bay hủy<\/span><strong>2<\/strong>/); checks++;
 assert.match(t.holder.outerHTML, /Ngày 18\/11\/2026/); checks++;
+assert.match(t.chartHost.innerHTML, /data-state="completed" data-count="3" data-percent="25.0"/); checks++;
+assert.match(t.chartHost.innerHTML, /data-state="incomplete" data-count="7"/); checks++;
+assert.match(t.chartHost.innerHTML, /data-state="cancelled" data-count="2"/); checks++;
+assert.ok(!/data-state="(delay|wait|finished)"/.test(t.chartHost.innerHTML)); checks++;
 const summaryBeforeOverview = t.holder.outerHTML;
 t.api.setOverview({ duplicateMovements: 745, airportCount: 22 });
 assert.equal(t.holder.outerHTML, summaryBeforeOverview, 'Overview cannot add cards or overwrite summary'); checks++;
@@ -69,6 +79,7 @@ for (const response of [null, {}, { Code: '-99', ListValue: null }, { Code: '-99
     assert.match(t.holder.outerHTML, /role="alert"/); checks++;
     assert.match(t.holder.outerHTML, /<strong>--<\/strong>/); checks++;
     assert.equal((t.holder.outerHTML.match(/class="rn-kpi"/g) || []).length, 4); checks++;
+    assert.ok(!t.chartHost.innerHTML.includes('data-state='), 'Invalid summary must not leave old chart slices'); checks++;
 }
 t = setup(); t.api.load('ALL'); t.requests[0].request.reject();
 assert.match(t.holder.outerHTML, /Không tải được thống kê ngày hiện tại/); checks++;
@@ -90,9 +101,36 @@ assert.match(t.holder.outerHTML, /Loại phép chỉ được chọn LD hoặc O
 t = setup(); t.api.load(''); t.requests[0].request.resolve(data({ TOTAL_FLIGHTS: 0, COMPLETED_FLIGHTS: 0, INCOMPLETE_FLIGHTS: 0, CANCELLED_FLIGHTS: 0 }));
 assert.equal((t.holder.outerHTML.match(/<strong>0<\/strong>/g) || []).length, 4); checks++;
 assert.equal(JSON.parse(t.requests[0].options.data).P_AIRPORT, 'ALL'); checks++;
+assert.ok(!/NaN|Infinity|data-state=/.test(t.chartHost.innerHTML)); checks++;
+t = setup(); t.api.load('ALL');
+t.requests[0].request.resolve(data({ TOTAL_FLIGHTS: 1779, COMPLETED_FLIGHTS: 405, INCOMPLETE_FLIGHTS: 1374, CANCELLED_FLIGHTS: 0 }));
+assert.match(t.chartHost.innerHTML, />1\.779<\/text>/); checks++;
+assert.match(t.chartHost.innerHTML, /data-state="completed" data-count="405" data-percent="22.8"/); checks++;
+assert.match(t.chartHost.innerHTML, /data-state="incomplete" data-count="1374" data-percent="77.2"/); checks++;
+assert.match(t.chartHost.innerHTML, /Hủy: 0/); checks++;
+assert.ok(!t.chartHost.innerHTML.includes('data-state="cancelled"')); checks++;
+t.permTypeInput.value = 'O/F'; t.api.load('VVNB');
+assert.ok(!t.chartHost.innerHTML.includes('data-count="405"'), 'Changing scope clears old data immediately'); checks++;
+t.requests[1].request.resolve(data({ PERMTYPE: 'O/F', TOTAL_FLIGHTS: 5, COMPLETED_FLIGHTS: 0, INCOMPLETE_FLIGHTS: 0, CANCELLED_FLIGHTS: 5 }));
+assert.match(t.chartHost.innerHTML, /data-state="cancelled" data-count="5" data-percent="100.0"/); checks++;
 
 // Run the real dashboard initial loader without resolving the unchanged lower charts.
 const dashboard = fs.readFileSync(path.join(root, 'prjApplication/ReportNew/Dashboard.js'), 'utf8');
+const donutGuardContext = vm.createContext({ todaySummary: {}, statusItems: () => { throw new Error('Legacy status source must not be read'); } });
+vm.runInContext(dashboard.slice(dashboard.indexOf('function renderDonut()'), dashboard.indexOf('function renderBars()')), donutGuardContext);
+donutGuardContext.renderDonut(); checks++;
+for (const currentDayMode of [true, false]) {
+    let removed = 0;
+    const oldCard = { parentNode: { removeChild: () => removed++ } };
+    const layoutApp = { querySelector: selector => selector === '#rnDashboardDonut' ? { closest: () => oldCard }
+        : selector === '.rn-grid' ? { outerHTML: '' } : {}, querySelectorAll: () => [] };
+    const layoutContext = vm.createContext({ app: layoutApp, todaySummary: currentDayMode ? {} : null,
+        dashboardData: { trend: { period: 'day', source: 'TEST' } }, chartTypes: { status: 'donut', airports: 'bar', trend: 'line' },
+        esc: text => text, renderDonut() {}, renderAirportChart() {}, renderTrend() {} });
+    vm.runInContext(dashboard.slice(dashboard.indexOf('function renderLayout()'), dashboard.indexOf('function renderTrend(canvas')), layoutContext);
+    layoutContext.renderLayout();
+    assert.equal(removed, currentDayMode ? 1 : 0); checks++;
+}
 const previousValuesContext = vm.createContext({});
 vm.runInContext(dashboard.slice(dashboard.indexOf('function getTrendPreviousValues('), dashboard.indexOf('function statusKey(')), previousValuesContext);
 for (const [trend, expected] of [
@@ -122,13 +160,13 @@ vm.runInNewContext(dashboard, { window: win, document: { readyState: 'complete',
 assert.equal(filterFrom.value, '2026-11-18'); checks++;
 assert.equal(filterTo.value, '2026-11-18'); checks++;
 assert.deepEqual(calls, ['ALL']); checks++;
-assert.equal(lowerCalls.length, 3); checks++;
+assert.equal(lowerCalls.length, 2); checks++;
 for (const call of lowerCalls) {
     const sent = JSON.parse(call.data);
     assert.equal(sent.fromDate, '2026-11-18'); checks++;
     assert.equal(sent.toDate, '2026-11-18'); checks++;
 }
-assert.ok(lowerCalls.some(call => call.url.includes('FlightStatusRate.aspx/GetData'))); checks++;
+assert.ok(!lowerCalls.some(call => call.url.includes('FlightStatusRate.aspx/GetData')), 'No legacy status query for current-day donut'); checks++;
 assert.ok(lowerCalls.some(call => call.url.includes('FlightOperationOverview.aspx/GetData'))); checks++;
 assert.ok(lowerCalls.some(call => call.url.includes('FlightTrendAnalysis.aspx/GetTrend'))); checks++;
 const trendRequest = JSON.parse(lowerCalls.find(call => call.url.includes('FlightTrendAnalysis.aspx/GetTrend')).data);
@@ -146,5 +184,5 @@ apply.onclick();
 assert.equal(filterFrom.value, '2026-11-19'); checks++;
 assert.equal(filterTo.value, '2026-11-19'); checks++;
 assert.equal(calls.length, 2); checks++;
-assert.equal(lowerCalls.length, 6); checks++;
+assert.equal(lowerCalls.length, 4); checks++;
 console.log('PASS: ' + checks + ' ChartReport today-summary and dashboard integration checks.');

@@ -24,6 +24,34 @@
             throw new Error('Tổng Hoàn thành, Chưa hoàn thành và Hủy không khớp Tổng chuyến bay.');
         return result;
     }
+    function statusDonut(summary, error) {
+        var items = summary ? [
+            { key: 'completed', label: 'Đã hoàn thành', value: summary.completed, color: '#20b486' },
+            { key: 'incomplete', label: 'Chưa hoàn thành', value: summary.incomplete, color: '#f5a623' },
+            { key: 'cancelled', label: 'Hủy', value: summary.cancelled, color: '#ef5b5b' }
+        ] : [];
+        var total = summary ? summary.total : 0;
+        var circumference = 2 * Math.PI * 90, offset = 0;
+        var segments = items.map(function (item) {
+            var percentage = total ? item.value * 100 / total : 0;
+            var length = total ? item.value / total * circumference : 0;
+            var segment = length ? '<circle data-state="' + item.key + '" data-count="' + item.value +
+                '" data-percent="' + percentage.toFixed(1) + '" cx="120" cy="120" r="90" fill="none" stroke="' + item.color +
+                '" stroke-width="28" stroke-dasharray="' + length + ' ' + (circumference - length) +
+                '" stroke-dashoffset="' + (-offset) + '" transform="rotate(-90 120 120)"><title>' + escapeHtml(item.label) +
+                ': ' + item.value.toLocaleString('vi-VN') + ' (' + percentage.toFixed(1) + '%)</title></circle>' : '';
+            offset += length;
+            return segment;
+        }).join('');
+        var label = summary ? 'Tổng chuyến: ' + total + '. ' + items.map(function (item) { return item.label + ': ' + item.value; }).join('. ')
+            : error ? 'Chưa lấy được dữ liệu thống kê' : 'Đang tải dữ liệu thống kê';
+        return '<svg viewBox="0 0 240 240" role="img" aria-label="' + escapeHtml(label) + '">' +
+            '<circle cx="120" cy="120" r="90" fill="none" stroke="#edf3f8" stroke-width="28"></circle>' + segments +
+            '<text x="120" y="116" text-anchor="middle" fill="#173c5d" font-size="26" font-weight="700">' +
+            (summary ? total.toLocaleString('vi-VN') : '--') + '</text>' +
+            '<text x="120" y="137" text-anchor="middle" fill="#718397" font-size="9">' +
+            (summary ? 'TỔNG CHUYẾN' : error ? 'CHƯA CÓ DỮ LIỆU' : 'ĐANG TẢI DỮ LIỆU') + '</text></svg>';
+    }
     function create(app, from, to) {
         var summary = null, error = '', version = 0, pending = null;
         // Keep the internal date values for the unchanged lower reports, but remove
@@ -38,10 +66,15 @@
         var permTypeField = app.ownerDocument.createElement('div');
         permTypeField.className = 'rn-field';
         permTypeField.innerHTML = '<label for="rnChartReportPermType">Loại phép</label>' +
-            '<select id="rnChartReportPermType" title="Áp dụng cho 4 ô thống kê đầu trang"><option value="LD">LD</option><option value="O/F">O/F</option></select>';
+            '<select id="rnChartReportPermType" title="Áp dụng cho thống kê và biểu đồ trạng thái"><option value="LD">LD</option><option value="O/F">O/F</option></select>';
         airportField.parentNode.insertBefore(permTypeField, airportField.nextSibling);
         var permTypeInput = permTypeField.querySelector('select');
         permTypeInput.value = 'LD';
+        var chartHost = app.ownerDocument.createElement('div');
+        chartHost.id = 'rnCurrentStatusChart';
+        chartHost.className = 'rn-current-status-chart';
+        var kpis = app.querySelector('.rn-kpis');
+        kpis.parentNode.insertBefore(chartHost, kpis.nextSibling);
         function render() {
             var dayLabel = summary ? 'Ngày ' + summary.day.slice(8, 10) + '/' + summary.day.slice(5, 7) + '/' + summary.day.slice(0, 4) + ' • ' + summary.permType : '';
             var items = [
@@ -59,6 +92,7 @@
             }).join('') + (error ? '<div role="alert" style="grid-column:1/-1;color:#b42318">' + escapeHtml(error) + '</div>' : '') + '</div>';
             var holder = app.querySelector('.rn-kpis');
             if (holder) holder.outerHTML = html;
+            chartHost.innerHTML = statusDonut(summary, error);
         }
         function load(airport) {
             var requestVersion = ++version;

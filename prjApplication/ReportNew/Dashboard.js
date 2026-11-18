@@ -190,6 +190,7 @@
         }
 
         function renderDonut() {
+            if (todaySummary) return; // The current-day donut shares the KPI response, not legacy status data.
             var items = statusItems(donutFlights());
             var total = items.reduce(function (sum, item) { return sum + item.value; }, 0);
             var circumference = 2 * Math.PI * 82;
@@ -364,6 +365,11 @@
                 chartTypes.trend = this.value;
                 renderTrend(app.querySelector('#rnDashboardTrend'), app.querySelector('#rnDashboardTrendTooltip'), trend);
             };
+            if (todaySummary) {
+                var oldStatusChart = app.querySelector('#rnDashboardDonut');
+                var oldStatusCard = oldStatusChart && oldStatusChart.closest('article');
+                if (oldStatusCard) oldStatusCard.parentNode.removeChild(oldStatusCard);
+            }
             renderDonut();
             renderAirportChart();
             renderTrend(app.querySelector('#rnDashboardTrend'), app.querySelector('#rnDashboardTrendTooltip'), trend);
@@ -551,7 +557,7 @@
             var overviewUrl = '../ReportNew/FlightOperationOverview.aspx/GetData';
             var trendUrl = '../ReportNew/FlightTrendAnalysis.aspx/GetTrend';
             window.jQuery.when(
-                post(statusUrl, {
+                todaySummary ? window.jQuery.when({ flights: [] }) : post(statusUrl, {
                     fromDate: from.value, toDate: to.value, airport: airport.value,
                     oper: 'ALL', currentDay: currentDay
                 }),
