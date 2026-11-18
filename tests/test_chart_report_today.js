@@ -9,7 +9,11 @@ let checks = 0;
 function setup() {
     const requests = [], holder = { outerHTML: '' }, fields = [{ style: {} }, { style: {} }];
     const inputs = fields.map(field => ({ type: 'date', closest: () => field }));
-    const app = { querySelector: selector => selector === '.rn-kpis' ? holder : null };
+    const permTypeInput = { value: '' }, inserted = [];
+    const airportField = { nextSibling: 'AFTER_AIRPORT', parentNode: { insertBefore: (field, before) => inserted.push({ field, before }) } };
+    const airportInput = { closest: () => airportField };
+    const app = { querySelector: selector => selector === '.rn-kpis' ? holder : selector === '#rnAirport' ? airportInput : null,
+        ownerDocument: { createElement: () => ({ querySelector: () => permTypeInput }) } };
     const win = { reportApiBase: 'https://example.test/atfm-api', jQuery: { ajax: options => {
         const handlers = {}, request = {
             done: fn => { handlers.done = fn; return request; }, fail: fn => { handlers.fail = fn; return request; },
@@ -20,13 +24,18 @@ function setup() {
     } } };
     vm.runInNewContext(source, { window: win });
     const api = win.ChartReportToday.create(app, inputs[0], inputs[1]);
-    return { win, api, holder, fields, inputs, requests };
+    return { win, api, holder, fields, inputs, requests, permTypeInput, inserted };
 }
 function data(changes = {}) {
-    return { Code: '00', ListValue: [Object.assign({ REPORT_DAY: '2026-11-18', TOTAL_FLIGHTS: 12,
-        IN_PROGRESS_FLIGHTS: 3, UPCOMING_FLIGHTS: 4, CANCELLED_FLIGHTS: 2 }, changes)] };
+    return { Code: '00', ListValue: [Object.assign({ REPORT_DAY: '2026-11-18', PERMTYPE: 'LD', TOTAL_FLIGHTS: 12,
+        COMPLETED_FLIGHTS: 3, INCOMPLETE_FLIGHTS: 7, CANCELLED_FLIGHTS: 2 }, changes)] };
 }
 let t = setup();
+assert.equal(t.permTypeInput.value, 'LD'); checks++;
+assert.equal(t.inserted.length, 1); checks++;
+assert.equal(t.inserted[0].before, 'AFTER_AIRPORT'); checks++;
+assert.match(t.inserted[0].field.innerHTML, /<option value="LD">LD<\/option><option value="O\/F">O\/F<\/option>/); checks++;
+assert.match(t.inserted[0].field.innerHTML, /4 ô thống kê đầu trang/); checks++;
 assert.ok(t.fields.every(field => field.hidden && field.style.display === 'none')); checks++;
 assert.ok(t.inputs.every(input => input.type === 'hidden')); checks++;
 assert.ok(!t.holder.outerHTML.includes('1328')); checks++;
@@ -34,13 +43,13 @@ assert.equal((t.holder.outerHTML.match(/<strong>--<\/strong>/g) || []).length, 6
 t.api.load(' vvnb ');
 assert.equal(t.requests[0].options.method, 'PUT'); checks++;
 assert.equal(t.requests[0].options.url, 'https://example.test/atfm-api/api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=ChartReport'); checks++;
-assert.deepEqual(JSON.parse(t.requests[0].options.data), { P_AIRPORT: 'VVNB' }); checks++;
+assert.deepEqual(JSON.parse(t.requests[0].options.data), { P_AIRPORT: 'VVNB', P_PERMTYPE: 'LD' }); checks++;
 assert.equal(t.requests[0].options.contentType, 'application/json; charset=utf-8'); checks++;
 assert.ok(!('P_FROM_DATE' in JSON.parse(t.requests[0].options.data))); checks++;
 t.requests[0].request.resolve(data());
 assert.match(t.holder.outerHTML, /Tổng số chuyến bay hôm nay<\/span><strong>12<\/strong>/); checks++;
-assert.match(t.holder.outerHTML, /Chuyến bay đang diễn ra<\/span><strong>3<\/strong>/); checks++;
-assert.match(t.holder.outerHTML, /Chuyến bay chưa diễn ra<\/span><strong>4<\/strong>/); checks++;
+assert.match(t.holder.outerHTML, /Chuyến bay đã hoàn thành<\/span><strong>3<\/strong>/); checks++;
+assert.match(t.holder.outerHTML, /Chuyến bay chưa hoàn thành<\/span><strong>7<\/strong>/); checks++;
 assert.match(t.holder.outerHTML, /Chuyến bay hủy<\/span><strong>2<\/strong>/); checks++;
 assert.match(t.holder.outerHTML, /Ngày 18\/11\/2026/); checks++;
 t.api.setOverview({ duplicateMovements: 745, airportCount: 22 });
@@ -51,7 +60,8 @@ for (const response of [null, {}, { Code: '-99', ListValue: null }, { Code: '-99
     { Code: '00', ListValue: [] }, { Code: '00', ListValue: [null] },
     data({ TOTAL_FLIGHTS: null }), data({ TOTAL_FLIGHTS: ' ' }), data({ TOTAL_FLIGHTS: [] }),
     data({ TOTAL_FLIGHTS: false }), data({ TOTAL_FLIGHTS: -1 }), data({ TOTAL_FLIGHTS: 1.5 }),
-    data({ TOTAL_FLIGHTS: 'NaN' }), data({ REPORT_DAY: 'bad' }), data({ TOTAL_FLIGHTS: 1 })]) {
+    data({ TOTAL_FLIGHTS: 'NaN' }), data({ REPORT_DAY: 'bad' }), data({ TOTAL_FLIGHTS: 1 }),
+    data({ TOTAL_FLIGHTS: 13 }), data({ PERMTYPE: 'OTHER' }), data({ COMPLETED_FLIGHTS: undefined })]) {
     t = setup(); t.api.load('ALL'); t.requests[0].request.resolve(response);
     assert.match(t.holder.outerHTML, /role="alert"/); checks++;
     assert.match(t.holder.outerHTML, /<strong>--<\/strong>/); checks++;
@@ -61,12 +71,19 @@ assert.match(t.holder.outerHTML, /Không tải được thống kê ngày hiện
 t = setup(); delete t.win.reportApiBase; t.api.load('ALL');
 assert.equal(t.requests.length, 0); checks++;
 assert.match(t.holder.outerHTML, /thiếu cấu hình/); checks++;
-t = setup(); t.api.load('ALL'); const old = t.requests[0]; t.api.load('VVTS');
+t = setup(); t.api.load('ALL'); const old = t.requests[0]; t.permTypeInput.value = 'O/F'; t.api.load('VVTS');
+assert.deepEqual(JSON.parse(t.requests[1].options.data), { P_AIRPORT: 'VVTS', P_PERMTYPE: 'O/F' }); checks++;
 old.request.resolve(data({ TOTAL_FLIGHTS: 999 }));
 assert.ok(!t.holder.outerHTML.includes('999')); checks++;
-t.requests[1].request.resolve(data({ TOTAL_FLIGHTS: '12' }));
+t.requests[1].request.resolve(data({ TOTAL_FLIGHTS: '12', PERMTYPE: 'O/F' }));
 assert.match(t.holder.outerHTML, /<strong>12<\/strong>/); checks++;
-t = setup(); t.api.load(''); t.requests[0].request.resolve(data({ TOTAL_FLIGHTS: 0, IN_PROGRESS_FLIGHTS: 0, UPCOMING_FLIGHTS: 0, CANCELLED_FLIGHTS: 0 }));
+assert.match(t.holder.outerHTML, /18\/11\/2026 • O\/F/); checks++;
+t = setup(); t.permTypeInput.value = 'O/F'; t.api.load('ALL'); t.requests[0].request.resolve(data());
+assert.match(t.holder.outerHTML, /không đúng loại phép/); checks++;
+t = setup(); t.permTypeInput.value = 'OTHER'; t.api.load('ALL');
+assert.equal(t.requests.length, 0); checks++;
+assert.match(t.holder.outerHTML, /Loại phép chỉ được chọn LD hoặc O\/F/); checks++;
+t = setup(); t.api.load(''); t.requests[0].request.resolve(data({ TOTAL_FLIGHTS: 0, COMPLETED_FLIGHTS: 0, INCOMPLETE_FLIGHTS: 0, CANCELLED_FLIGHTS: 0 }));
 assert.equal((t.holder.outerHTML.match(/<strong>0<\/strong>/g) || []).length, 4); checks++;
 assert.equal(JSON.parse(t.requests[0].options.data).P_AIRPORT, 'ALL'); checks++;
 

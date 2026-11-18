@@ -17,10 +17,11 @@
             throw new Error('Không tải được thống kê ngày hiện tại.');
         var row = data.ListValue[0];
         if (!/^\d{4}-\d{2}-\d{2}$/.test(row.REPORT_DAY || '')) throw new Error('Thiếu ngày thống kê.');
-        var result = { day: row.REPORT_DAY, total: count(row.TOTAL_FLIGHTS),
-            inProgress: count(row.IN_PROGRESS_FLIGHTS), upcoming: count(row.UPCOMING_FLIGHTS), cancelled: count(row.CANCELLED_FLIGHTS) };
-        if (result.inProgress + result.upcoming + result.cancelled > result.total)
-            throw new Error('Số liệu phân loại vượt tổng chuyến bay.');
+        if (row.PERMTYPE !== 'LD' && row.PERMTYPE !== 'O/F') throw new Error('Thiếu loại phép thống kê LD/O/F.');
+        var result = { day: row.REPORT_DAY, permType: row.PERMTYPE, total: count(row.TOTAL_FLIGHTS),
+            completed: count(row.COMPLETED_FLIGHTS), incomplete: count(row.INCOMPLETE_FLIGHTS), cancelled: count(row.CANCELLED_FLIGHTS) };
+        if (result.completed + result.incomplete + result.cancelled !== result.total)
+            throw new Error('Tổng Hoàn thành, Chưa hoàn thành và Hủy không khớp Tổng chuyến bay.');
         return result;
     }
     function create(app, from, to) {
@@ -32,12 +33,21 @@
             if (field) { field.hidden = true; field.style.display = 'none'; }
             input.type = 'hidden';
         });
+        var airportInput = app.querySelector('#rnAirport');
+        var airportField = airportInput.closest('.rn-field');
+        var permTypeField = app.ownerDocument.createElement('div');
+        permTypeField.className = 'rn-field';
+        permTypeField.innerHTML = '<label for="rnChartReportPermType">Loại phép</label>' +
+            '<select id="rnChartReportPermType" title="Áp dụng cho 4 ô thống kê đầu trang"><option value="LD">LD</option><option value="O/F">O/F</option></select>';
+        airportField.parentNode.insertBefore(permTypeField, airportField.nextSibling);
+        var permTypeInput = permTypeField.querySelector('select');
+        permTypeInput.value = 'LD';
         function render() {
-            var dayLabel = summary ? 'Ngày ' + summary.day.slice(8, 10) + '/' + summary.day.slice(5, 7) + '/' + summary.day.slice(0, 4) : '';
+            var dayLabel = summary ? 'Ngày ' + summary.day.slice(8, 10) + '/' + summary.day.slice(5, 7) + '/' + summary.day.slice(0, 4) + ' • ' + summary.permType : '';
             var items = [
                 ['Tổng số chuyến bay hôm nay', summary && summary.total, '#2387c8', dayLabel],
-                ['Chuyến bay đang diễn ra', summary && summary.inProgress, '#20b486', 'Có ATD, chưa có ATA; không gồm CNL'],
-                ['Chuyến bay chưa diễn ra', summary && summary.upcoming, '#f5a623', 'Chưa có ATD và ATA; không gồm CNL'],
+                ['Chuyến bay đã hoàn thành', summary && summary.completed, '#20b486', 'Đủ ATD/ATA theo đường bay; không gồm CNL'],
+                ['Chuyến bay chưa hoàn thành', summary && summary.incomplete, '#f5a623', 'Các chuyến còn lại, không gồm CNL'],
                 ['Chuyến bay hủy', summary && summary.cancelled, '#ef5b5b', 'LETTER_TYPE = CNL']
             ];
             // The two secondary cards continue using the existing overview source.
@@ -64,15 +74,24 @@
                 error = 'Không tải được thống kê: thiếu cấu hình hoặc thư viện kết nối API.';
                 render(); return;
             }
+            var permType = permTypeInput.value;
+            if (permType !== 'LD' && permType !== 'O/F') {
+                error = 'Loại phép chỉ được chọn LD hoặc O/F.';
+                render(); return;
+            }
             var _urlPath = '';
             _urlPath = 'api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=ChartReport';
             pending = $.ajax({
                 method: 'PUT', url: base.replace(/\/?$/, '/') + _urlPath,
                 contentType: 'application/json; charset=utf-8', dataType: 'json', timeout: 30000,
-                data: JSON.stringify({ P_AIRPORT: String(airport || 'ALL').trim().toUpperCase() || 'ALL' })
+                data: JSON.stringify({ P_AIRPORT: String(airport || 'ALL').trim().toUpperCase() || 'ALL', P_PERMTYPE: permType })
             }).done(function (data) {
                 if (requestVersion !== version) return;
-                try { summary = parseSummary(data); }
+                try {
+                    var parsed = parseSummary(data);
+                    if (parsed.permType !== permType) throw new Error('API trả dữ liệu không đúng loại phép đã chọn.');
+                    summary = parsed;
+                }
                 catch (err) { error = err.message; }
                 render();
             }).fail(function () {
