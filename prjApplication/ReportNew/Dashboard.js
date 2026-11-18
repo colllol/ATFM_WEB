@@ -49,6 +49,12 @@
     function formatDate(value) {
         return value.getFullYear() + '-' + pad2(value.getMonth() + 1) + '-' + pad2(value.getDate());
     }
+    function getTrendPreviousValues(data) {
+        if (Array.isArray(data.previous)) return data.previous;
+        var comparisons = data.comparisonPeriods;
+        return Array.isArray(comparisons) && comparisons.length && comparisons[0] && Array.isArray(comparisons[0].values)
+            ? comparisons[0].values : [];
+    }
     function statusKey(value) {
         value = String(value || '');
         return value.indexOf('DELAY') === 0 ? 'delay' : value.toLowerCase();
@@ -367,7 +373,7 @@
             if (resizeHandler) window.removeEventListener('resize', resizeHandler);
             var labels = data.labels || [];
             var current = data.current || [];
-            var previous = data.previous || [];
+            var previous = getTrendPreviousValues(data);
             var chartHost = app.querySelector('#rnDashboardTrendChart');
             var listHost = app.querySelector('#rnDashboardTrendList');
             var hint = app.querySelector('#rnDashboardTrendHint');
@@ -554,7 +560,7 @@
                 }),
                 post(trendUrl, {
                     fromDate: from.value, toDate: to.value, airport: airport.value,
-                    oper: 'ALL', period: trendPeriod
+                    oper: 'ALL', period: trendPeriod, yearsBack: 1
                 })
             ).done(function (status, overview, trend) {
                 render([status, overview, trend]);

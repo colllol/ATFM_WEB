@@ -93,6 +93,17 @@ assert.equal(JSON.parse(t.requests[0].options.data).P_AIRPORT, 'ALL'); checks++;
 
 // Run the real dashboard initial loader without resolving the unchanged lower charts.
 const dashboard = fs.readFileSync(path.join(root, 'prjApplication/ReportNew/Dashboard.js'), 'utf8');
+const previousValuesContext = vm.createContext({});
+vm.runInContext(dashboard.slice(dashboard.indexOf('function getTrendPreviousValues('), dashboard.indexOf('function statusKey(')), previousValuesContext);
+for (const [trend, expected] of [
+    [{ previous: [7, 9] }, [7, 9]],
+    [{ comparisonPeriods: [{ year: 2025, values: [3, 8] }, { year: 2024, values: [1, 2] }] }, [3, 8]],
+    [{ previous: [5], comparisonPeriods: [{ values: [2] }] }, [5]],
+    [{ comparisonPeriods: [] }, []], [{ comparisonPeriods: [null] }, []],
+    [{ comparisonPeriods: [{ values: null }] }, []], [{}, []]
+]) {
+    assert.deepEqual(Array.from(previousValuesContext.getTrendPreviousValues(trend)), expected); checks++;
+}
 const calls = [], lowerCalls = [], filterFrom = { value: '2000-01-01' }, filterTo = { value: '2000-01-02' };
 const apply = {}, airport = { value: 'ALL', style: {} }, kpis = {}, grid = {};
 const app = { getAttribute: () => 'true', querySelector: selector => ({ '#rnAirport': airport,
@@ -120,6 +131,15 @@ for (const call of lowerCalls) {
 assert.ok(lowerCalls.some(call => call.url.includes('FlightStatusRate.aspx/GetData'))); checks++;
 assert.ok(lowerCalls.some(call => call.url.includes('FlightOperationOverview.aspx/GetData'))); checks++;
 assert.ok(lowerCalls.some(call => call.url.includes('FlightTrendAnalysis.aspx/GetTrend'))); checks++;
+const trendRequest = JSON.parse(lowerCalls.find(call => call.url.includes('FlightTrendAnalysis.aspx/GetTrend')).data);
+assert.equal(trendRequest.yearsBack, 1); checks++;
+const trendCode = fs.readFileSync(path.join(root, 'prjApplication/ReportNew/FlightTrendAnalysis.aspx.cs'), 'utf8');
+const trendSignature = /public static object GetTrend\(([^)]*)\)/.exec(trendCode);
+assert.ok(trendSignature); checks++;
+for (const parameter of trendSignature[1].split(',')) {
+    const name = parameter.trim().split(/\s+/).pop();
+    assert.ok(Object.prototype.hasOwnProperty.call(trendRequest, name), 'Dashboard must send GetTrend parameter: ' + name); checks++;
+}
 assert.equal(kpis.innerHTML, undefined, 'Lower-chart loading does not overwrite the new summary'); checks++;
 todayNumber = 19;
 apply.onclick();
