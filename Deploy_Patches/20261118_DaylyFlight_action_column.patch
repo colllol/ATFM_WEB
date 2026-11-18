@@ -1,0 +1,57 @@
+*** Begin Patch
+*** Update File: DaylyFlight.aspx
+@@
+-        tr {
++        /* Keep row actions visible; column sizes also drive sticky offsets. */
++        #grdSource col.dayly-actions-column { width: 96px !important; }
++        #grdSource col.dayly-stt-column { width: 32px !important; }
++        #grdSource col.dayly-letter-column { width: 60px !important; }
++
++        #grdSource thead tr.Spec > td.dayly-action-cell {
++            box-sizing: border-box;
++            width: 188px !important;
++            min-width: 188px !important;
++            padding-left: 6px !important;
++            padding-right: 6px !important;
++        }
++
++        #grdSource thead tr:last-child > th:first-child,
++        #grdSource tbody > tr > td:first-child {
++            box-sizing: border-box;
++            width: 96px !important;
++            min-width: 96px !important;
++            padding-left: 6px !important;
++            padding-right: 6px !important;
++            white-space: nowrap !important;
++            text-overflow: clip;
++        }
++
++        #grdSource tbody > tr > td:first-child .action-buttons {
++            display: inline-flex;
++            align-items: center;
++            flex-wrap: nowrap;
++            gap: 2px;
++            width: auto !important;
++            max-width: none !important;
++            white-space: nowrap;
++        }
++
++        #grdSource tbody > tr > td:first-child .action-buttons > a {
++            display: inline-flex;
++            flex: 0 0 20px;
++            width: 20px !important;
++            margin: 0 !important;
++            align-items: center;
++            justify-content: center;
++        }
++
++        tr {
+@@
+             <table id="grdSource" class="table table-bordered">
++                <colgroup>
++                    <col class="dayly-actions-column" />
++                    <col class="dayly-stt-column" />
++                    <col class="dayly-letter-column" />
++                </colgroup>
+                 <thead>
+*** End Patch
