@@ -237,7 +237,7 @@
                 var active = selectedAirport === item.code ? ' is-active' : '';
                 return '<div class="rn-airport-bar-group' + active + '" data-airport="' + item.code + '"><div class="rn-airport-bar-pair"><button type="button" class="rn-airport-bar departure" style="height:' + departureHeight + '%"><span>' + number(item.departures) + '</span></button><button type="button" class="rn-airport-bar arrival" style="height:' + arrivalHeight + '%"><span>' + number(item.arrivals) + '</span></button></div><b>' + esc(item.code) + '</b><small>' + esc(airportNames[item.code] || item.code) + '</small></div>';
             }).join('');
-            if (!bars) bars = '<div class="rn-airport-empty">Không có chuyến Finished hoặc Delay trong khoảng ngày đã chọn.</div>';
+            if (!bars) bars = '<div class="rn-airport-empty">Không có lượt cất/hạ cánh thực tế (LD, không gồm CNL).</div>';
             app.querySelector('#rnDashboardBars').innerHTML = bars;
             Array.prototype.forEach.call(app.querySelectorAll('.rn-airport-bar-group[data-airport]'), function (group) {
                 group.onclick = function () {
@@ -262,7 +262,7 @@
         // Kiểu đường: hai đường cất cánh / hạ cánh theo mã sân bay.
         function airportLineSvg() {
             var items = dashboardData.overview.airports || [];
-            if (!items.length) return '<div class="rn-airport-empty">Không có chuyến Finished hoặc Delay trong khoảng ngày đã chọn.</div>';
+            if (!items.length) return '<div class="rn-airport-empty">Không có lượt cất/hạ cánh thực tế (LD, không gồm CNL).</div>';
             var width = Math.max(560, items.length * 64 + 100), height = 300;
             var padL = 48, padR = 18, padT = 24, padB = 42;
             var plotW = width - padL - padR, plotH = height - padT - padB;
@@ -292,7 +292,7 @@
         // Kiểu tròn: tỷ trọng tổng lượt (cất + hạ cánh) của từng sân bay, nhấn lát cắt để lọc.
         function airportDonutSvg() {
             var items = (dashboardData.overview.airports || []).filter(function (item) { return item.departures + item.arrivals > 0; });
-            if (!items.length) return '<div class="rn-airport-empty">Không có chuyến Finished hoặc Delay trong khoảng ngày đã chọn.</div>';
+            if (!items.length) return '<div class="rn-airport-empty">Không có lượt cất/hạ cánh thực tế (LD, không gồm CNL).</div>';
             var total = items.reduce(function (sum, item) { return sum + item.departures + item.arrivals; }, 0);
             var circumference = 2 * Math.PI * 82;
             var offset = 0;
@@ -348,7 +348,7 @@
         function renderLayout() {
             var trend = dashboardData.trend;
             var html = '<div class="rn-grid"><article class="rn-card wide rn-dashboard-chart-card"><div class="rn-chart-head"><h2>Trạng thái chuyến bay</h2><select class="rn-chart-type-select" id="rnStatusChartType" title="Chọn kiểu biểu đồ"><option value="donut">Biểu đồ tròn</option><option value="bar">Biểu đồ cột</option></select></div><p class="rn-card-subtitle" id="rnDashboardStatusSubtitle"></p><div id="rnDashboardDonut"></div></article>' +
-                '<article class="rn-card wide rn-dashboard-chart-card"><div class="rn-chart-head"><h2>Cất/hạ cánh sân bay</h2><select class="rn-chart-type-select" id="rnAirportChartType" title="Chọn kiểu biểu đồ"><option value="bar">Biểu đồ cột</option><option value="line">Biểu đồ đường</option><option value="donut">Biểu đồ tròn</option></select></div><p class="rn-card-subtitle">Chỉ tính Finished và Delay</p><div class="rn-airport-chart-scroll rn-dashboard-chart-scroll" id="rnDashboardBarsWrap"><div class="rn-airport-chart" id="rnDashboardBars"></div></div><div class="rn-legend"><span><i class="rn-dot" style="background:#2387c8"></i>Cất cánh</span><span><i class="rn-dot" style="background:#20b486"></i>Hạ cánh</span></div><div class="rn-card-subtitle rn-dashboard-bar-detail" id="rnDashboardBarDetail">Nhấn vào một cụm cột để xem trạng thái của sân bay</div></article>' +
+                '<article class="rn-card wide rn-dashboard-chart-card"><div class="rn-chart-head"><h2>Cất/hạ cánh sân bay</h2><select class="rn-chart-type-select" id="rnAirportChartType" title="Chọn kiểu biểu đồ"><option value="bar">Biểu đồ cột</option><option value="line">Biểu đồ đường</option><option value="donut">Biểu đồ tròn</option></select></div><p class="rn-card-subtitle">Lượt cất/hạ cánh thực tế • LD • Không gồm CNL</p><div class="rn-airport-chart-scroll rn-dashboard-chart-scroll" id="rnDashboardBarsWrap"><div class="rn-airport-chart" id="rnDashboardBars"></div></div><div class="rn-legend"><span><i class="rn-dot" style="background:#2387c8"></i>Cất cánh</span><span><i class="rn-dot" style="background:#20b486"></i>Hạ cánh</span></div><div class="rn-card-subtitle rn-dashboard-bar-detail" id="rnDashboardBarDetail">Nhấn vào một cụm cột để xem trạng thái của sân bay</div></article>' +
                 '<article class="rn-card wide rn-trend-card"><div class="rn-trend-head"><div><h2>Xu hướng khai thác theo ' + (trend.period === 'month' ? 'tháng' : 'ngày') + '</h2><p class="rn-card-subtitle">Chỉ gồm chuyến Hoàn thành và Delay • Nguồn: ' + esc(trend.source) + '</p></div><div class="rn-trend-legend"><span><i style="background:#9bb0c1"></i>Cùng kỳ năm trước</span><span><i style="background:#2387c8"></i>Kỳ hiện tại</span><select class="rn-chart-type-select" id="rnTrendChartType" title="Chọn kiểu hiển thị"><option value="line">Biểu đồ đường</option><option value="bar">Biểu đồ cột</option><option value="list">Danh sách</option></select></div></div><div class="rn-trend-chart-wrap" id="rnDashboardTrendChart"><canvas id="rnDashboardTrend" class="rn-trend-canvas"></canvas><div id="rnDashboardTrendTooltip" class="rn-trend-tooltip" role="status"></div></div><div id="rnDashboardTrendList" hidden></div><p class="rn-trend-hint" id="rnDashboardTrendHint"><i class="fa fa-mouse-pointer"></i> Di chuột lên từng mốc để xem số lượng chuyến bay.</p></article>' +
                 '<article class="rn-card wide"><h2>Truy cập nhanh báo cáo</h2><p class="rn-card-subtitle">Mở báo cáo chi tiết tương ứng với từng khu vực dữ liệu</p><div class="rn-links"><a class="rn-link" href="../ReportNew/FlightOperationOverview.aspx">Tổng quan khai thác <i class="fa fa-arrow-right"></i></a><a class="rn-link" href="../ReportNew/FlightStatusRate.aspx">Tỷ lệ trạng thái <i class="fa fa-arrow-right"></i></a><a class="rn-link" href="../ReportNew/FlightTrendAnalysis.aspx">Phân tích xu hướng <i class="fa fa-arrow-right"></i></a></div></article></div>';
             var old = app.querySelector('.rn-grid');
@@ -561,7 +561,7 @@
                     fromDate: from.value, toDate: to.value, airport: airport.value,
                     oper: 'ALL', currentDay: currentDay
                 }),
-                post(overviewUrl, {
+                todaySummary ? todaySummary.loadAirports(airport.value) : post(overviewUrl, {
                     fromDate: from.value, toDate: to.value, airport: airport.value
                 }),
                 post(trendUrl, {

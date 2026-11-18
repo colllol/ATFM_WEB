@@ -24,6 +24,20 @@
             throw new Error('Tổng Hoàn thành, Chưa hoàn thành và Hủy không khớp Tổng chuyến bay.');
         return result;
     }
+    function parseAirports(data) {
+        if (!data || (String(data.Code) !== '00' && String(data.Code) !== '0') || !Array.isArray(data.ListValue))
+            throw new Error('Không tải được lượt cất/hạ cánh thực tế.');
+        var seen = {};
+        return data.ListValue.map(function (row) {
+            if (!row || !/^VV[A-Z0-9]{2}$/.test(row.CODE || '') || seen[row.CODE])
+                throw new Error('Dữ liệu sân bay không hợp lệ.');
+            seen[row.CODE] = true;
+            var item = { code: row.CODE, departures: count(row.DEPARTURES), arrivals: count(row.ARRIVALS), total: count(row.TOTAL) };
+            if (item.departures + item.arrivals !== item.total || item.total === 0)
+                throw new Error('Tổng lượt cất/hạ cánh không hợp lệ.');
+            return item;
+        });
+    }
     function statusDonut(summary, error) {
         var items = summary ? [
             { key: 'completed', label: 'Đã hoàn thành', value: summary.completed, color: '#20b486' },
@@ -131,10 +145,29 @@
                 render();
             });
         }
+        function loadAirports(airport) {
+            var $ = root.jQuery, deferred = $.Deferred();
+            var base = root.reportApiBase;
+            if (!base) {
+                deferred.reject(new Error('Thiếu cấu hình kết nối API sân bay.'));
+                return deferred.promise();
+            }
+            var _urlPath = '';
+            _urlPath = 'api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=ChartReportAirports';
+            $.ajax({
+                method: 'PUT', url: base.replace(/\/?$/, '/') + _urlPath,
+                contentType: 'application/json; charset=utf-8', dataType: 'json', timeout: 30000,
+                data: JSON.stringify({ P_AIRPORT: String(airport || 'ALL').trim().toUpperCase() || 'ALL' })
+            }).done(function (data) {
+                try { deferred.resolve({ airports: parseAirports(data) }); }
+                catch (err) { deferred.reject(err); }
+            }).fail(function () { deferred.reject(new Error('Không tải được lượt cất/hạ cánh thực tế. Vui lòng thử lại.')); });
+            return deferred.promise();
+        }
         render();
         // Dashboard still loads overview data for the charts below; it no longer
         // contributes any secondary cards to the four-card current-day summary.
-        return { load: load, setOverview: function () {} };
+        return { load: load, loadAirports: loadAirports, setOverview: function () {} };
     }
-    root.ChartReportToday = { create: create, parseSummary: parseSummary };
+    root.ChartReportToday = { create: create, parseSummary: parseSummary, parseAirports: parseAirports };
 })(window);

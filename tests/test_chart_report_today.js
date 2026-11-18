@@ -6,6 +6,19 @@ const vm = require('vm');
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'prjApplication/ReportNew/ChartReportToday.js'), 'utf8');
 let checks = 0;
+function fakeDeferred() {
+    let state = 'pending', value;
+    const callbacks = { done: [], fail: [] }, result = {};
+    for (const key of ['done', 'fail']) result[key] = fn => {
+        callbacks[key].push(fn); if (state === key) fn(value); return result;
+    };
+    for (const [method, key] of [['resolve', 'done'], ['reject', 'fail']]) result[method] = data => {
+        if (state !== 'pending') return result;
+        state = key; value = data; callbacks[key].forEach(fn => fn(data)); return result;
+    };
+    result.promise = () => result;
+    return result;
+}
 function setup() {
     const requests = [], chartNodes = [], holder = { outerHTML: '', nextSibling: 'GRID',
         parentNode: { insertBefore: (node, before) => chartNodes.push({ node, before }) } }, fields = [{ style: {} }, { style: {} }];
@@ -15,7 +28,7 @@ function setup() {
     const airportInput = { closest: () => airportField };
     const app = { querySelector: selector => selector === '.rn-kpis' ? holder : selector === '#rnAirport' ? airportInput : null,
         ownerDocument: { createElement: () => ({ querySelector: () => permTypeInput }) } };
-    const win = { reportApiBase: 'https://example.test/atfm-api', jQuery: { ajax: options => {
+    const win = { reportApiBase: 'https://example.test/atfm-api', jQuery: { Deferred: fakeDeferred, ajax: options => {
         const handlers = {}, request = {
             done: fn => { handlers.done = fn; return request; }, fail: fn => { handlers.fail = fn; return request; },
             abort: () => { if (handlers.fail) handlers.fail(); },
@@ -114,7 +127,39 @@ assert.ok(!t.chartHost.innerHTML.includes('data-count="405"'), 'Changing scope c
 t.requests[1].request.resolve(data({ PERMTYPE: 'O/F', TOTAL_FLIGHTS: 5, COMPLETED_FLIGHTS: 0, INCOMPLETE_FLIGHTS: 0, CANCELLED_FLIGHTS: 5 }));
 assert.match(t.chartHost.innerHTML, /data-state="cancelled" data-count="5" data-percent="100.0"/); checks++;
 
-// Run the real dashboard initial loader without resolving the unchanged lower charts.
+// Real airport movements use a dedicated read-only API, never legacy status counts.
+t = setup(); let movements;
+const beforeMovements = t.holder.outerHTML;
+t.api.loadAirports(' vvnb ').done(value => { movements = value; });
+assert.ok(t.requests[0].options.url.endsWith('packageName=A_TEST_SEARCH&storeName=ChartReportAirports')); checks++;
+assert.equal(t.requests[0].options.method, 'PUT'); checks++;
+assert.deepEqual(JSON.parse(t.requests[0].options.data), { P_AIRPORT: 'VVNB' }); checks++;
+t.requests[0].request.resolve({ Code: '00', ListValue: [{ CODE: 'VVNB', DEPARTURES: 3, ARRIVALS: 4, TOTAL: 7 }] });
+assert.deepEqual(JSON.parse(JSON.stringify(movements)), { airports: [{ code: 'VVNB', departures: 3, arrivals: 4, total: 7 }] }); checks++;
+assert.equal(t.holder.outerHTML, beforeMovements); checks++;
+t = setup(); let emptyMovements;
+t.api.loadAirports('ALL').done(value => { emptyMovements = value.airports; });
+t.requests[0].request.resolve({ Code: '00', ListValue: [] });
+assert.equal(emptyMovements.length, 0); checks++;
+for (const response of [null, {}, { Code: '-99', ListValue: [] }, { Code: '00', ListValue: null },
+    { Code: '00', ListValue: [null] }, { Code: '00', ListValue: [{ CODE: 'ZGGG', DEPARTURES: 1, ARRIVALS: 0, TOTAL: 1 }] },
+    { Code: '00', ListValue: [{ CODE: 'VVNB', DEPARTURES: 1, ARRIVALS: 1, TOTAL: 3 }] },
+    { Code: '00', ListValue: [{ CODE: 'VVNB', DEPARTURES: 0, ARRIVALS: 0, TOTAL: 0 }] },
+    { Code: '00', ListValue: [{ CODE: 'VVNB', DEPARTURES: 1, ARRIVALS: 0, TOTAL: 1 }, { CODE: 'VVNB', DEPARTURES: 1, ARRIVALS: 0, TOTAL: 1 }] }]) {
+    t = setup(); let failure;
+    t.api.loadAirports('ALL').fail(err => { failure = err; });
+    t.requests[0].request.resolve(response);
+    assert.ok(failure && typeof failure.message === 'string'); checks++;
+}
+t = setup(); let airportError;
+t.api.loadAirports('ALL').fail(err => { airportError = err.message; }); t.requests[0].request.reject();
+assert.match(airportError, /Không tải được lượt cất\/hạ/); checks++;
+t = setup(); delete t.win.reportApiBase; let configurationError;
+t.api.loadAirports('ALL').fail(err => { configurationError = err.message; });
+assert.equal(t.requests.length, 0); checks++;
+assert.match(configurationError, /Thiếu cấu hình/); checks++;
+
+// Run the real dashboard initial loader without resolving the lower charts.
 const dashboard = fs.readFileSync(path.join(root, 'prjApplication/ReportNew/Dashboard.js'), 'utf8');
 const donutGuardContext = vm.createContext({ todaySummary: {}, statusItems: () => { throw new Error('Legacy status source must not be read'); } });
 vm.runInContext(dashboard.slice(dashboard.indexOf('function renderDonut()'), dashboard.indexOf('function renderBars()')), donutGuardContext);
@@ -142,7 +187,7 @@ for (const [trend, expected] of [
 ]) {
     assert.deepEqual(Array.from(previousValuesContext.getTrendPreviousValues(trend)), expected); checks++;
 }
-const calls = [], lowerCalls = [], filterFrom = { value: '2000-01-01' }, filterTo = { value: '2000-01-02' };
+const calls = [], airportCalls = [], lowerCalls = [], filterFrom = { value: '2000-01-01' }, filterTo = { value: '2000-01-02' };
 const apply = {}, airport = { value: 'ALL', style: {} }, kpis = {}, grid = {};
 const app = { getAttribute: () => 'true', querySelector: selector => ({ '#rnAirport': airport,
     '#rnFrom': filterFrom, '#rnTo': filterTo, '#rnApply': apply, '.rn-kpis': kpis, '.rn-grid': grid })[selector] || null };
@@ -153,21 +198,22 @@ $.ajax = options => { lowerCalls.push(options); return pending; }; $.when = () =
 let todayNumber = 18;
 class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : [2026, 10, todayNumber, 10])); } }
 const win = { jQuery: $, location: { search: '?fromDate=2000-01-01&toDate=2000-01-02' },
-    ChartReportToday: { create: () => ({ load: code => calls.push(code), setOverview() {} }) } };
+    ChartReportToday: { create: () => ({ load: code => calls.push(code), loadAirports: code => { airportCalls.push(code); return pending; }, setOverview() {} }) } };
 vm.runInNewContext(dashboard, { window: win, document: { readyState: 'complete', querySelector: () => app,
     createElement: () => ({ textContent: '', get innerHTML() { return this.textContent; } }) },
     Date: FixedDate, URLSearchParams, setTimeout: fn => fn() });
 assert.equal(filterFrom.value, '2026-11-18'); checks++;
 assert.equal(filterTo.value, '2026-11-18'); checks++;
 assert.deepEqual(calls, ['ALL']); checks++;
-assert.equal(lowerCalls.length, 2); checks++;
+assert.equal(lowerCalls.length, 1); checks++;
+assert.deepEqual(airportCalls, ['ALL']); checks++;
 for (const call of lowerCalls) {
     const sent = JSON.parse(call.data);
     assert.equal(sent.fromDate, '2026-11-18'); checks++;
     assert.equal(sent.toDate, '2026-11-18'); checks++;
 }
 assert.ok(!lowerCalls.some(call => call.url.includes('FlightStatusRate.aspx/GetData')), 'No legacy status query for current-day donut'); checks++;
-assert.ok(lowerCalls.some(call => call.url.includes('FlightOperationOverview.aspx/GetData'))); checks++;
+assert.ok(!lowerCalls.some(call => call.url.includes('FlightOperationOverview.aspx/GetData')), 'Do not use planned flights as actual movements'); checks++;
 assert.ok(lowerCalls.some(call => call.url.includes('FlightTrendAnalysis.aspx/GetTrend'))); checks++;
 const trendRequest = JSON.parse(lowerCalls.find(call => call.url.includes('FlightTrendAnalysis.aspx/GetTrend')).data);
 assert.equal(trendRequest.yearsBack, 1); checks++;
@@ -184,5 +230,6 @@ apply.onclick();
 assert.equal(filterFrom.value, '2026-11-19'); checks++;
 assert.equal(filterTo.value, '2026-11-19'); checks++;
 assert.equal(calls.length, 2); checks++;
-assert.equal(lowerCalls.length, 4); checks++;
+assert.equal(lowerCalls.length, 2); checks++;
+assert.equal(airportCalls.length, 2); checks++;
 console.log('PASS: ' + checks + ' ChartReport today-summary and dashboard integration checks.');
