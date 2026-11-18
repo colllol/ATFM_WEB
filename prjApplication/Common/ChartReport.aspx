@@ -9,6 +9,6 @@
     <section class="rn-app" data-report-view="dashboard" data-current-day-summary="true"></section>
     <script src="<%= ResolveUrl("~/Style/assets/js/select2.min.js") %>"></script>
     <script src="<%= ResolveUrl("~/ReportNew/ReportNew.js") %>"></script>
-    <script src="<%= ResolveUrl("~/ReportNew/ChartReportToday.js?v=20261118-2") %>"></script>
+    <script src="<%= ResolveUrl("~/ReportNew/ChartReportToday.js?v=20261118-3") %>"></script>
     <script src="<%= ResolveUrl("~/ReportNew/Dashboard.js?v=20261118-1") %>"></script>
 </asp:Content>

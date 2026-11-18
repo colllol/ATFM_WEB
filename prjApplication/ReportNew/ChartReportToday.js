@@ -25,7 +25,7 @@
         return result;
     }
     function create(app, from, to) {
-        var summary = null, overview = null, error = '', version = 0, pending = null;
+        var summary = null, error = '', version = 0, pending = null;
         // Keep the internal date values for the unchanged lower reports, but remove
         // both visible date-picker fields from this page (including localized wrappers).
         [from, to].forEach(function (input) {
@@ -50,13 +50,10 @@
                 ['Chuyến bay chưa hoàn thành', summary && summary.incomplete, '#f5a623', 'Các chuyến còn lại, không gồm CNL'],
                 ['Chuyến bay hủy', summary && summary.cancelled, '#ef5b5b', 'LETTER_TYPE = CNL']
             ];
-            // The two secondary cards continue using the existing overview source.
-            items.push(['Tổng chuyến trùng nhau', overview ? overview.duplicateMovements : null, '#d36a3a', 'Trùng chặng cất/hạ']);
-            items.push(['Sân bay khai thác', overview ? overview.airportCount : null, '#8a6ee8', '']);
-            var html = '<div class="rn-kpis" aria-live="polite">' + items.map(function (item, index) {
-                var ready = index < 4 ? summary !== null : overview !== null;
+            var html = '<div class="rn-kpis" aria-live="polite">' + items.map(function (item) {
+                var ready = summary !== null;
                 var value = ready ? Number(item[1] || 0).toLocaleString('vi-VN') : '--';
-                var note = ready ? item[3] : index < 4 && error ? 'Chưa lấy được dữ liệu' : 'Đang tải dữ liệu';
+                var note = ready ? item[3] : error ? 'Chưa lấy được dữ liệu' : 'Đang tải dữ liệu';
                 return '<div class="rn-kpi" style="--accent:' + item[2] + '"><span>' + escapeHtml(item[0]) +
                     '</span><strong>' + value + '</strong><small>' + escapeHtml(note) + '</small></div>';
             }).join('') + (error ? '<div role="alert" style="grid-column:1/-1;color:#b42318">' + escapeHtml(error) + '</div>' : '') + '</div>';
@@ -66,7 +63,7 @@
         function load(airport) {
             var requestVersion = ++version;
             if (pending && pending.abort) pending.abort();
-            summary = null; overview = null; error = '';
+            summary = null; error = '';
             render();
             var $ = root.jQuery;
             var base = root.reportApiBase;
@@ -101,7 +98,9 @@
             });
         }
         render();
-        return { load: load, setOverview: function (value) { overview = value; render(); } };
+        // Dashboard still loads overview data for the charts below; it no longer
+        // contributes any secondary cards to the four-card current-day summary.
+        return { load: load, setOverview: function () {} };
     }
     root.ChartReportToday = { create: create, parseSummary: parseSummary };
 })(window);

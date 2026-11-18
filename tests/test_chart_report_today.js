@@ -39,7 +39,8 @@ assert.match(t.inserted[0].field.innerHTML, /4 ô thống kê đầu trang/); ch
 assert.ok(t.fields.every(field => field.hidden && field.style.display === 'none')); checks++;
 assert.ok(t.inputs.every(input => input.type === 'hidden')); checks++;
 assert.ok(!t.holder.outerHTML.includes('1328')); checks++;
-assert.equal((t.holder.outerHTML.match(/<strong>--<\/strong>/g) || []).length, 6); checks++;
+assert.equal((t.holder.outerHTML.match(/<strong>--<\/strong>/g) || []).length, 4); checks++;
+assert.ok(!/Tổng chuyến trùng nhau|Sân bay khai thác/.test(t.holder.outerHTML)); checks++;
 t.api.load(' vvnb ');
 assert.equal(t.requests[0].options.method, 'PUT'); checks++;
 assert.equal(t.requests[0].options.url, 'https://example.test/atfm-api/api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=ChartReport'); checks++;
@@ -52,9 +53,11 @@ assert.match(t.holder.outerHTML, /Chuyến bay đã hoàn thành<\/span><strong>
 assert.match(t.holder.outerHTML, /Chuyến bay chưa hoàn thành<\/span><strong>7<\/strong>/); checks++;
 assert.match(t.holder.outerHTML, /Chuyến bay hủy<\/span><strong>2<\/strong>/); checks++;
 assert.match(t.holder.outerHTML, /Ngày 18\/11\/2026/); checks++;
+const summaryBeforeOverview = t.holder.outerHTML;
 t.api.setOverview({ duplicateMovements: 745, airportCount: 22 });
-assert.match(t.holder.outerHTML, /Tổng chuyến trùng nhau<\/span><strong>745<\/strong>/); checks++;
-assert.match(t.holder.outerHTML, /Sân bay khai thác<\/span><strong>22<\/strong>/); checks++;
+assert.equal(t.holder.outerHTML, summaryBeforeOverview, 'Overview cannot add cards or overwrite summary'); checks++;
+assert.equal((t.holder.outerHTML.match(/class="rn-kpi"/g) || []).length, 4); checks++;
+assert.ok(!/Tổng chuyến trùng nhau|Sân bay khai thác/.test(t.holder.outerHTML)); checks++;
 assert.match(t.holder.outerHTML, /Chuyến bay hủy<\/span><strong>2<\/strong>/); checks++;
 for (const response of [null, {}, { Code: '-99', ListValue: null }, { Code: '-99', ListValue: data().ListValue },
     { Code: '00', ListValue: [] }, { Code: '00', ListValue: [null] },
@@ -65,6 +68,7 @@ for (const response of [null, {}, { Code: '-99', ListValue: null }, { Code: '-99
     t = setup(); t.api.load('ALL'); t.requests[0].request.resolve(response);
     assert.match(t.holder.outerHTML, /role="alert"/); checks++;
     assert.match(t.holder.outerHTML, /<strong>--<\/strong>/); checks++;
+    assert.equal((t.holder.outerHTML.match(/class="rn-kpi"/g) || []).length, 4); checks++;
 }
 t = setup(); t.api.load('ALL'); t.requests[0].request.reject();
 assert.match(t.holder.outerHTML, /Không tải được thống kê ngày hiện tại/); checks++;
