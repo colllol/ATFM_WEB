@@ -2942,7 +2942,89 @@
         }
 
        
+        var dayFlightInsertCancelCheckPending = false;
+        var dayFlightInsertContextVersion = 0;
+
+        function getFlightCancelCheckValues() {
+            var flight = {
+                P_CALLSIGN: $.trim($('#txt_popCAllSIGN').val() || '').toUpperCase(),
+                P_FROM_AIRP: $.trim($('#txt_popFROM').val() || '').toUpperCase(),
+                P_TO_AIRP: $.trim($('#txt_popTO').val() || '').toUpperCase()
+            };
+            if (!flight.P_CALLSIGN || !flight.P_FROM_AIRP || !flight.P_TO_AIRP)
+                throw new Error('Vui lòng nhập CALLSIGN, FROM và TO trước khi thêm chuyến bay.');
+
+            // Parse calendar components explicitly; never depend on browser date locale.
+            var text = $.trim($('#txt_popPERMDATE').val() || '');
+            var match = /^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/.exec(text);
+            var year, month, day;
+            if (match) { day = +match[1]; month = +match[2]; year = +match[3]; }
+            else {
+                match = /^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/.exec(text);
+                if (!match) throw new Error('Ngày bay (P_DATE) không hợp lệ. Vui lòng nhập DD-MM-YYYY.');
+                year = +match[1]; month = +match[2]; day = +match[3];
+            }
+            var date = new Date(year, month - 1, day);
+            if (year < 1000 || date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day)
+                throw new Error('Ngày bay (P_DATE) không hợp lệ.');
+            flight.P_FLIGHTDATE = year + '-' + ('0' + month).slice(-2) + '-' + ('0' + day).slice(-2);
+            return flight;
+        }
+
+        function CheckExitFlight(flight) {
+            var _urlPath = '';
+            _urlPath = 'api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=CheckExitFlight';
+            return $.ajax({
+                method: 'PUT',
+                url: urlApi + _urlPath,
+                contentType: 'application/json; charset=utf-8',
+                dataType: 'json',
+                timeout: 15000,
+                data: JSON.stringify(flight)
+            });
+        }
+
         function btnInsert() {
+            if (dayFlightInsertCancelCheckPending) return;
+            if ($('tr[data-isInsert="true"]').length === 0) { alert('No Insert.'); return; }
+            var flight;
+            try { flight = getFlightCancelCheckValues(); }
+            catch (error) { alert(error.message); return; }
+            var contextVersion = dayFlightInsertContextVersion;
+            dayFlightInsertCancelCheckPending = true;
+            $('#btnSaveInfoChange').prop('disabled', true);
+            CheckExitFlight(flight).done(function (data) {
+                if (contextVersion !== dayFlightInsertContextVersion || !$('#popFlightInfoInsert').is(':visible')) return;
+                var code = data && String(data.Code);
+                var rows = data && data.ListValue;
+                var exists = $.isArray(rows) && rows.length === 1 && rows[0] ? String(rows[0].IS_EXISTS) : '';
+                if ((code !== '00' && code !== '0') || (exists !== '0' && exists !== '1')) {
+                    alert('Không kiểm tra được danh sách chuyến bay hủy. Chưa thực hiện thêm mới. Vui lòng thử lại.');
+                    return;
+                }
+                if (exists === '1') {
+                    alert('Chuyến bay ' + flight.P_CALLSIGN + ' ngày ' + flight.P_FLIGHTDATE + ' (' +
+                        flight.P_FROM_AIRP + ' - ' + flight.P_TO_AIRP + ') đã tồn tại trong danh sách hủy (T_FLIGHTCANCEL). Không thực hiện thêm mới.');
+                    return;
+                }
+                var current;
+                try { current = getFlightCancelCheckValues(); }
+                catch (error) { alert(error.message); return; }
+                if (JSON.stringify(current) !== JSON.stringify(flight)) {
+                    alert('Thông tin chuyến bay đã thay đổi. Vui lòng bấm Add New để kiểm tra lại trước khi lưu.');
+                    return;
+                }
+                insertDayFlightAfterCancelCheck(flight);
+            }).fail(function () {
+                if (contextVersion === dayFlightInsertContextVersion && $('#popFlightInfoInsert').is(':visible'))
+                    alert('Không kết nối được API kiểm tra chuyến bay hủy. Chưa thực hiện thêm mới. Vui lòng thử lại.');
+            }).always(function () {
+                dayFlightInsertCancelCheckPending = false;
+                $('#btnSaveInfoChange').prop('disabled', false);
+            });
+        }
+
+        function insertDayFlightAfterCancelCheck(checkedFlight) {
             var $lis = $('tr[data-isInsert="true"]');
             if ($lis.length == 0) { alert('No Insert.'); return; };            
             var c = 0;
@@ -3011,7 +3093,7 @@
                 
                 var _obj = {};
                 _obj['FLIGHT_ID'] = '0';
-                _obj['FLIGHTDATE'] = $('#txt_popPERMDATE').val().replace(/^(\d{2})\-(\d{2})\-(\d{4})$/, '$3/$2/$1');
+                _obj['FLIGHTDATE'] = checkedFlight.P_FLIGHTDATE.replace(/-/g, '/');
                 _obj['FLIGHTNBR'] = $('#txt_popCAllSIGN').val();
                 _obj['PERMTYPE'] = $('#txt_popPERMTYPE').val();
                 _obj['PURPOSE'] = $('#txt_popPUR').val();
@@ -3303,6 +3385,7 @@
         }
 
         function btnClearInput() {
+            dayFlightInsertContextVersion++;
             var _date = $('#ddlDateFlight option:selected').text() == '' ? new Date().format('dd-MM-yyyy') : $('#ddlDateFlight option:selected').text().replace(/\//gi, '-').replace(/^(\d{2})\-(\d{2})\-(\d{4})$/, '$1/$2/$3').replace('/','-').replace('/','-');
                 $('#txt_popPERMNBR').val('');
                 $('#txt_popREGIS').val('');
