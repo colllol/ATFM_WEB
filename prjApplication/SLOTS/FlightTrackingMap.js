@@ -216,6 +216,18 @@
         var p = project(Number(flight.longitude), Number(flight.latitude));
         node.setAttribute('transform', 'translate(' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ') rotate(' +
             Number(flight.heading || 0).toFixed(1) + ') scale(' + markerScale().toFixed(3) + ')');
+        positionCallsign(node, flight);
+    }
+    function positionCallsign(node, flight) {
+        var callsign = node.querySelector('.plane-callsign');
+        if (!callsign) return;
+        // Compensate both icon scale and viewBox zoom: only the map should grow.
+        var viewRatio = mapView.width / defaultView.width;
+        var labelScale = viewRatio / markerScale();
+        var heading = Number(flight.heading || 0);
+        callsign.setAttribute('transform', 'rotate(' + (-heading).toFixed(1) + ') scale(' + labelScale.toFixed(6) + ')');
+        // Keep the baseline just above the icon, including when deeply zoomed in.
+        callsign.setAttribute('y', (-18 / labelScale - 5).toFixed(2));
     }
     function showPopup(flight, event) {
         var markerType = markerClass(flight.permType);

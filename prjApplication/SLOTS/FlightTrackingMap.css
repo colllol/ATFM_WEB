@@ -25,3 +25,10 @@
 .track-popup .perm-other{color:#71879a}
 @media(max-width:900px){.track-map-summary{grid-template-columns:repeat(2,1fr)}.track-map-legend{grid-column:1/-1}}
 @media(max-width:620px){.track-map-summary{grid-template-columns:1fr}.track-map-legend{grid-column:auto}}
+
+/* Compact callsigns: keep country/FIR labels and plane icons unchanged. */
+.track-map-page .track-plane .plane-callsign {
+    font-size: 9px;
+    font-weight: 600;
+    stroke-width: 1.5px;
+}
