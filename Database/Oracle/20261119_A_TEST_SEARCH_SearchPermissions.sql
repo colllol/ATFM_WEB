@@ -195,7 +195,8 @@ BEGIN
             FROM T_PERMMASTER_SC m
             JOIN T_PERMDETAIL_SC d ON d.PERM_ID = m.PERM_ID
             LEFT JOIN M_CRAFT_TYPE c ON c.CRAFT_ID = d.CRAFT_ID
-            WHERE (V_FLIGHTNBR IS NULL OR UPPER(TRIM(d.FLIGHTNBR)) LIKE '%' || V_FLIGHTNBR || '%')
+            WHERE m.ISACCEPT = 1
+              AND (V_FLIGHTNBR IS NULL OR UPPER(TRIM(d.FLIGHTNBR)) LIKE '%' || V_FLIGHTNBR || '%')
               AND (V_FROM_AIRP IS NULL OR UPPER(TRIM(d.FROM_AIRP)) LIKE '%' || V_FROM_AIRP || '%')
               AND (V_TO_AIRP IS NULL OR UPPER(TRIM(d.TO_AIRP)) LIKE '%' || V_TO_AIRP || '%')
               AND (V_CRAFT IS NULL OR UPPER(TRIM(c.MA)) LIKE '%' || V_CRAFT || '%')
@@ -294,7 +295,8 @@ BEGIN
             FROM T_PERMMASTER_NO m
             JOIN T_PERMDETAIL_NO d ON d.PERM_ID = m.PERM_ID
             LEFT JOIN M_CRAFT_TYPE c ON c.CRAFT_ID = d.CRAFT_ID
-            WHERE (V_FLIGHTNBR IS NULL OR UPPER(TRIM(d.FLIGHTNBR)) LIKE '%' || V_FLIGHTNBR || '%')
+            WHERE m.ISACCEPT = 1
+              AND (V_FLIGHTNBR IS NULL OR UPPER(TRIM(d.FLIGHTNBR)) LIKE '%' || V_FLIGHTNBR || '%')
               AND (V_FROM_AIRP IS NULL OR UPPER(TRIM(d.FROM_AIRP)) LIKE '%' || V_FROM_AIRP || '%')
               AND (V_TO_AIRP IS NULL OR UPPER(TRIM(d.TO_AIRP)) LIKE '%' || V_TO_AIRP || '%')
               AND (V_CRAFT IS NULL OR UPPER(TRIM(c.MA)) LIKE '%' || V_CRAFT || '%')
@@ -334,6 +336,8 @@ END SearchPermissions;
 -- ListValue tra cac cot cu; RECORD_SUM la tong truoc phan trang.
 -- JavaScript dung RECORD_SUM cua dong dau; danh sach rong co tong = 0 nhu C#.
 -- Giu logic ngay SC theo BEGINDATE/ENDDATE va DAY1..DAY7, NO theo MAX_DATE/PERMDATE.
+-- Chi lay phep co m.ISACCEPT = 1 tren ca T_PERMMASTER_SC va T_PERMMASTER_NO;
+-- ISACCEPT = 0/NULL bi loai truoc khi tinh RECORD_SUM va phan trang.
 -- Khong sua logic DAYSFLIGHT/VALIDDATE/VALIDDATEPER hoac bo loc cu.
 -- Luu y: giu nguyen MOD(day - ISO_weekday, 7) cua SQL cu, ke ca ket qua am;
 -- viec sua cach loc thu trong tuan neu can la thay doi nghiep vu rieng.

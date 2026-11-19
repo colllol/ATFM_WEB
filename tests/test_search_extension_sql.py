@@ -34,25 +34,37 @@ def tokens(sql):
             for token in found if not token.isspace() and not token.startswith("--")]
 
 restored_query = query
+restored_query, accepted_guards = re.subn(r"WHERE m\.ISACCEPT = 1\s+AND", "WHERE", restored_query)
+assert accepted_guards == 2, "Both SC and NO filter master ISACCEPT=1 before counts/paging"
 for bind, variable in mapping.items():
     restored_query = re.sub(r"\b" + variable + r"\b", ":" + bind, restored_query)
 assert tokens(restored_query) == tokens(old_query), "Every SELECT/filter/order/page SQL token retained"
-print("PASS: existing C# unchanged; query tokens identical after reversing 19 bind-name substitutions", flush=True)
+print("PASS: C# unchanged; only two ISACCEPT=1 guards added to the original SELECT/filter/order/page logic", flush=True)
+accepted_old_query, guards = re.subn(r"WHERE\s+\(:flightNbr", "WHERE m.ISACCEPT = 1 AND (:flightNbr", old_query)
+assert guards == 2
 
 def date(value):
     return dt.date.fromisoformat(value)
 
 masters_sc = [
     dict(PERM_ID=1001, PERMNBR_ID="LD SC1", PERMNBR="SC1", PERMDATE=date("2026-11-10"),
-         VALIDHOURS=24, PERMTYPE="LD", FLIGHTTYPE="SC", OPER_ID="HVN"),
+         VALIDHOURS=24, PERMTYPE="LD", FLIGHTTYPE="SC", OPER_ID="HVN", ISACCEPT=1),
     dict(PERM_ID=1002, PERMNBR_ID=None, PERMNBR="OF SC2", PERMDATE=date("2026-11-09"),
-         VALIDHOURS=48, PERMTYPE="O/F", FLIGHTTYPE="SC", OPER_ID="HVN"),
+         VALIDHOURS=48, PERMTYPE="O/F", FLIGHTTYPE="SC", OPER_ID="HVN", ISACCEPT=1),
+    dict(PERM_ID=1003, PERMNBR_ID="UNACCEPTED SC", PERMDATE=date("2026-11-25"),
+         VALIDHOURS=24, PERMTYPE="LD", FLIGHTTYPE="SC", OPER_ID="HVN", ISACCEPT=0),
+    dict(PERM_ID=1004, PERMNBR_ID="NULL SC", PERMDATE=date("2026-11-25"),
+         VALIDHOURS=24, PERMTYPE="LD", FLIGHTTYPE="SC", OPER_ID="HVN", ISACCEPT=None),
 ]
 masters_no = [
     dict(PERM_ID=2001, PERMNBR_ID="LD NO1", PERMNBR="NO1", PERMDATE=date("2026-11-11"),
-         VALIDHOURS=72, PERMTYPE="LD", FLIGHTTYPE="NO", OPER_ID="VJC"),
+         VALIDHOURS=72, PERMTYPE="LD", FLIGHTTYPE="NO", OPER_ID="VJC", ISACCEPT=1),
     dict(PERM_ID=2002, PERMNBR_ID=None, PERMNBR="LD NO2", PERMDATE=date("2026-11-20"),
-         VALIDHOURS=24, PERMTYPE="LD", FLIGHTTYPE="NO", OPER_ID="BAV"),
+         VALIDHOURS=24, PERMTYPE="LD", FLIGHTTYPE="NO", OPER_ID="BAV", ISACCEPT=1),
+    dict(PERM_ID=2003, PERMNBR_ID="UNACCEPTED NO", PERMDATE=date("2026-11-25"),
+         VALIDHOURS=24, PERMTYPE="LD", FLIGHTTYPE="NO", OPER_ID="VJC", ISACCEPT=0),
+    dict(PERM_ID=2004, PERMNBR_ID="NULL NO", PERMDATE=date("2026-11-25"),
+         VALIDHOURS=24, PERMTYPE="LD", FLIGHTTYPE="NO", OPER_ID="VJC", ISACCEPT=None),
 ]
 def detail(id_, perm, callsign, weekday=None, **overrides):
     row = dict(ID=id_, PERM_ID=perm, FLIGHTNBR=callsign, FROM_AIRP="VVNB", TO_AIRP="VVTS",
@@ -67,16 +79,20 @@ details_sc = [
     detail(12, 1001, "VJC7203", 2, ETD="0800", ETA="1000"),
     detail(13, 1002, "HVN8001", 7, TO_AIRP="ZGGG", ETD="815", ETA="1100", CRAFT_ID=2, REMARK="Beta"),
     detail(14, 1001, "BAV0001", CRAFT_ID=None, ETD=None, ETA=None),
+    detail(15, 1003, "HVN7203", 1),
+    detail(16, 1004, "HVN7203", 1),
 ]
 details_no = [
     detail(21, 2001, "HVN7203", MAX_DATE=date("2026-11-19"), DAYSFLIGHT="18/11/2026\n19/11/2026", ETD="0800", ETA="1000"),
     detail(22, 2002, "BAV0002", DAYSFLIGHT="28-NOV-2025", ETD="1500", ETA="1700", CRAFT_ID=2, REMARK="Gamma"),
     detail(23, 2001, "BAV0999", MAX_DATE=date("2026-11-16"), DAYSFLIGHT="16/11/2026", TO_AIRP="ZGGG", ETD="2330", ETA="0100"),
+    detail(24, 2003, "HVN7203", MAX_DATE=date("2026-11-19")),
+    detail(25, 2004, "HVN7203", MAX_DATE=date("2026-11-19")),
 ]
 crafts = [dict(CRAFT_ID=1, MA="A321"), dict(CRAFT_ID=2, MA="B738")]
 master_types = dict(PERM_ID="NUMBER", PERMNBR_ID="VARCHAR2(100)", PERMNBR="VARCHAR2(100)",
                     PERMDATE="DATE", VALIDHOURS="NUMBER", PERMTYPE="VARCHAR2(10)",
-                    FLIGHTTYPE="VARCHAR2(10)", OPER_ID="VARCHAR2(10)")
+                    FLIGHTTYPE="VARCHAR2(10)", OPER_ID="VARCHAR2(10)", ISACCEPT="NUMBER")
 detail_types = dict(ID="NUMBER", PERM_ID="NUMBER", FLIGHTNBR="VARCHAR2(30)", FROM_AIRP="VARCHAR2(10)",
                     TO_AIRP="VARCHAR2(10)", ETD="VARCHAR2(10)", ETA="VARCHAR2(10)",
                     PURPOSE_ID="VARCHAR2(20)", CRAFT_ID="NUMBER", VIA="VARCHAR2(100)",
@@ -126,6 +142,8 @@ def expected_rows(params):
     for source_type, masters, details in [("SC", masters_sc, details_sc), ("NO", masters_no, details_no)]:
         for row in details:
             master = next(m for m in masters if m["PERM_ID"] == row["PERM_ID"])
+            if master.get("ISACCEPT") != 1:
+                continue
             craft = next((c["MA"] for c in crafts if c["CRAFT_ID"] == row["CRAFT_ID"]), "")
             values = dict(row, **{key: value for key, value in master.items() if key != "PERM_ID"}, CRAFT=craft)
             contains = {"P_FLIGHTNBR": "FLIGHTNBR", "P_FROM_AIRP": "FROM_AIRP", "P_TO_AIRP": "TO_AIRP",
@@ -211,6 +229,8 @@ with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout
             first = max(params.get("P_PAGE_INDEX") or 0, 0) * size + 1
             assert [r["RNUM"] for r in actual] == list(range(first, first + len(actual))), params
         rows = call({})
+        assert len(rows) == 7 and all(row["RECORD_SUM"] == 7 for row in rows)
+        assert not {1003, 1004, 2003, 2004}.intersection(row["PERM_ID"] for row in rows)
         no = next(r for r in rows if r["PERM_ID"] == 2002)
         assert no["DAYLY"] == no["VALIDDATE"] == no["VALIDDATEPER"] == "28-NOV-2025"
         assert next(r for r in rows if r["SOURCE_TYPE"] == "SC" and r["FLIGHTNBR"] == "HVN7203")["ETD"] == "0345"
@@ -227,8 +247,8 @@ with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout
                 raise AssertionError("Invalid filter accepted: " + str(params))
             except oracledb.DatabaseError as error:
                 assert error.args[0].code in (20071, 20072, 20073, 20074), error
-        print("PASS: 7 fixture flights / " + str(len(cases)) + " searches/pages and " + str(len(invalid))
-              + " invalid inputs; all filters, SC weekdays, NO fallback, times and metadata", flush=True)
+        print("PASS: 11 fixture flights (7 accepted, 4 ISACCEPT=0/NULL) / " + str(len(cases)) + " searches/pages and " + str(len(invalid))
+              + " invalid inputs; accepted-only rows/counts/paging and all previous filters", flush=True)
         for callsign in ["HVN7203", "__CODEX_NO_MATCH__"]:
             actual = call({"P_FLIGHTNBR": callsign, "P_PAGE_SIZE": 3}, synthetic=False)
             old_binds = dict(flightNbr=callsign, fromAirp=None, toAirp=None, craft=None, via=None,
@@ -236,7 +256,7 @@ with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout
                 flightType=None, permType=None, purpose=None, remark=None, fromFlightDate=None, toFlightDate=None,
                 firstRow=1, lastRow=3)
             cursor.setinputsizes(fromFlightDate=oracledb.DB_TYPE_DATE, toFlightDate=oracledb.DB_TYPE_DATE)
-            cursor.execute(old_query, old_binds)
+            cursor.execute(accepted_old_query, old_binds)
             previous = [dict(zip(fields, row)) for row in cursor.fetchall()]
             assert actual == previous, callsign
-        print("PASS: local compilation and 2 live read-only comparisons with original C# SELECT; no package deployed", flush=True)
+        print("PASS: local compilation and 2 live read-only comparisons with original SELECT plus accepted-only guards; no package deployed", flush=True)
