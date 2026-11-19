@@ -4499,6 +4499,14 @@
             var hour = dt.getHours();
             var mins = dt.getMinutes();
             var postfix = day + "." + month + "." + year + "_" + hour + "." + mins;
+
+            // Rejoin the renderer's 20-character split before flattening real line breaks.
+            var singleLineRows = String(_html || '')
+                .replace(/<tr"\s*>/gi, '<tr>')
+                .replace(/<br\s*\/?>\s*<br\s*\/?>/gi, '')
+                .replace(/<\/?br\b[^>]*>/gi, ' ')
+                .replace(/&#(?:0*(?:10|13)|x0*(?:a|d));/gi, ' ')
+                .replace(/[\r\n\u2028\u2029]+/g, ' ');
 			
 			var strHtml = "<table id='tblSourceExport' class='table table-bordered'>";
             strHtml += "<thead style='color: red'>"
@@ -4523,12 +4531,17 @@
                     + "<th>REMARK</th>"
                     + "</tr>"
                     + "</thead>"
-                    + _html
                     + "<tbody>"
+                    + singleLineRows
                     + "</tbody>"
                     + "</table>";
-            var textToSave = strHtml;
-            var textToSaveAsBlob = new Blob([textToSave], { type: "text/plain" });
+            strHtml = strHtml.replace(/<(td|th)\b/gi, '<$1 nowrap');
+            var textToSave = "<html><head><meta charset='utf-8'/>"
+                + "<style>td,th{white-space:nowrap;mso-wrap-style:none;}</style>"
+                + "</head><body>" + strHtml + "</body></html>";
+            var textToSaveAsBlob = new Blob(['\ufeff', textToSave], {
+                type: "application/vnd.ms-excel;charset=utf-8"
+            });
             var textToSaveAsURL = window.URL.createObjectURL(textToSaveAsBlob);
             var fileNameToSaveAs = 'exported_dbhdb_' + postfix + '.xls';
             var downloadLink = document.createElement("a");
@@ -4539,6 +4552,10 @@
             downloadLink.style.display = "none";
             document.body.appendChild(downloadLink);
             downloadLink.click();
+
+            window.setTimeout(function () {
+                window.URL.revokeObjectURL(textToSaveAsURL);
+            }, 2000);
 
         }
         function destroyClickedElement(event) {

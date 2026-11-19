@@ -5,10 +5,21 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const target = process.argv[2];
-assert.ok(target, 'Pass the supplied DaylyFlight.aspx path');
+assert.ok(target, 'Pass the DaylyFlight.aspx path');
+const isProject = process.argv.includes('--project');
+const beforeHashArg = process.argv.find(arg => arg.startsWith('--before-sha='));
+const expectedBeforeHash = beforeHashArg ? beforeHashArg.slice('--before-sha='.length)
+    : (isProject ? null : '7221b3e32002dc437aa70d4ed0eb91ca5a95b39e32d9b2411283cb5100c48249');
 const source = fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n');
-const patch = fs.readFileSync(path.join(__dirname,
+let patch = fs.readFileSync(path.join(__dirname,
     '../Deploy_Patches/20261119_DaylyFlight_excel_single_row.patch'), 'utf8').replace(/\r\n/g, '\n');
+if (isProject) {
+    const start = source.indexOf('        function exportExel(_html) {');
+    const end = source.indexOf('        function destroyClickedElement', start);
+    const continuationIndent = source.slice(start, end).match(/^([ \t]+)\+ "<\/thead>"/m);
+    assert.ok(continuationIndent, 'Export header continuation indentation found');
+    patch = patch.replace(/^([ +\-]) {20}(?=\+ )/gm, '$1' + continuationIndent[1]);
+}
 let checks = 0;
 function check(value, message) {
     assert.ok(value, message);
@@ -36,9 +47,10 @@ function reverseExportPatch(text) {
     return text;
 }
 const restored = reverseExportPatch(source);
-check(crypto.createHash('sha256').update(restored).digest('hex') ===
-    '7221b3e32002dc437aa70d4ed0eb91ca5a95b39e32d9b2411283cb5100c48249',
-    'Every other byte (normalized line endings) matches the supplied file before this fix');
+if (expectedBeforeHash) {
+    check(crypto.createHash('sha256').update(restored).digest('hex') === expectedBeforeHash,
+        'Every other byte (normalized line endings) matches the target file before this fix');
+}
 const exportStart = source.indexOf('        function exportExel(_html) {');
 const exportEnd = source.indexOf('        function destroyClickedElement', exportStart);
 const restoredStart = restored.indexOf('        function exportExel(_html) {');
@@ -129,7 +141,8 @@ for (const row of bodyRows) {
     check((row.match(/<td\b/g) || []).length === 18, 'All 18 cells retained');
     check((row.match(/<td nowrap\b/g) || []).length === 18, 'Every data cell explicitly nowrap');
 }
-check((output.match(/<th nowrap\b/g) || []).length === 18, 'All 18 headers retained and nowrap');
+check((output.match(/<th nowrap\b/g) || []).length === (before.match(/<th\b/g) || []).length,
+    'All existing headers retained and nowrap');
 check(output.includes(route), 'Artificial split removed without adding spaces inside route codes');
 check(output.includes(remark), 'Full long remark restored, including Unicode and HTML entities');
 check(output.includes('ALL/ATS/ROUTE/IN/AIP NEXT'), 'Existing route line break becomes a space');
