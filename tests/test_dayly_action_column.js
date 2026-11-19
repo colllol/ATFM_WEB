@@ -24,5 +24,5 @@ assert.match(css, /width: 44px !important;[\s\S]*min-width: 44px !important;[\s\
 assert.match(css, /#grdSource #ddlLetter_Type[\s\S]*width: 38px !important;/);
 assert.equal(38 + 2 * 2 + 2, 44, 'Dropdown fits LETTER cell including padding and borders');
 const restored = source.replace(css, '').replace(columns, '');
-assert.equal(crypto.createHash('sha256').update(restored).digest('hex'), '623be9d1205a35e4dcd154a8d421287cec61b8e7ef087b3f581649829339ef38', 'No changes outside the CSS override and colgroup');
-console.log('PASS: actions 96px, STT 36px, LETTER 44px, dropdown 38px, header 176px; all other supplied-file content unchanged.');
+assert.equal(crypto.createHash('sha256').update(restored).digest('hex'), '83b652856398eddcce536b14cef716f5294416a8fe890d34467c0c8b6b4481ef', 'No changes outside the CSS override, colgroup and separately tested 20261119 Excel export fix');
+console.log('PASS: actions 96px, STT 36px, LETTER 44px, dropdown 38px, header 176px; approved Excel export snapshot retained.');
