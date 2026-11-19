@@ -15,12 +15,33 @@
     var activeToAirp = '';
     var activeVia = '';
     var activeRemark = '';
+    var exportPending = false;
 
     function post(method, data) {
-        return fetch(window.location.pathname + '/' + method, {
-            method: 'POST',
+        var mode = { SearchByPermissionDate: 'SEARCH', GetPermissionDetail: 'DETAIL', ExportPermissions: 'EXPORT' }[method];
+        var base = window.reportApiBase || window.urlApi;
+        if (!mode || !base) return Promise.reject(new Error('Thiếu cấu hình kết nối API tìm kiếm phép.'));
+        var hasTime = !!(String(data.fromTime || '').trim() || String(data.toTime || '').trim());
+        var normalize = function (value) { return String(value || '').trim().toUpperCase(); };
+        var params = {
+            P_MODE: mode,
+            P_FROM_PERMISSION_DATE: data.fromPermissionDate || '',
+            P_TO_PERMISSION_DATE: data.toPermissionDate || '',
+            P_FROM_TIME: String(data.fromTime || '').trim(), P_TO_TIME: String(data.toTime || '').trim(),
+            P_FROM_AIRP: normalize(data.fromAirp), P_TO_AIRP: normalize(data.toAirp),
+            P_VIA: normalize(data.via), P_REMARK: normalize(data.remark),
+            P_SOURCE_TYPE: normalize(data.sourceType), P_PERM_ID: data.permId || null,
+            P_PERMNBR: normalize(data.permNbr), P_AUTHOR: normalize(data.author),
+            P_PTYPE: normalize(data.pType), P_FTYPE: normalize(data.fType),
+            P_NUMBER: normalize(data.number), P_VERSION: normalize(data.version),
+            P_MASTER_DATE: normalize(data.masterDate), P_OPER: normalize(data.oper)
+        };
+        var _urlPath = "";
+        _urlPath = "api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=SearchPermissionAdv";
+        return fetch(base.replace(/\/?$/, '/') + _urlPath, {
+            method: 'PUT',
             headers: { 'Content-Type': 'application/json; charset=utf-8' },
-            body: JSON.stringify(data)
+            body: JSON.stringify(params)
         }).then(function (response) {
             return response.text().then(function (text) {
                 var result;
@@ -37,10 +58,60 @@
             });
         }).then(function (payload) {
             if (!payload) throw new Error('Máy chủ không trả về dữ liệu.');
-            if (payload.Code && payload.Code !== '00') {
+            if (payload.Code !== '00') {
                 throw new Error(payload.Message || 'Không thể tải dữ liệu.');
             }
-            return payload;
+            var rows = payload.ListValue;
+            if (typeof rows === 'string') {
+                try { rows = JSON.parse(rows); }
+                catch (error) { throw new Error('Dữ liệu API trả về không hợp lệ.'); }
+            }
+            if (rows == null) rows = [];
+            if (!Array.isArray(rows)) throw new Error('Danh sách API trả về không hợp lệ.');
+            var summaryFields = {
+                SourceType: 'SOURCE_TYPE', PermId: 'PERM_ID', PermNbr: 'PERMNBR', Author: 'AUTHOR',
+                PType: 'PTYPE', FType: 'FTYPE', Number: 'PERM_NUMBER', Version: 'VERSION_NAME',
+                PermissionDate: 'PERMISSION_DATE', Oper: 'OPER', DetailCount: 'DETAIL_COUNT'
+            };
+            var flightFields = {
+                Id: 'ID', FlightPk: 'FLIGHT_PK', Callsign: 'FLIGHTNBR', Registration: 'REGISTRATION',
+                FromAirp: 'FROM_AIRP', ToAirp: 'TO_AIRP', Etd: 'ETD', Eta: 'ETA',
+                DaysFlight: 'DAYS_FLIGHT', BeginDate: 'BEGIN_DATE', EndDate: 'END_DATE',
+                Craft: 'CRAFT_NAME', Purpose: 'PURPOSE_ID', Mtow: 'MTOW', Via: 'VIA',
+                Remark: 'REMARK', Status: 'STATUS_VALUE', LastUser: 'LAST_USER', LastModify: 'LAST_MODIFY'
+            };
+            function convert(fields) {
+                return rows.map(function (row) {
+                    if (!row || typeof row !== 'object') throw new Error('Bản ghi API trả về không hợp lệ.');
+                    var item = {};
+                    Object.keys(fields).forEach(function (key) {
+                        var value = row[fields[key]];
+                        item[key] = /^(PermId|DetailCount|Id|FlightPk)$/.test(key)
+                            ? Number(value || 0) : (value == null ? '' : String(value));
+                    });
+                    return item;
+                });
+            }
+            if (mode === 'DETAIL') {
+                return { Code: '00', SourceType: normalize(data.sourceType), PermId: data.permId,
+                    Total: rows.length, Flights: convert(flightFields) };
+            }
+            if (mode === 'EXPORT') return { Code: '00', Rows: rows };
+            function displayDate(value) { return String(value || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1'); }
+            function displayTime(value, fallback) {
+                var raw = String(value || fallback).replace(/:/g, '');
+                return raw.slice(0, 2) + ':' + raw.slice(2);
+            }
+            return {
+                Code: '00', Items: convert(summaryFields), Total: rows.length,
+                FromPermissionDate: displayDate(data.fromPermissionDate),
+                ToPermissionDate: displayDate(data.toPermissionDate),
+                HasTimeFilter: hasTime,
+                FromTime: hasTime ? displayTime(data.fromTime, '0000') : '',
+                ToTime: hasTime ? displayTime(data.toTime, '2359') : '',
+                FromAirp: normalize(data.fromAirp), ToAirp: normalize(data.toAirp),
+                Via: normalize(data.via), Remark: normalize(data.remark)
+            };
         });
     }
 
@@ -77,7 +148,7 @@
     }
 
     function setExportEnabled(enabled) {
-        document.getElementById('spaExportExcel').disabled = !enabled;
+        document.getElementById('spaExportExcel').disabled = !enabled || exportPending;
         document.getElementById('spaExportPdf').disabled = !enabled || !filteredPermissions.length;
     }
 
@@ -308,6 +379,7 @@
     }
 
     function exportExcel() {
+        if (exportPending) return;
         if (!activeFromPermissionDate || !activeToPermissionDate || !permissions.length) {
             alert('Vui lòng Search dữ liệu trước khi Export Excel.');
             return;
@@ -318,35 +390,64 @@
             return input ? input.value.trim() : '';
         }
 
-        var query = [
-            'fromPermissionDate=' + encodeURIComponent(activeFromPermissionDate),
-            'toPermissionDate=' + encodeURIComponent(activeToPermissionDate),
-            'fromTime=' + encodeURIComponent(activeFromTime),
-            'toTime=' + encodeURIComponent(activeToTime),
-            'fromAirp=' + encodeURIComponent(activeFromAirp),
-            'toAirp=' + encodeURIComponent(activeToAirp),
-            'via=' + encodeURIComponent(activeVia),
-            'remark=' + encodeURIComponent(activeRemark),
-            'permNbr=' + encodeURIComponent(columnFilter('PermNbr')),
-            'author=' + encodeURIComponent(columnFilter('Author')),
-            'pType=' + encodeURIComponent(columnFilter('PType')),
-            'fType=' + encodeURIComponent(columnFilter('FType')),
-            'number=' + encodeURIComponent(columnFilter('Number')),
-            'version=' + encodeURIComponent(columnFilter('Version')),
-            'masterDate=' + encodeURIComponent(columnFilter('PermissionDate')),
-            'oper=' + encodeURIComponent(columnFilter('Oper'))
-        ].join('&');
-        var handlerPath = window.location.pathname.replace(/[^/]+$/, 'SearchPermissionAdvExport.ashx');
-        var downloadFrame = document.getElementById('spaExcelDownloadFrame');
-        if (!downloadFrame) {
-            downloadFrame = document.createElement('iframe');
-            downloadFrame.id = 'spaExcelDownloadFrame';
-            downloadFrame.name = 'spaExcelDownloadFrame';
-            downloadFrame.title = 'Export Excel download';
-            downloadFrame.style.display = 'none';
-            document.body.appendChild(downloadFrame);
-        }
-        downloadFrame.src = handlerPath + '?' + query + '&_=' + new Date().getTime();
+        var request = {
+            fromPermissionDate: activeFromPermissionDate, toPermissionDate: activeToPermissionDate,
+            fromTime: activeFromTime, toTime: activeToTime, fromAirp: activeFromAirp,
+            toAirp: activeToAirp, via: activeVia, remark: activeRemark,
+            permNbr: columnFilter('PermNbr'), author: columnFilter('Author'),
+            pType: columnFilter('PType'), fType: columnFilter('FType'),
+            number: columnFilter('Number'), version: columnFilter('Version'),
+            masterDate: columnFilter('PermissionDate'), oper: columnFilter('Oper')
+        };
+        exportPending = true;
+        setExportEnabled(false);
+        return post('ExportPermissions', request).then(function (result) {
+            downloadExcelRows(result.Rows, request);
+        }).catch(function (error) {
+            alert(error.message);
+        }).then(function () {
+            exportPending = false;
+            setExportEnabled(permissions.length > 0 && !!activeFromPermissionDate
+                && !document.getElementById('spaSearch').disabled);
+        });
+    }
+
+    function downloadExcelRows(rows, request) {
+        var keys = ['SOURCE_TYPE', 'PERM_ID', 'PERMNBR', 'AUTHOR', 'PTYPE', 'FTYPE',
+            'PERM_NUMBER', 'VERSION_NAME', 'PERMISSION_DATE', 'OPER', 'DETAIL_ID', 'FLIGHT_PK',
+            'CALLSIGN', 'REGISTRATION', 'FROM_AIRP', 'TO_AIRP', 'ETD', 'ETA', 'DAYS_FLIGHT',
+            'BEGIN_DATE', 'END_DATE', 'CRAFT', 'PURPOSE', 'MTOW', 'VIA', 'REMARK', 'STATUS_VALUE',
+            'LAST_USER', 'LAST_MODIFY'];
+        var headers = ['LOẠI PHÉP', 'PERM ID', 'SỐ PHÉP', 'AUTHOR', 'P TYPE', 'F TYPE',
+            'NUMBER', 'VERSION', 'NGÀY CẤP PHÉP', 'OPER', 'DETAIL ID', 'FLIGHT PK', 'CALLSIGN',
+            'REGISTRATION', 'FROM', 'TO', 'ETD', 'ETA', 'DAY/DATE', 'BEGIN DATE', 'END DATE',
+            'CRAFT', 'PURPOSE', 'MTOW', 'VIA', 'REMARK', 'STATUS', 'LAST USER', 'LAST MODIFY'];
+        function cell(value) { return value == null || value === '' ? '' : esc(String(value)); }
+        function displayDate(value) { return value.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1'); }
+        var criteria = 'Ngày cấp phép: ' + displayDate(request.fromPermissionDate) + ' - ' + displayDate(request.toPermissionDate);
+        if (request.fromTime || request.toTime) criteria += ' | ETD/ETA: ' + (request.fromTime || '00:00') + ' - ' + (request.toTime || '23:59');
+        [['FROM', request.fromAirp], ['TO', request.toAirp], ['VIA', request.via], ['REMARK', request.remark]].forEach(function (filter) {
+            if (filter[1]) criteria += ' | ' + filter[0] + ': ' + filter[1];
+        });
+        var html = '<html><head><meta charset="utf-8"/>'
+            + '<style>table{border-collapse:collapse;font-family:Arial;font-size:10pt}'
+            + 'th,td{border:1px solid #8ba9bd;padding:5px;mso-number-format:"\\@"}'
+            + 'th{background:#337fb7;color:#fff;font-weight:bold}</style></head><body>'
+            + '<h2>SEARCH PERMISSION ADV</h2><p>' + cell(criteria) + '</p><table><thead><tr>'
+            + headers.map(function (header) { return '<th>' + cell(header) + '</th>'; }).join('')
+            + '</tr></thead><tbody>' + rows.map(function (row) {
+                return '<tr>' + keys.map(function (key) { return '<td>' + cell(row[key]) + '</td>'; }).join('') + '</tr>';
+            }).join('') + '</tbody></table></body></html>';
+        var blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+        var url = window.URL.createObjectURL(blob);
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = 'SearchPermissionAdv_' + request.fromPermissionDate.replace(/-/g, '') + '_'
+            + request.toPermissionDate.replace(/-/g, '') + '.xls';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 2000);
     }
 
     function flightRowsHtml(result) {
