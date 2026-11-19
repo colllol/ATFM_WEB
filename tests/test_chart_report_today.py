@@ -59,7 +59,14 @@ names = ["PERMTYPE", "LETTER_TYPE", "ATD", "ATA", "FROM_AIRP", "TO_AIRP"]
 for row in rows:
     selects.append("SELECT DATE '2026-11-18' + (" + str(row[0]) + ") + " + str(row[1]) + "/86400 FLIGHTDATE, "
                    + ", ".join(literal(value) + " " + name for name, value in zip(names, row[2:8])) + " FROM DUAL")
-fixtures = "WITH T_DAY_FLIGHTS_GOINGON AS (\n" + "\nUNION ALL\n".join(selects) + "\n), FLIGHT_STATES AS"
+fixtures = "WITH RAW_FLIGHTS AS (\n" + "\nUNION ALL\n".join(selects) + """
+), T_DAY_FLIGHTS_GOINGON AS (
+ SELECT F.*, 'TEST' || ROWNUM FLIGHTNBR FROM RAW_FLIGHTS F
+), T_FLIGHTCANCEL AS (
+ SELECT CAST(NULL AS VARCHAR2(20)) FLIGHTDATE, CAST(NULL AS VARCHAR2(20)) CALLSIGN,
+        CAST(NULL AS VARCHAR2(10)) FROM_AIRP, CAST(NULL AS VARCHAR2(10)) TO_AIRP
+ FROM DUAL WHERE 1=0
+), FLIGHT_STATES AS"""
 synthetic = query.replace("WITH FLIGHT_STATES AS", fixtures, 1)
 assert synthetic != query
 user, password, dsn = get_connection_info()
@@ -96,7 +103,10 @@ with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout
                 assert row[1] == perm_type.strip().upper()
                 assert row[3] + row[4] + row[5] == row[2]
                 normalized = airport.strip().upper()
-                cursor.execute("SELECT COUNT(*) FROM T_DAY_FLIGHTS_GOINGON WHERE FLIGHTDATE>=:day AND FLIGHTDATE<:day+1 "
+                cursor.execute("SELECT COUNT(*) FROM T_DAY_FLIGHTS_GOINGON G WHERE FLIGHTDATE>=:day AND FLIGHTDATE<:day+1 "
+                               "AND NOT EXISTS (SELECT 1 FROM T_FLIGHTCANCEL B "
+                               "WHERE B.FLIGHTDATE=TO_CHAR(G.FLIGHTDATE,'DD-Mon-YY') AND B.CALLSIGN=G.FLIGHTNBR "
+                               "AND B.FROM_AIRP=G.FROM_AIRP AND B.TO_AIRP=G.TO_AIRP) "
                                "AND UPPER(TRIM(PERMTYPE))=:p "
                                "AND (:a='ALL' OR UPPER(TRIM(FROM_AIRP))=:a OR UPPER(TRIM(TO_AIRP))=:a)",
                                day=today, a=normalized, p=perm_type.strip().upper())

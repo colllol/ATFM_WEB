@@ -30,6 +30,13 @@ BEGIN
                    TRIM(G.ATD) AS ATD, TRIM(G.ATA) AS ATA
             FROM T_DAY_FLIGHTS_GOINGON G
             WHERE G.FLIGHTDATE >= V_DAY AND G.FLIGHTDATE < V_DAY + 1
+              AND NOT EXISTS (
+                  SELECT 1 FROM T_FLIGHTCANCEL B
+                  WHERE B.FLIGHTDATE = TO_CHAR(G.FLIGHTDATE, 'DD-Mon-YY')
+                    AND B.CALLSIGN = G.FLIGHTNBR
+                    AND B.FROM_AIRP = G.FROM_AIRP
+                    AND B.TO_AIRP = G.TO_AIRP
+              )
               AND UPPER(TRIM(G.PERMTYPE)) = 'LD'
               AND NVL(UPPER(TRIM(G.LETTER_TYPE)), '-') <> 'CNL'
         ), MOVEMENTS AS
@@ -52,6 +59,7 @@ END ChartReportAirports;
 */
 
 -- Chi dem luot thuc te: ATD -> cat canh, ATA -> ha canh; CNL uu tien loai bo.
+-- Loai cac dong khop T_FLIGHTCANCEL theo ngay/callsign/FROM/TO nhu ChartReport.
 -- Chuyen noi dia dang bay chi co 1 luot cat, khong tu cong luot ha.
 -- Chuyen co ca ATD/ATA co the dong gop 2 luot, khong phai 2 chuyen bay.
 -- Ngay loc la FLIGHTDATE theo ngay hien tai cua Oracle, cung pham vi ke hoach

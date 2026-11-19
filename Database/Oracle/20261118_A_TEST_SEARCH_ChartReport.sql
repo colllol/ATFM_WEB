@@ -52,6 +52,13 @@ BEGIN
             END AS FLIGHT_STATE
             FROM T_DAY_FLIGHTS_GOINGON G
             WHERE G.FLIGHTDATE >= V_DAY AND G.FLIGHTDATE < V_DAY + 1
+              AND NOT EXISTS (
+                  SELECT 1 FROM T_FLIGHTCANCEL B
+                  WHERE B.FLIGHTDATE = TO_CHAR(G.FLIGHTDATE, 'DD-Mon-YY')
+                    AND B.CALLSIGN = G.FLIGHTNBR
+                    AND B.FROM_AIRP = G.FROM_AIRP
+                    AND B.TO_AIRP = G.TO_AIRP
+              )
               AND UPPER(TRIM(G.PERMTYPE)) = V_PERMTYPE
               AND (V_AIRPORT IS NULL OR UPPER(TRIM(G.FROM_AIRP)) = V_AIRPORT
                                     OR UPPER(TRIM(G.TO_AIRP)) = V_AIRPORT)
@@ -70,7 +77,8 @@ END ChartReport;
 */
 
 -- Ngay hien tai theo dong ho Oracle (SYSDATE); khong nhan khoang ngay tu client.
--- Tong dem tat ca dong trong ngay theo PERMTYPE LD/O/F, khong loc OPER/MOVEFINISH.
+-- Loai cac dong khop T_FLIGHTCANCEL theo ngay/callsign/FROM/TO truoc khi dem.
+-- Tong dem cac dong con lai trong ngay theo PERMTYPE LD/O/F, khong loc OPER/MOVEFINISH.
 -- Moi dong thuoc dung mot nhom: CNL uu tien, COMPLETED, con lai INCOMPLETE.
 -- TOTAL_FLIGHTS = COMPLETED_FLIGHTS + INCOMPLETE_FLIGHTS + CANCELLED_FLIGHTS.
 -- Khong bat buoc co FPL neu da du ATD/ATA. Thieu san bay hoac O/F thuan
