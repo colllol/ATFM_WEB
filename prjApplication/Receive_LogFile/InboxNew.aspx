@@ -34,11 +34,11 @@
         <input id="txtOriginSearch" type="text" />
         <label for="txtContentSearch">Content:</label>
         <input id="txtContentSearch" type="text" />-->
-		<label for="txtContentSearch">CAllSIGN:</label>
+		<label for="txt_popCAllSIGN">CALLSIGN:</label>
 		<input id="txt_popCAllSIGN" type="text" class="wid_80px" />
-		<label for="txtContentSearch">FROM:</label>
+		<label for="txt_popFROM">FROM:</label>
 		 <input id="txt_popFROM" type="text" data-autocomplete="AERO" class="wid_80px" />
-		 <label for="txtContentSearch">TO:</label>
+		 <label for="txt_popTO">TO:</label>
 		 <input id="txt_popTO" type="text" data-autocomplete="AERO" class="wid_80px" />
 		 
 		<select id="ddlSelectPop" class="wid_80px" style="height: 30px;">
@@ -54,6 +54,8 @@
         
 		<button id="btnSeacrch" type="button" class="btn btn-primary" onclick="btnSeacrch_OnClick()">Search</button>
         <span id="inboxDataWarning" class="inbox-data-warning" role="status" aria-live="polite" aria-atomic="true" hidden="hidden">KIỂM TRA DỮ LIỆU</span>
+        <span id="inboxAutoRefreshStatus" style="margin-left: 10px; color: #666;">Tự động tải lại: 10 giây</span>
+        <span id="inboxLoadStatus" role="status" aria-live="polite" style="margin-left: 10px; color: #666;"></span>
     </div>
     <hr />
     
@@ -93,16 +95,6 @@
     <script src="../Scripts/CustomDynamic.js"></script>
     <script src="../Scripts/CustumStaticdata.js"></script>
     <script>
-        $(document).ready(function () {
-            $('#txtFromDateSearch').val(new Date().format('dd-mm-yyyy'));
-            $('#txtToDateSearch').val(new Date().format('dd-mm-yyyy'));
-            $('#txtFromDateSearch').multiDate();
-            $('#txtToDateSearch').multiDate();
-            //$('#btnSeacrch').click();
-            //LoadData();
-        })
-    </script>
-    <script>
         function btnSend_OnClick() {
             var id = $('#txtDesciption').val();
 	    console.log($('#txtDesciption').val());
@@ -139,240 +131,7 @@
 
             return true;
         }
-        // Inbox freshness warning
-        var inboxDataStaleMinutes = 3;
-
-        function parseInboxCidTimestamp(value, now) {
-            var match = /^\S+[ \t]+(\d{2})(\d{2})(\d{2})$/.exec(String(value == null ? '' : value).trim());
-            if (!match || !now || isNaN(now.getTime())) return null;
-            var day = parseInt(match[1], 10);
-            var hour = parseInt(match[2], 10);
-            var minute = parseInt(match[3], 10);
-            if (day < 1 || day > 31 || hour > 23 || minute > 59) return null;
-
-            // DDHHmm has no month/year. Resolve near the browser clock, including month/year rollover.
-            var closest = null;
-            var distance = Infinity;
-            for (var offset = -1; offset <= 1; offset++) {
-                var month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-                var candidate = new Date(month.getFullYear(), month.getMonth(), day, hour, minute, 0, 0);
-                if (candidate.getMonth() !== month.getMonth() || candidate.getDate() !== day) continue;
-                var candidateDistance = Math.abs(now.getTime() - candidate.getTime());
-                if (candidateDistance < distance) {
-                    closest = candidate;
-                    distance = candidateDistance;
-                }
-            }
-            return closest;
-        }
-
-        function getInboxFreshnessState(value, now) {
-            now = now || new Date();
-            var timestamp = parseInboxCidTimestamp(value, now);
-            if (!timestamp) return null;
-            var ageMinutes = Math.floor((now.getTime() - timestamp.getTime()) / 60000);
-            if (ageMinutes < 0) return null; // Do not warn from an invalid/future message timestamp.
-            return {
-                stale: ageMinutes >= inboxDataStaleMinutes,
-                ageMinutes: ageMinutes,
-                timeText: ('0' + timestamp.getHours()).slice(-2) + ':' + ('0' + timestamp.getMinutes()).slice(-2)
-            };
-        }
-
-        function updateInboxDataWarning(data, now) {
-            var rows = data && data.ListValue;
-            var success = data && (data.Code == null || String(data.Code) === '00');
-            // The API sorts newest first. Do not scan older rows if the newest NBR cannot be parsed.
-            var state = success && Array.isArray(rows) && rows.length && rows[0]
-                ? getInboxFreshnessState(rows[0].NBR, now) : null;
-            var visible = !!(state && state.stale);
-            $('#inboxDataWarning').prop('hidden', !visible).attr('title', visible
-                ? 'Điện văn mới nhất lúc ' + state.timeText + ', chậm ' + state.ageMinutes + ' phút so với giờ máy.'
-                : '');
-        }
-
-        function isInboxFreshnessRequest(settings) {
-            var url = String(settings && settings.url || '');
-            return /[?&]packageName=MESSAGE_PKG(?:&|$)/i.test(url)
-                && /[?&]storeName=GetInboxBySearch(?:LogFile)?(?:&|$)/i.test(url);
-        }
-
-        function bindInboxFreshnessEvents() {
-            // Bind after page initialization, using the same jQuery instance as the list requests.
-            $(document).off('.inboxDataFreshness')
-                .on('ajaxSuccess.inboxDataFreshness', function (event, xhr, settings, data) {
-                    if (isInboxFreshnessRequest(settings)) updateInboxDataWarning(data);
-                })
-                .on('ajaxError.inboxDataFreshness', function (event, xhr, settings) {
-                    if (isInboxFreshnessRequest(settings)) updateInboxDataWarning(null);
-                });
-        }
-
-        $(document).ready(bindInboxFreshnessEvents);
-        // End inbox freshness warning
-
-        function formatDateForApi(value) {
-            var match = /^(\d{2})-(\d{2})-(\d{4})$/.exec($.trim(value));
-            return match ? match[3] + '-' + match[2] + '-' + match[1] : value;
-        }
-
-        var getInboxRequest = null;
-
-        function LoadData() {
-            if (getInboxRequest && getInboxRequest.readyState !== 4) {
-                console.warn('[GetInboxBySearch] Duplicate request blocked');
-                return getInboxRequest;
-            }
-
-            $('#lblNbr').html('');
-            var requestUrl = urlApi + "api/ApiExtension/ExcuteTable?packageName=MESSAGE_PKG&storeName=GetInboxBySearch";
-            var requestData = {
-                P_START: 1,
-                P_END: 100,
-                P_FROMDATE: formatDateForApi($('#txtFromDateSearch').val()),
-                P_TODATE: formatDateForApi($('#txtToDateSearch').val()),
-                P_NBR: $('#txtNbrSearch').val(),
-                P_ORIGIN: $('#txtOriginSearch').val(),
-                P_CONTENT: $('#txtContentSearch').val()
-            };
-
-            console.log('[GetInboxBySearch] Sending request', {
-                method: 'PUT',
-                url: requestUrl,
-                data: requestData
-            });
-
-            getInboxRequest = $.ajax({
-                method: "PUT",
-                url: requestUrl,
-                contentType: "application/json; charset=utf-8",
-                data: JSON.stringify(requestData),
-                beforeSend: function () {
-                    $('#btnSeacrch').prop('disabled', true);
-                }
-            }).done(function (data, textStatus, jqXHR) {
-                console.log('[GetInboxBySearch] Success', {
-                    status: jqXHR.status,
-                    textStatus: textStatus,
-                    response: data
-                });
-
-                if (data && data.ListValue && data.ListValue[0] != null) {
-                    $(data.ListValue).each(function (a, b) {
-                        var c = "<div onclick=\"lblNbr_OnRowClick('" + b.TYPE + "', " + b.ID + "); $(this).addClass('select');\">" + b.NBR + "</div>";
-                        $('#lblNbr').append(c);
-                    })
-                }
-            }).fail(function (jqXHR, textStatus, errorThrown) {
-                console.error('[GetInboxBySearch] Request failed', {
-                    url: requestUrl,
-                    status: jqXHR.status,
-                    statusText: jqXHR.statusText,
-                    textStatus: textStatus,
-                    errorThrown: errorThrown,
-                    responseText: jqXHR.responseText,
-                    responseJSON: jqXHR.responseJSON,
-                    readyState: jqXHR.readyState
-                });
-            }).always(function (dataOrJqXHR, textStatus) {
-                console.log('[GetInboxBySearch] Request completed', { textStatus: textStatus });
-                $('#btnSeacrch').prop('disabled', false);
-                getInboxRequest = null;
-            });
-
-            return getInboxRequest;
-        }
-
-        function LoadDataLogFile() {
-            $('#lblNbr').html('');
-            var $request = $.ajax({
-                method: "PUT",
-                url: urlApi + "api/ApiExtension/ExcuteTable?packageName=MESSAGE_PKG&storeName=GetInboxBySearchLogFile",
-                data: JSON.stringify({ P_FROMDATE: formatDateForApi($('#txtFromDateSearch').val()), P_TODATE: formatDateForApi($('#txtToDateSearch').val()), P_NBR: $('#txtNbrSearch').val(), P_ORIGIN: $('#txtOriginSearch').val(), P_CONTENT: $('#txtContentSearch').val() })
-            }).always(function (data) {
-                if (data.ListValue[0] != null) {
-                    $(data.ListValue).each(function (a, b) {
-                        var c = "<div onclick=\"lblNbr_OnRowClickLogFile('" + b.TYPE + "', " + b.ID + "); $(this).addClass('select');\">" + b.NBR + "</div>";
-                        $('#lblNbr').append(c);
-                    })
-                }
-            });
-        }
-
-
-
-        function btnSeacrch_OnClick() {
-            var _date1 = new Date().format('mm-yyyy');
-            var _date2 = $('#txtFromDateSearch').val().substring(3,($('#txtFromDateSearch').val().length));
-            
-            if (_date1 == _date2)
-            {                
-                LoadData();
-            }                
-            else
-            {                
-                LoadDataLogFile();
-            }
-               
-        }
-        function lblNbr_OnRowClick(ty, id) {
-            
-            $('#lblNbr div').removeClass('select');
-            var $request = $.ajax({
-                method: "PUT",
-                url: urlApi + "api/ApiExtension/ExcuteTable?packageName=MESSAGE_PKG&storeName=GetInboxDetailBy",
-                data: JSON.stringify({ P_TYPE: ty, P_ID: id })
-            }).always(function (data) {
-                if (data.ListValue[0] != null) {
-                    var ct = data.ListValue[0].CONTENT;
-                    $('#txtAddress').val(getAddress(ct));
-                    $('#txtTimeReceive').val(new Date(data.ListValue[0].LETTERNBR_PK).format('dd-mm-yyyy HH:MM'));
-                    $('#txtOrigin').val(data.ListValue[0].FROM_PL);
-                    $('#txtContent').val(data.ListValue[0].CONTENT);
-                    $('#txtDesciption').val(id);
-                    
-                }
-            });
-        }
-
-
-        function lblNbr_OnRowClickLogFile(ty, id) {            
-            $('#lblNbr div').removeClass('select');
-            var $request = $.ajax({
-                method: "PUT",
-                url: urlApi + "api/ApiExtension/ExcuteTable?packageName=MESSAGE_PKG&storeName=GetInboxDetailByLogFile",
-                data: JSON.stringify({ P_TYPE: ty, P_ID: id })
-            }).always(function (data) {
-                if (data.ListValue[0] != null) {
-                    var ct = data.ListValue[0].CONTENT;
-                    $('#txtAddress').val(getAddress(ct));
-                    $('#txtTimeReceive').val(new Date(data.ListValue[0].LETTERNBR_PK).format('dd-mm-yyyy HH:MM'));
-                    $('#txtOrigin').val(data.ListValue[0].FROM_PL);
-                    $('#txtContent').val(data.ListValue[0].CONTENT);
-                    $('#txtDesciption').val(id);
-
-                }
-            });
-        }
-
-        function getAddress(ct) {
-            var kq = '',
-                fi = 0,
-                ta = 0
-                tn = '';
-            fi = ct.substring(ct.indexOf('\n') + 1, ct.indexOf(' ', ct.indexOf('\n') + 1));
-            if (fi.length == 2) {
-                fi = ct.indexOf(' ', ct.indexOf('\n') -2);
-                ta = ct.indexOf('\n', fi) + 1;
-                tn = ct.substring(ta, ct.indexOf(' ', ta));
-                while (tn.length != 6) {
-                    ta = ct.indexOf('\n', ta) + 1;
-                    tn = ct.substring(ta, ct.indexOf(' ', ta));
-                }
-                kq = ct.substring(fi+3, ta-1);
-            }
-            return kq;
-        }
+        // Filtering, refresh, freshness and detail requests are in InboxNew.js.
     </script>
     <script>
         (function ($) {
@@ -576,4 +335,5 @@
             }
         }
     </script>
+    <script src="<%= ResolveUrl("~/Receive_LogFile/InboxNew.js?v=20261119-1") %>"></script>
 </asp:Content>
