@@ -78,7 +78,7 @@
                 FromAirp: 'FROM_AIRP', ToAirp: 'TO_AIRP', Etd: 'ETD', Eta: 'ETA',
                 DaysFlight: 'DAYS_FLIGHT', BeginDate: 'BEGIN_DATE', EndDate: 'END_DATE',
                 Craft: 'CRAFT_NAME', Purpose: 'PURPOSE_ID', Mtow: 'MTOW', Via: 'VIA',
-                Remark: 'REMARK', Status: 'STATUS_VALUE', LastUser: 'LAST_USER', LastModify: 'LAST_MODIFY'
+                Remark: 'REMARK', IsAccept: 'ISACCEPT', LastUser: 'LAST_USER', LastModify: 'LAST_MODIFY'
             };
             function convert(fields) {
                 return rows.map(function (row) {
@@ -416,12 +416,12 @@
         var keys = ['SOURCE_TYPE', 'PERM_ID', 'PERMNBR', 'AUTHOR', 'PTYPE', 'FTYPE',
             'PERM_NUMBER', 'VERSION_NAME', 'PERMISSION_DATE', 'OPER', 'DETAIL_ID', 'FLIGHT_PK',
             'CALLSIGN', 'REGISTRATION', 'FROM_AIRP', 'TO_AIRP', 'ETD', 'ETA', 'DAYS_FLIGHT',
-            'BEGIN_DATE', 'END_DATE', 'CRAFT', 'PURPOSE', 'MTOW', 'VIA', 'REMARK', 'STATUS_VALUE',
+            'BEGIN_DATE', 'END_DATE', 'CRAFT', 'PURPOSE', 'MTOW', 'VIA', 'REMARK', 'ISACCEPT',
             'LAST_USER', 'LAST_MODIFY'];
         var headers = ['LOẠI PHÉP', 'PERM ID', 'SỐ PHÉP', 'AUTHOR', 'P TYPE', 'F TYPE',
             'NUMBER', 'VERSION', 'NGÀY CẤP PHÉP', 'OPER', 'DETAIL ID', 'FLIGHT PK', 'CALLSIGN',
             'REGISTRATION', 'FROM', 'TO', 'ETD', 'ETA', 'DAY/DATE', 'BEGIN DATE', 'END DATE',
-            'CRAFT', 'PURPOSE', 'MTOW', 'VIA', 'REMARK', 'STATUS', 'LAST USER', 'LAST MODIFY'];
+            'CRAFT', 'PURPOSE', 'MTOW', 'VIA', 'REMARK', 'ISACCEPT', 'LAST USER', 'LAST MODIFY'];
         function cell(value) { return value == null || value === '' ? '' : esc(String(value)); }
         function displayDate(value) { return value.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1'); }
         var criteria = 'Ngày cấp phép: ' + displayDate(request.fromPermissionDate) + ' - ' + displayDate(request.toPermissionDate);
@@ -471,7 +471,7 @@
                 '<td>' + esc(flight.Mtow) + '</td>' +
                 '<td class="spa-text-cell">' + esc(flight.Via) + '</td>' +
                 '<td class="spa-text-cell">' + esc(flight.Remark) + '</td>' +
-                '<td>' + esc(flight.Status) + '</td>' +
+                '<td>' + esc(flight.IsAccept) + '</td>' +
                 '<td title="' + esc(flight.LastModify) + '">' + esc(flight.LastUser) + '</td>' +
                 '</tr>';
         }).join('') : '<tr><td colspan="' + (isNoPermission ? 15 : 17) +
@@ -484,7 +484,7 @@
             '<th>ETD</th><th>ETA</th><th>DAY/DATE</th>' +
             (sourceType === 'NO' ? '' : '<th>BEGIN DATE</th><th>END DATE</th>') +
             '<th>CRAFT</th><th>PURPOSE</th><th>MTOW</th><th>VIA</th><th>REMARK</th>' +
-            '<th>STATUS</th><th>LAST USER</th></tr>';
+            '<th>ISACCEPT</th><th>LAST USER</th></tr>';
     }
 
     function inlineDetailTableHeadHtml(sourceType) {
@@ -493,7 +493,7 @@
             '<th>ETD</th><th>ETA</th><th>DAY/DATE</th>' +
             (sourceType === 'NO' ? '' : '<th>BEGIN DATE</th><th>END DATE</th>') +
             '<th>CRAFT</th><th>PURPOSE</th><th>MTOW</th><th>VIA</th><th>REMARK</th>' +
-            '<th>STATUS</th><th>LAST USER</th></tr></thead>';
+            '<th>ISACCEPT</th><th>LAST USER</th></tr></thead>';
     }
 
     function inlineDetailColgroupHtml(sourceType) {
@@ -525,7 +525,7 @@
                 '<td>' + esc(flight.Mtow) + '</td>' +
                 '<td>' + esc(flight.Via) + '</td>' +
                 '<td>' + esc(flight.Remark) + '</td>' +
-                '<td>' + esc(flight.Status) + '</td>' +
+                '<td>' + esc(flight.IsAccept) + '</td>' +
                 '<td title="' + esc(flight.LastModify) + '">' + esc(flight.LastUser) + '</td>' +
                 '</tr>';
         }).join('') : '<tr><td colspan="' + (isNoPermission ? 14 : 16) +

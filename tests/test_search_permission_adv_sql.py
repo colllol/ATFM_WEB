@@ -38,23 +38,38 @@ def tokens(text):
 
 references = []
 for index, (query, original) in enumerate(zip(queries, originals)):
+    old_status = "NVL(TRIM(d.STATUS), '-') STATUS_VALUE"
+    if index == 0:
+        restored = query
+        reference = original
+    elif index == 3:
+        restored = query.replace("m.ISACCEPT ISACCEPT", old_status)
+        assert query.count("m.ISACCEPT ISACCEPT") == 2
+        reference = original.replace(old_status, "m.ISACCEPT ISACCEPT")
+    else:
+        table = "T_PERMMASTER_SC" if index == 1 else "T_PERMMASTER_NO"
+        projection = ("(SELECT MAX(m.ISACCEPT) FROM " + table + " m\n"
+            "                        WHERE m.PERM_ID = d.PERM_ID AND m.ISACCEPT = 1) ISACCEPT")
+        assert query.count(projection) == 1
+        restored = query.replace(projection, old_status)
+        reference = original.replace(old_status, projection)
     if index in (0, 3):
-        restored, count = re.subn(r"WHERE m\.ISACCEPT = 1 AND m\.PERMDATE", "WHERE m.PERMDATE", query)
+        restored, count = re.subn(r"WHERE m\.ISACCEPT = 1 AND m\.PERMDATE", "WHERE m.PERMDATE", restored)
         assert count == 2
-        reference = original.replace("WHERE m.PERMDATE >= :selectedDate",
+        reference = reference.replace("WHERE m.PERMDATE >= :selectedDate",
             "WHERE m.ISACCEPT = 1 AND m.PERMDATE >= :selectedDate")
     else:
         table = "T_PERMMASTER_SC" if index == 1 else "T_PERMMASTER_NO"
         pattern = r"\s+AND EXISTS \(SELECT 1 FROM " + table + r" m WHERE m\.PERM_ID = d\.PERM_ID AND m\.ISACCEPT = 1\)"
-        restored, count = re.subn(pattern, "", query)
+        restored, count = re.subn(pattern, "", restored)
         assert count == 1
-        reference = original.replace("WHERE d.PERM_ID = :permId", "WHERE d.PERM_ID = :permId AND EXISTS "
+        reference = reference.replace("WHERE d.PERM_ID = :permId", "WHERE d.PERM_ID = :permId AND EXISTS "
             "(SELECT 1 FROM " + table + " m WHERE m.PERM_ID = d.PERM_ID AND m.ISACCEPT = 1)")
     for name, variable in mapping.items():
         restored = re.sub(r"\b" + variable + r"\b", ":" + name, restored)
     assert tokens(restored) == tokens(original), index
     references.append(reference)
-print("PASS: C# unchanged; all 4 SQL queries identical after reversing binds and 6 accepted-only guards", flush=True)
+print("PASS: C# unchanged; all 4 SQL queries identical after reversing binds, accepted-only guards and the STATUS-to-master-ISACCEPT projection change", flush=True)
 
 def date(value):
     return dt.datetime.fromisoformat(value)
@@ -82,7 +97,7 @@ def detail(id_, perm, **updates):
         REGISTRATION="VNA001", FROM_AIRP="VVNB", TO_AIRP="VVTS", ETD="0345", ETA="0550",
         DAYSFLIGHT="19/11/2026", BEGINDATE=date("2026-11-01"), ENDDATE=date("2026-11-30"),
         MAX_DATE=date("2026-11-19"), CRAFT_ID=1, PURPOSE_ID="PAX", MTOW=123.5, VIA="R474", REMARK="ALPHA",
-        STATUS=None, LASTUSER="USER1", LASTMODIFY=date("2026-11-19T12:00:00"),
+        STATUS="0", LASTUSER="USER1", LASTMODIFY=date("2026-11-19T12:00:00"),
         **{"DAY" + str(day): "1" if day == 1 else "0" for day in range(1, 8)})
     row.update(updates)
     return row
@@ -130,6 +145,10 @@ def benchmark_binds(params):
         pType=normalize(params.get("P_PTYPE")), fType=normalize(params.get("P_FTYPE")),
         numberFilter=normalize(params.get("P_NUMBER")), versionFilter=normalize(params.get("P_VERSION")),
         masterDate=normalize(params.get("P_MASTER_DATE")), oper=normalize(params.get("P_OPER")))
+
+if "--static-only" in sys.argv:
+    print("PASS: 19 input parameters unchanged; read-only SQL/SC-NO master ISACCEPT projections checked; database checks not run", flush=True)
+    sys.exit(0)
 
 user, password, dsn = get_connection_info()
 with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout=5, retry_count=0) as connection:
@@ -184,9 +203,11 @@ with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout
         no = call({"P_MODE": "DETAIL", "P_SOURCE_TYPE": "NO", "P_PERM_ID": 101})
         assert [r["ID"] for r in sc] == [1, 2, 3] and [r["ID"] for r in no] == [11, 12]
         assert sc[0]["ETD"] == "0345" and no[1]["CRAFT_NAME"] == "999"
+        assert all(row["ISACCEPT"] == 1 and "STATUS_VALUE" not in row for row in sc + no)
         exported = compare({"P_MODE": "EXPORT"})
         assert len(exported) == 8 and len(exported[0]) == 29
         assert sum(r["DETAIL_ID"] is None for r in exported) == 2
+        assert all(row["ISACCEPT"] == 1 and "STATUS_VALUE" not in row for row in exported)
         export_filters = {"P_PERMNBR": "LD", "P_AUTHOR": "CUC", "P_PTYPE": "LD", "P_FTYPE": "SC",
             "P_NUMBER": "101", "P_VERSION": "A", "P_MASTER_DATE": "19-11", "P_OPER": "HVN"}
         for key, value in export_filters.items(): compare({"P_MODE": "EXPORT", key: value})

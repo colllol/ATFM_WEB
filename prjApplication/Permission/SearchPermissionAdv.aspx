@@ -137,7 +137,7 @@
                                 <th>MTOW</th>
                                 <th>VIA</th>
                                 <th>REMARK</th>
-                                <th>STATUS</th>
+                                <th>ISACCEPT</th>
                                 <th>LAST USER</th>
                             </tr>
                         </thead>
@@ -153,5 +153,5 @@
         </div>
     </div>
 
-    <script src="<%= ResolveUrl("~/Permission/SearchPermissionAdv.js?v=20261119-2") %>"></script>
+    <script src="<%= ResolveUrl("~/Permission/SearchPermissionAdv.js?v=20261119-3") %>"></script>
 </asp:Content>

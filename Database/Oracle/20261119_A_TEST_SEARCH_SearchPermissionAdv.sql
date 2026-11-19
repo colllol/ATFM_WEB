@@ -3,6 +3,7 @@
 -- Giu truy van SearchPermissionAdv.aspx.cs / SearchPermissionAdvExport.ashx.cs,
 -- chi doi bind thanh bien va bo sung ISACCEPT=1 theo yeu cau cho ca SC/NO.
 -- Mot thu tuc, ba che do SEARCH / DETAIL / EXPORT, chi SELECT.
+-- DETAIL/EXPORT tra ISACCEPT tu master SC/NO thay cho STATUS cua detail.
 
 -- 1) Them vao PACKAGE SPEC, truoc END A_TEST_SEARCH:
 /*
@@ -251,7 +252,8 @@ BEGIN
                        TO_CHAR(d.ENDDATE, 'DD-MM-YYYY') END_DATE,
                        NVL(TRIM(c.MA), TO_CHAR(d.CRAFT_ID)) CRAFT_NAME,
                        d.PURPOSE_ID, d.MTOW, d.VIA, d.REMARK,
-                       NVL(TRIM(d.STATUS), '-') STATUS_VALUE,
+                       (SELECT MAX(m.ISACCEPT) FROM T_PERMMASTER_SC m
+                        WHERE m.PERM_ID = d.PERM_ID AND m.ISACCEPT = 1) ISACCEPT,
                        NVL(TRIM(d.LASTUSER), '-') LAST_USER,
                        NVL(TO_CHAR(d.LASTMODIFY, 'DD-MM-YYYY HH24:MI:SS'), '-') LAST_MODIFY
                 FROM T_PERMDETAIL_SC d
@@ -278,7 +280,8 @@ BEGIN
                        NVL(TO_CHAR(d.MAX_DATE, 'DD-MM-YYYY'), '-') END_DATE,
                        NVL(TRIM(c.MA), TO_CHAR(d.CRAFT_ID)) CRAFT_NAME,
                        d.PURPOSE_ID, d.MTOW, d.VIA, d.REMARK,
-                       NVL(TRIM(d.STATUS), '-') STATUS_VALUE,
+                       (SELECT MAX(m.ISACCEPT) FROM T_PERMMASTER_NO m
+                        WHERE m.PERM_ID = d.PERM_ID AND m.ISACCEPT = 1) ISACCEPT,
                        NVL(TRIM(d.LASTUSER), '-') LAST_USER,
                        NVL(TO_CHAR(d.LASTMODIFY, 'DD-MM-YYYY HH24:MI:SS'), '-') LAST_MODIFY
                 FROM T_PERMDETAIL_NO d
@@ -317,7 +320,7 @@ BEGIN
                        TO_CHAR(d.ENDDATE, 'DD-MM-YYYY') END_DATE,
                        NVL(TRIM(c.MA), TO_CHAR(d.CRAFT_ID)) CRAFT,
                        d.PURPOSE_ID PURPOSE, d.MTOW, d.VIA, d.REMARK,
-                       NVL(TRIM(d.STATUS), '-') STATUS_VALUE,
+                       m.ISACCEPT ISACCEPT,
                        NVL(TRIM(d.LASTUSER), '-') LAST_USER,
                        NVL(TO_CHAR(d.LASTMODIFY, 'DD-MM-YYYY HH24:MI:SS'), '-') LAST_MODIFY
                 FROM T_PERMMASTER_SC m
@@ -350,7 +353,7 @@ BEGIN
                        NVL(TO_CHAR(d.MAX_DATE, 'DD-MM-YYYY'), '-') END_DATE,
                        NVL(TRIM(c.MA), TO_CHAR(d.CRAFT_ID)) CRAFT,
                        d.PURPOSE_ID PURPOSE, d.MTOW, d.VIA, d.REMARK,
-                       NVL(TRIM(d.STATUS), '-') STATUS_VALUE,
+                       m.ISACCEPT ISACCEPT,
                        NVL(TRIM(d.LASTUSER), '-') LAST_USER,
                        NVL(TO_CHAR(d.LASTMODIFY, 'DD-MM-YYYY HH24:MI:SS'), '-') LAST_MODIFY
                 FROM T_PERMMASTER_NO m
@@ -386,6 +389,7 @@ END SearchPermissionAdv;
 -- SEARCH: ngay cap phep tu/den YYYY-MM-DD (bat buoc), gio ETD HOAC ETA, FROM/TO/VIA/REMARK.
 -- DETAIL: P_SOURCE_TYPE va P_PERM_ID, cung bo loc chi tiet; khong tu doan SC/NO.
 -- EXPORT: bo loc SEARCH va 8 bo loc cot; tra day du 29 cot nhu handler cu.
+-- Cot trang thai trong DETAIL/EXPORT la ISACCEPT cua master, khong phai d.STATUS.
 -- Chi lay master.ISACCEPT=1 trong ca 3 che do; 0/NULL khong duoc tra ve.
 -- Giu phep chua co chi tiet khi khong co bo loc chi tiet, DETAIL_COUNT=0;
 -- EXPORT van tra mot dong master/chi tiet rong nhu LEFT JOIN cu.
