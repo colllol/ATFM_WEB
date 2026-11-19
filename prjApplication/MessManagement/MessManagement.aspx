@@ -69,6 +69,9 @@
         <div class="row w3-example" style="margin-bottom: 20px;">
             <div class="col-xs-3"></div>
             <div class="row" style="text-align: center">
+                <input id="txtMessageContentSearch" type="text" maxlength="200" placeholder="Nhập nội dung tìm kiếm"
+                    aria-label="Tìm nội dung điện văn" style="width:220px;height:34px;margin-right:5px;text-transform:none;"
+                    data-date-id="<%= txtBEGINDATE.ClientID %>" data-type-id="<%= ddlType.ClientID %>" data-button-id="<%= btnOption.ClientID %>" />
                 <input id="txtBEGINDATE" class="datepicker" autocomplete="off" runat="server"
                     onkeypress='return check_num(this,14,event)' type="text" />
                 <select id="ddlType" class="disabled" runat="server" style="width: 13%; height: 34px;" onchange="ddlType_Change();">
@@ -80,6 +83,7 @@
 
                 <button type="button" id="btnNewMess" class="btn btn-sm btn-primary" style="width: 120px" onclick="f_CallReports('SendMessage/SendMessageFlight.aspx?Menu_ID=89')">
                     New Message</button>
+                <span id="messageContentSearchStatus" role="status" aria-live="polite" style="display:block;color:#666;"></span>
             </div>
         </div>
         <div class="row">
@@ -508,5 +512,6 @@
    
 GetListAddressByGroup();
 	  </script>	
+    <script src="<%= ResolveUrl("~/MessManagement/MessManagementContentSearch.js?v=20261119-1") %>"></script>
 </asp:Content>
 
