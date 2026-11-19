@@ -220,31 +220,79 @@
            
             GetArgWithPostBack(p_value + phanCachArg + 'btnGetAddredd', 'btnGetAddredd');
         }
+        // Send All duplicate-click guard
+        var airportBulkSendBusy = false;
+        var airportBulkSendContext = '';
+        var airportBulkSendDate = '';
+        var airportBulkSendReloading = false;
+
+        function setAirportBulkButtonsDisabled(disabled) {
+            $('#btnSendAll, #btnSendAllAMHS').prop('disabled', disabled).attr('aria-busy', disabled ? 'true' : 'false');
+        }
+        function startAirportBulkSend(context, buttonId, spinnerId) {
+            if (airportBulkSendBusy) return false;
+            airportBulkSendBusy = true;
+            airportBulkSendContext = context;
+            airportBulkSendReloading = false;
+            var dateInput = document.getElementById('<%= txtBEGINDATE.ClientID %>');
+            airportBulkSendDate = dateInput ? dateInput.value : '';
+            setAirportBulkButtonsDisabled(true);
+            var requested = false;
+            try {
+                preloadImgAfterButton(buttonId, spinnerId);
+                var payload = messType + phanCach + $('#txtAddress').val() + phanCach + $('#txtOrigin').val()
+                    + phanCachArg + context;
+                requested = true;
+                GetArgWithPostBack(payload, context);
+            } catch (error) {
+                unLoadingData(spinnerId);
+                if (!requested) {
+                    airportBulkSendBusy = false; airportBulkSendContext = '';
+                    setAirportBulkButtonsDisabled(false);
+                }
+                alert(requested
+                    ? 'Chưa xác định được kết quả gửi. Nút vẫn khóa để tránh gửi trùng; hãy kiểm tra trạng thái trước khi thử lại.'
+                    : 'Không thể bắt đầu gửi điện văn. Vui lòng thử lại.');
+            }
+            return false;
+        }
+        function finishAirportBulkSend(result, context) {
+            if (!airportBulkSendBusy || context !== airportBulkSendContext || airportBulkSendReloading) return;
+            airportBulkSendReloading = true;
+            unLoadingData(context === 'btnSendAllAMHS_Onclick' ? 'loaddingSendAllAMHS' : 'loaddingSendAll');
+            try {
+                alert(result);
+            } finally {
+                // Use the existing Select postback to retain the sent date;
+                // a plain GET reload would reset it to tomorrow in Page_Load.
+                var dateInput = document.getElementById('<%= txtBEGINDATE.ClientID %>');
+                if (dateInput) dateInput.value = airportBulkSendDate;
+                var selectButton = document.getElementById('<%= btnOption.ClientID %>');
+                if (selectButton) { selectButton.disabled = false; selectButton.click(); }
+                else window.location.reload();
+            }
+            // Keep the send lock until navigation completes, including queued clicks.
+        }
+        // End Send All duplicate-click guard
         function btnOnclickAll() {
+            if (airportBulkSendBusy) return false;
             if (!validateSendAllInput('gửi tất cả điện văn')) return false;
 
             if (!confirm('Bạn có chắc muốn gửi tất cả điện văn của sân bay ' + messType + '?')) {
                 return false;
             }
 
-            preloadImgAfterButton('btnSendAll', 'loaddingSendAll');
-            GetArgWithPostBack(
-                messType + phanCach + $('#txtAddress').val() + phanCach + $('#txtOrigin').val()
-                + phanCachArg + 'btnSendAll_Onclick',
-                'btnSendAll_Onclick');
+            return startAirportBulkSend('btnSendAll_Onclick', 'btnSendAll', 'loaddingSendAll');
         }
         function btnOnAMHSclickAll() {
+            if (airportBulkSendBusy) return false;
             if (!validateSendAllInput('gửi tất cả điện văn AMHS')) return false;
 
             if (!confirm('Bạn có chắc muốn gửi tất cả điện văn của sân bay ' + messType + ' qua AMHS?')) {
                 return false;
             }
 
-            preloadImgAfterButton('btnSendAllAMHS', 'loaddingSendAllAMHS');
-            GetArgWithPostBack(
-                messType + phanCach + $('#txtAddress').val() + phanCach + $('#txtOrigin').val()
-                + phanCachArg + 'btnSendAllAMHS_Onclick',
-                'btnSendAllAMHS_Onclick');
+            return startAirportBulkSend('btnSendAllAMHS_Onclick', 'btnSendAllAMHS', 'loaddingSendAllAMHS');
         }
         function validateSendAllInput(actionName) {
             if (!messType || messType == ' ') {
@@ -332,12 +380,10 @@
                 alert(resulf);
             }
             else if (context == 'btnSendAll_Onclick') {
-                unLoadingData('loaddingSendAll');
-                alert(resulf);
+                finishAirportBulkSend(resulf, context);
             }
             else if (context == 'btnSendAllAMHS_Onclick') {
-                unLoadingData('loaddingSendAllAMHS');
-                alert(resulf);
+                finishAirportBulkSend(resulf, context);
             }
             else if (context == 'RenderTopBarInfo') {
                 $('#divExcuteScript').html(resulf);
