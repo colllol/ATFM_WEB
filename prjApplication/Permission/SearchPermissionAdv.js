@@ -30,7 +30,7 @@
             P_FROM_TIME: String(data.fromTime || '').trim(), P_TO_TIME: String(data.toTime || '').trim(),
             P_FROM_AIRP: normalize(data.fromAirp), P_TO_AIRP: normalize(data.toAirp),
             P_VIA: normalize(data.via), P_REMARK: normalize(data.remark),
-            P_SOURCE_TYPE: normalize(data.sourceType), P_PERM_ID: data.permId || null,
+            P_SOURCE_TYPE: normalize(data.sourceType), P_PERM_ID: mode === 'DETAIL' ? data.permId : 0,
             P_PERMNBR: normalize(data.permNbr), P_AUTHOR: normalize(data.author),
             P_PTYPE: normalize(data.pType), P_FTYPE: normalize(data.fType),
             P_NUMBER: normalize(data.number), P_VERSION: normalize(data.version),

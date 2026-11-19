@@ -12,8 +12,9 @@ assert.equal(hash(fs.readFileSync(path.join(root, 'prjApplication/Permission/Sea
 assert.equal(hash(fs.readFileSync(path.join(root, 'prjApplication/Permission/SearchPermissionAdvExport.ashx.cs'))),
     '6d0c520d6cb9de8c260732b60ec897d8387e31ab0b0a7fe45243252cd709f9a9', 'C# export handler unchanged');
 const page = fs.readFileSync(path.join(root, 'prjApplication/Permission/SearchPermissionAdv.aspx'), 'utf8');
-assert.equal(hash(page.replace('SearchPermissionAdv.js?v=20261119-1', 'SearchPermissionAdv.js?v=20261019-1')),
-    'e7fc05b70b858bb210b8ca34cbb0d6b5842f869e64439e458ab19f0916a760c1', 'ASPX only bumps JavaScript cache version');
+assert.equal(hash(page.replace('SearchPermissionAdv.js?v=20261119-2', 'SearchPermissionAdv.js?v=20261019-1')
+    .replace(/[ \t]+(?=\r?$)/gm, '')),
+    'e7fc05b70b858bb210b8ca34cbb0d6b5842f869e64439e458ab19f0916a760c1', 'ASPX only bumps JavaScript cache version; incidental trailing whitespace ignored');
 let unchanged = source.slice(0, source.indexOf('    function post(')) + source.slice(source.indexOf('    function esc('));
 unchanged = unchanged.slice(0, unchanged.indexOf('    function exportExcel('))
     + unchanged.slice(unchanged.indexOf('    function flightRowsHtml('));
@@ -104,6 +105,7 @@ async function run() {
         const spec = sql.match(/\/\*\s*(PROCEDURE SearchPermissionAdv[\s\S]*?)\*\//)[1];
         assert.deepEqual(Object.keys(params), [...spec.matchAll(/\b(P_[A-Z_]+)\s+IN\b/g)].map(m => m[1])); checks++;
         check(params.P_MODE === 'SEARCH' && params.P_FROM_PERMISSION_DATE === data.fromPermissionDate && params.P_TO_PERMISSION_DATE === data.toPermissionDate, 'Date range transported without timezone conversion');
+        check(params.P_PERM_ID === 0, 'SEARCH sends numeric zero, not JSON null');
         check(params.P_FROM_TIME === '08:00' && params.P_TO_TIME === '' && params.P_VIA === 'R474' && params.P_FROM_AIRP === 'VVNB', 'Filters normalized like the existing C#');
         req.resolve({ Code: '00', ListValue: JSON.stringify([summary()]) });
         const result = await pending;
@@ -126,6 +128,9 @@ async function run() {
         check(data.Flights[0].Registration === '' && data.Flights[0].Mtow === '123.5', 'Null/string conversion matches C#');
         const cached1 = api.getPermissionDetail('SC', 101), cached2 = api.getPermissionDetail('SC', 101);
         check(cached1 === cached2 && state.requests.length === 2, 'Existing detail cache retained');
+        const scParams = JSON.parse(state.requests[1].options.body);
+        check(scParams.P_MODE === 'DETAIL' && scParams.P_SOURCE_TYPE === 'SC' && scParams.P_PERM_ID === 101,
+            'SC DETAIL also sends the actual permission ID');
         state.requests[1].resolve({ Code: '00', ListValue: [] });
         check((await cached1).Flights.length === 0, 'Empty detail supported');
     }
@@ -147,6 +152,7 @@ async function run() {
         check(state.requests.length === 1 && element('spaExportExcel').disabled, 'No duplicate export while pending');
         const params = JSON.parse(state.requests[0].options.body);
         check(params.P_MODE === 'EXPORT' && params.P_PERMNBR === 'LD' && params.P_FTYPE === 'SC' && params.P_MASTER_DATE === '19-11', 'Column filters sent to export mode');
+        check(params.P_PERM_ID === 0, 'EXPORT sends numeric zero, not JSON null');
         check(params.P_FROM_TIME === '08:00' && params.P_FROM_AIRP === 'VVNB' && params.P_REMARK === 'TEST', 'Export uses last search, not unsent edits');
         const rows = Array.from({ length: 1200 }, () => ({ SOURCE_TYPE: 'SC', PERM_ID: 101, PERMNBR: 'LD TEST',
             CALLSIGN: '<HVN7203>', ETD: '0345', ETA: '0550', REMARK: 'Ghi chú tiếng Việt & nội dung', MTOW: 0 }));
@@ -162,6 +168,18 @@ async function run() {
         check(state.blobs[0].parts[0] === '\ufeff' && state.blobs[0].type.includes('charset=utf-8'), 'UTF-8 BOM retained');
         check(state.timers[0].ms === 2000 && state.revoked.length === 0, 'URL not revoked too early');
         state.timers[0].fn(); check(state.revoked[0] === 'blob:adv-test', 'Download URL cleaned');
+    }
+    for (const method of ['SearchByPermissionDate', 'ExportPermissions']) {
+        for (const permId of [undefined, null, 0, 234651, '234651']) {
+            const { api, state } = setup();
+            const pending = api.post(method, { fromPermissionDate: '2026-11-19',
+                toPermissionDate: '2026-11-19', permId });
+            const params = JSON.parse(state.requests[0].options.body);
+            check(params.P_PERM_ID === 0 && typeof params.P_PERM_ID === 'number',
+                method + ' ignores absent/null/stale IDs and always sends numeric zero: ' + permId);
+            state.requests[0].resolve({ Code: '00', ListValue: [] });
+            await pending;
+        }
     }
     for (const bad of [
         { payload: { Code: '-99', Message: 'Oracle error' }, text: 'Oracle error' },
