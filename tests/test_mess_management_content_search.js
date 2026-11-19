@@ -17,20 +17,22 @@ page = page.replace('                <input id="txtMessageContentSearch" type="t
     + '                    aria-label="Tìm nội dung điện văn" style="width:220px;height:34px;margin-right:5px;text-transform:none;"\n'
     + '                    data-date-id="<%= txtBEGINDATE.ClientID %>" data-type-id="<%= ddlType.ClientID %>" data-button-id="<%= btnOption.ClientID %>" />\n', '')
     .replace('                <span id="messageContentSearchStatus" role="status" aria-live="polite" style="display:block;color:#666;"></span>\n', '')
-    .replace('    <script src="<%= ResolveUrl("~/MessManagement/MessManagementContentSearch.js?v=20261119-1") %>"></script>\n', '');
+    .replace(/    <script src="<%= ResolveUrl\("~\/MessManagement\/MessManagementContentSearch.js\?v=20261119-[12]"\) %>"><\/script>\n/, '');
 // Optional one-time worktree snapshot check: user edits outside this feature are
 // deliberately not committed, so a clean checkout must not require those edits.
 const preservation = process.argv.find(arg => arg.startsWith('--outside-sha='));
 if (preservation) eq(hash(page), preservation.slice('--outside-sha='.length),
     'Entire existing page, send functions, callbacks, addresses and user edits unchanged outside input/status/script');
 else check(deployedPage.includes('id="txtMessageContentSearch"')
-    && deployedPage.includes('MessManagementContentSearch.js?v=20261119-1')
+    && deployedPage.includes('MessManagementContentSearch.js?v=20261119-2')
     && deployedPage.includes('OnClick="btnSelect_Click"'), 'Search field/script present; existing server Select retained');
 eq(hash(fs.readFileSync(path.join(root, pagePath + '.cs'))), 'c1edb3701171dd34796114fd35e4339d483bc765b0f45ebd74f44c68a8946f3b', 'C# unchanged');
 eq(hash(fs.readFileSync(path.join(root, pagePath + '.designer.cs'))), '680a690e91186650bd1ea736b1c157393b69093ce64df24031d5a71e3fecc5ec', 'Designer unchanged');
 
-function setup() {
+function setup(options = {}) {
     const state = { nodes: {}, ready: [], requests: [], viewed: [], serverSelects: 0 };
+    const key = 'MessManagement.bulkReload:/MessManagement/MessManagement.aspx?Menu_ID=226';
+    const storage = new Map(options.marker === undefined ? [] : [[key, options.marker]]);
     function make(id) {
         return { id, value: '', textValue: '', attrs: {}, styles: {}, children: [], listeners: {},
             getAttribute(name) { return this.attrs[name]; }, setAttribute(name, value) { this.attrs[name] = String(value); },
@@ -48,6 +50,9 @@ function setup() {
     function element(id) { return state.nodes[id] || (state.nodes[id] = make(id)); }
     const document = { getElementById: element };
     const window = { reportApiBase: 'https://example.test/ATFM_API/', partNo: 'OLD', messType: 'OLD',
+        location: { pathname: '/MessManagement/MessManagement.aspx', search: '?Menu_ID=226' },
+        sessionStorage: { getItem(k) { if (options.blockStorage) throw Error('Blocked'); return storage.get(k) || null; },
+            removeItem(k) { storage.delete(k); } },
         addEventListener(name, fn) { element('window').addEventListener(name, fn); },
         ViewContent(id, type) { state.viewed.push({ id, type, cancel: false }); window.partNo = id; window.messType = type; },
         ViewContentCL(id, type) { state.viewed.push({ id, type, cancel: true }); window.partNo = id; window.messType = type; } };
@@ -88,7 +93,7 @@ function setup() {
     element('dateInput').value = '20/11/2026'; element('typeInput').value = '0';
     vm.runInNewContext(source, { window, document, jQuery: $ }, { timeout: 1000 });
     state.ready.forEach(fn => fn());
-    return { state, window, element,
+    return { state, window, element, storage,
         search(keyword) { input.value = keyword; return element('selectButton').click(); },
         rendered() { return element('tblSource tbody').children; },
         clickResult(index) { element('tblSource tbody').children[index].children[1].children[0].click(); },
@@ -201,5 +206,33 @@ for (const [id, value] of [['dateInput', '31/02/2026'], ['dateInput', '2026-11-2
     const h = setup(); h.window.reportApiBase = ''; h.search('TEST');
     eq(h.state.requests.length, 0, 'Missing API configuration sends no request');
     check(h.element('messageContentSearchStatus').textValue.includes('Thiếu cấu hình'), 'Missing API configuration is visible');
+}
+{
+    const h = setup(); h.search('HVN'); const pending = h.state.requests[0];
+    h.window.messBulkSendReloading = true;
+    h.element('selectButton').click();
+    eq(h.state.serverSelects, 1, 'Send All completion bypasses content filter and performs real Select postback');
+    check(pending.aborted, 'Completion cancels pending content reads before navigating');
+    eq(h.state.requests.length, 1, 'Completion never starts an extra content lookup instead of postback');
+}
+const saved = { date: '20/11/2026', mode: '0', keyword: 'HVN7203', createdAt: Date.now() };
+{
+    const h = setup({ marker: JSON.stringify(saved) });
+    eq(h.element('txtMessageContentSearch').value, 'HVN7203', 'Valid one-time marker restores filter after Send All postback');
+    eq(h.state.requests.length, 1, 'Restoring filter reads the freshly updated list');
+    eq(h.state.requests[0].store, 'View_Message', 'Restore only uses read-only list API');
+    eq(h.storage.size, 0, 'Restore marker consumed once, not a persistent page setting');
+}
+for (const marker of ['invalid JSON', 'x'.repeat(4097), 'null',
+    ...[{ ...saved, date: '19/11/2026' }, { ...saved, mode: '1' },
+        { ...saved, createdAt: Date.now() - 360000 }, { ...saved, createdAt: Date.now() + 60000 },
+        { ...saved, createdAt: 'not a date' }, { ...saved, keyword: 'x'.repeat(201) }].map(JSON.stringify)]) {
+    const h = setup({ marker });
+    eq(h.state.requests.length, 0, 'Invalid, old or mismatched marker is ignored');
+    eq(h.storage.size, 0, 'Invalid marker is discarded');
+}
+{
+    const h = setup({ blockStorage: true }); h.search('TEST');
+    eq(h.state.requests.length, 1, 'Blocked browser storage cannot break normal search');
 }
 console.log('PASS: ' + checks + ' MessManagement content-search assertions; no database/send calls, C#/designer and existing page logic preserved.');

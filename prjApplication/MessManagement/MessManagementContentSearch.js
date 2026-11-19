@@ -150,6 +150,20 @@
             }).fail(function (xhr, state) { if (state !== 'abort') fail(requestError(xhr, state)); });
         } catch (error) { fail(error.message); }
     }
+    function restoreBulkContentFilter() {
+        try {
+            var key = 'MessManagement.bulkReload:' + window.location.pathname + window.location.search;
+            var raw = window.sessionStorage.getItem(key);
+            if (!raw) return;
+            window.sessionStorage.removeItem(key);
+            if (raw.length > 4096) return;
+            var saved = JSON.parse(raw), age = Date.now() - saved.createdAt;
+            if (age < 0 || age > 300000 || !isFinite(age) || saved.date !== selectedDate()
+                || saved.mode !== String(typeInput.value) || typeof saved.keyword !== 'string' || saved.keyword.length > 200) return;
+            input.value = saved.keyword;
+            if (saved.keyword.trim()) search(currentQuery());
+        } catch (error) { /* No persistent setting: a missing/invalid restore marker is ignored. */ }
+    }
     function init() {
         input = document.getElementById('txtMessageContentSearch');
         if (!input) return;
@@ -158,6 +172,8 @@
         button = document.getElementById(input.getAttribute('data-button-id'));
         if (!dateInput || !typeInput || !button) { status('Thiếu cấu hình ô ngày/loại/nút Select.', true); return; }
         button.addEventListener('click', function (event) {
+            // Completion of Send All must post back to refresh server-rendered statuses.
+            if (window.messBulkSendReloading) { cancel(); return; }
             // Leave the existing server Select flow untouched when no content filter is used.
             if (!String(input.value || '').trim()) { cancel(); return; }
             event.preventDefault(); event.stopImmediatePropagation();
@@ -178,6 +194,7 @@
         dateInput.addEventListener('change', scopeChanged);
         typeInput.addEventListener('change', scopeChanged);
         window.addEventListener('beforeunload', cancel);
+        restoreBulkContentFilter();
     }
     $(document).ready(init);
 })(window, document, jQuery);

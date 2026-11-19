@@ -192,7 +192,72 @@
 
             GetArgWithPostBack(n + phanCachArg + 'btnGetAddredd', 'btnGetAddredd');
         }
+        // Message Send All duplicate-click guard
+        var messBulkSendBusy = false;
+        var messBulkSendContext = '';
+        var messBulkSendReloading = false;
+        var messBulkSendSnapshot = null;
+
+        function setMessBulkButtonsDisabled(disabled) {
+            $('#btnSendAll, #btnSendAllAMHS').prop('disabled', disabled).attr('aria-busy', disabled ? 'true' : 'false');
+        }
+        function startMessBulkSend(context, buttonId, spinnerId, payload, sendDate) {
+            if (messBulkSendBusy) return false;
+            messBulkSendBusy = true; messBulkSendContext = context; messBulkSendReloading = false;
+            var typeInput = document.getElementById('<%= ddlType.ClientID %>');
+            var contentInput = document.getElementById('txtMessageContentSearch');
+            messBulkSendSnapshot = {
+                date: sendDate.replace(/^(\d{4})\/(\d{2})\/(\d{2})$/, '$3/$2/$1'),
+                mode: typeInput ? typeInput.value : '0', keyword: contentInput ? contentInput.value : ''
+            };
+            setMessBulkButtonsDisabled(true);
+            var requested = false;
+            try {
+                preloadImgAfterButton(buttonId, spinnerId);
+                requested = true;
+                GetArgWithPostBack(payload, context);
+            } catch (error) {
+                unLoadingData(spinnerId);
+                if (!requested) {
+                    messBulkSendBusy = false; messBulkSendContext = '';
+                    setMessBulkButtonsDisabled(false);
+                }
+                alert(requested
+                    ? 'Chưa xác định được kết quả gửi. Nút vẫn khóa để tránh gửi trùng; hãy kiểm tra trạng thái trước khi thử lại.'
+                    : 'Không thể bắt đầu gửi điện văn. Vui lòng thử lại.');
+            }
+            return false;
+        }
+        function finishMessBulkSend(result, context) {
+            if (!messBulkSendBusy || context !== messBulkSendContext || messBulkSendReloading) return;
+            messBulkSendReloading = true;
+            unLoadingData(context === 'btnOnAMHSclickAll' ? 'loaddingSendAllAMHS' : 'loaddingSendAll');
+            try {
+                alert(result);
+            } finally {
+                var dateInput = document.getElementById('<%= txtBEGINDATE.ClientID %>');
+                var typeInput = document.getElementById('<%= ddlType.ClientID %>');
+                var contentInput = document.getElementById('txtMessageContentSearch');
+                if (dateInput) dateInput.value = messBulkSendSnapshot.date;
+                if (typeInput) typeInput.value = messBulkSendSnapshot.mode;
+                if (contentInput) contentInput.value = messBulkSendSnapshot.keyword;
+                try {
+                    var key = 'MessManagement.bulkReload:' + window.location.pathname + window.location.search;
+                    if (String(messBulkSendSnapshot.keyword || '').trim()) {
+                        messBulkSendSnapshot.createdAt = Date.now();
+                        window.sessionStorage.setItem(key, JSON.stringify(messBulkSendSnapshot));
+                    } else window.sessionStorage.removeItem(key);
+                } catch (storageError) { /* Refresh still works if browser storage is unavailable. */ }
+                // Select performs a real postback, retaining the date and list type.
+                var selectButton = document.getElementById('<%= btnOption.ClientID %>');
+                if (selectButton) { selectButton.disabled = false; selectButton.click(); }
+                else window.location.reload();
+            }
+            // Remain locked until the new document loads, including queued clicks.
+        }
+        // End Message Send All duplicate-click guard
         function btnOnclickAll() {
+            if (messBulkSendBusy) return false;
             //var hd = '',
             //    dd = $('#ctl00_MainContent_txtBEGINDATE').val();
             //var hd = prompt('Do you want send all message date: ' + dd + '. ' + (hd == '' ? 'Header: FF' : 'Header: ' + hd) + '???', '');
@@ -227,8 +292,9 @@
                     P_TOADD: $('#txtAddress').val(),
                     P_CONTENT: $('#txtContent').val()
                 };
-                preloadImgAfterButton('btnSendAll', 'loaddingSendAll');
-                GetArgWithPostBack(vn + phanCach + ld + phanCach + of + phanCach + $('#txtAddress').val() + phanCach + $('#txtOrigin').val() + phanCach + (dd == '' ? new Date().format('yyyy/mm/dd') : dd.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3/$2/$1')) + phanCachArg + 'btnOnclickAll', 'btnOnclickAll');
+                var sendDate = dd == '' ? new Date().format('yyyy/mm/dd') : dd.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3/$2/$1');
+                return startMessBulkSend('btnOnclickAll', 'btnSendAll', 'loaddingSendAll',
+                    vn + phanCach + ld + phanCach + of + phanCach + $('#txtAddress').val() + phanCach + $('#txtOrigin').val() + phanCach + sendDate + phanCachArg + 'btnOnclickAll', sendDate);
             }
             else {
                 return false;
@@ -236,6 +302,7 @@
             //GetArgWithPostBack(hd + phanCach + (dd == '' ? new Date().format('yyyy/mm/dd') : dd.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3/$2/$1')) + phanCachArg + 'btnOnclickAll', 'btnOnclickAll');
         }
         function btnOnAMHSclickAll() {
+            if (messBulkSendBusy) return false;
             //var hd = '',
             //    dd = $('#ctl00_MainContent_txtBEGINDATE').val();
             //var hd = prompt('Do you want send all message date: ' + dd + '. ' + (hd == '' ? 'Header: FF' : 'Header: ' + hd) + '???', '');
@@ -271,8 +338,9 @@
                     P_TOADD: $('#txtAddress').val(),
                     P_CONTENT: $('#txtContent').val()
                 };
-                preloadImgAfterButton('btnSendAllAMHS', 'loaddingSendAllAMHS');
-                GetArgWithPostBack(vn + phanCach + ld + phanCach + of + phanCach + $('#txtAddress').val() + phanCach + $('#txtOrigin').val() + phanCach + (dd == '' ? new Date().format('yyyy/mm/dd') : dd.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3/$2/$1')) + phanCach + messType + phanCachArg + 'btnOnAMHSclickAll', 'btnOnAMHSclickAll');
+                var sendDate = dd == '' ? new Date().format('yyyy/mm/dd') : dd.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3/$2/$1');
+                return startMessBulkSend('btnOnAMHSclickAll', 'btnSendAllAMHS', 'loaddingSendAllAMHS',
+                    vn + phanCach + ld + phanCach + of + phanCach + $('#txtAddress').val() + phanCach + $('#txtOrigin').val() + phanCach + sendDate + phanCach + messType + phanCachArg + 'btnOnAMHSclickAll', sendDate);
             }
             else {
                 return false;
@@ -349,12 +417,10 @@
                 $('#txtContent').val(resulf);
             }
             else if (context == 'btnOnclickAll') {
-                unLoadingData('loaddingSendAll');
-                alert(resulf);
+                finishMessBulkSend(resulf, context);
             }
             else if (context == 'btnOnAMHSclickAll') {
-                unLoadingData('loaddingSendAllAMHS');
-                alert(resulf);
+                finishMessBulkSend(resulf, context);
             }
             
         }
@@ -512,6 +578,6 @@
    
 GetListAddressByGroup();
 	  </script>	
-    <script src="<%= ResolveUrl("~/MessManagement/MessManagementContentSearch.js?v=20261119-1") %>"></script>
+    <script src="<%= ResolveUrl("~/MessManagement/MessManagementContentSearch.js?v=20261119-2") %>"></script>
 </asp:Content>
 
