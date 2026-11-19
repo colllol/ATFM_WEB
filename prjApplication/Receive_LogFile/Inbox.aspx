@@ -16,8 +16,7 @@
         <label for="txtFromDateSearch">From:</label> 
         <input id="txtFromDateSearch" style="width:100px" type="text" />
         <label for="txtToDateSearch">to:</label><input id="txtToDateSearch" style="width:100px" type="text" />
-        <label for="txtNbrSearch">Nbr:</label>
-        <input id="txtNbrSearch" type="text" />
+        <input id="txtNbrSearch" type="hidden" value="" />
         <label for="txtOriginSearch">Origin</label>
         <input id="txtOriginSearch" type="text" />
         <label for="txtContentSearch">Content:</label>
@@ -153,7 +152,7 @@
                 P_END: end,
                 P_FROMDATE: formatDateForApi($('#txtFromDateSearch').val()),
                 P_TODATE: formatDateForApi($('#txtToDateSearch').val()),
-                P_NBR: $('#txtNbrSearch').val(),
+                P_NBR: '',
                 P_ORIGIN: $('#txtOriginSearch').val(),
                 P_CONTENT: $('#txtContentSearch').val()
             };
@@ -208,7 +207,7 @@
                     data: JSON.stringify({ P_TYPE: item.TYPE, P_ID: item.ID })
                 }).then(function (data) {
                     var detail = data && data.ListValue && data.ListValue[0] ? data.ListValue[0] : {};
-                    result.push({ NBR: item.NBR, CONTENT: detail.CONTENT, ORIGIN: detail.FROM_PL });
+                    result.push({ NBR: item.NBR, CONTENT: detail.CONTENT, ORIGIN: detail.ORIGIN });
                     return loadDetails(items, index + 1, result);
                 });
             }
@@ -296,7 +295,7 @@
                 P_END: inboxPageIndex * inboxPageSize,
                 P_FROMDATE: formatDateForApi($('#txtFromDateSearch').val()),
                 P_TODATE: formatDateForApi($('#txtToDateSearch').val()),
-                P_NBR: $('#txtNbrSearch').val(),
+                P_NBR: '',
                 P_ORIGIN: $('#txtOriginSearch').val(),
                 P_CONTENT: $('#txtContentSearch').val()
             };
@@ -369,7 +368,7 @@
                 P_END: inboxPageIndex * inboxPageSize,
                 P_FROMDATE: formatDateForApi($('#txtFromDateSearch').val()),
                 P_TODATE: formatDateForApi($('#txtToDateSearch').val()),
-                P_NBR: $('#txtNbrSearch').val(),
+                P_NBR: '',
                 P_ORIGIN: $('#txtOriginSearch').val(),
                 P_CONTENT: $('#txtContentSearch').val()
             };
