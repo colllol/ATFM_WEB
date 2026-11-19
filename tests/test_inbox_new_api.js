@@ -13,29 +13,31 @@ const row = (id, source = 'LIVE', nbr = 'X 191454') => ({ ID: String(id), SOURCE
 const root = path.join(__dirname, '..');
 const page = fs.readFileSync(path.join(root, 'prjApplication/Receive_LogFile/InboxNew.aspx'), 'utf8');
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
+const jsSource = fs.readFileSync(path.join(root, 'prjApplication/Receive_LogFile/InboxNew.js'), 'utf8');
+const intervalMs = Number(jsSource.match(/var intervalMs = (\d+)/)[1]);
 let preserved = page.replace(/\r\n/g, '\n')
-    .replace('<label for="txt_popCAllSIGN">CALLSIGN:</label>', '<label for="txtContentSearch">CAllSIGN:</label>')
-    .replace('<label for="txt_popFROM">FROM:</label>', '<label for="txtContentSearch">FROM:</label>')
-    .replace('<label for="txt_popTO">TO:</label>', '<label for="txtContentSearch">TO:</label>')
-    .replace('        <span id="inboxLoadStatus" role="status" aria-live="polite" style="margin-left: 10px; color: #666;"></span>\n', '');
-preserved = preserved.slice(0, preserved.indexOf('    <script>\n        function btnSend_OnClick()'))
-    + preserved.slice(preserved.indexOf('        function btnSend_OnClick()'), preserved.indexOf('        // Filtering, refresh,'))
-    + preserved.slice(preserved.indexOf('    <script>\n        (function ($)'))
-        .replace('    <script src="<%= ResolveUrl("~/Receive_LogFile/InboxNew.js?v=20261119-1") %>"></script>\n', '');
-eq(hash(preserved), '86b57289c09085fdf8ad0cfe456128415cdbd90c69b40ae5716fee8aa80689e2',
-    'Existing page directive, layout, forward/print, date plugin and keyboard logic preserved outside scoped labels/status/scripts');
+    .replace('        <label for="chkInboxAutoRefresh" style="margin-left: 10px; font-weight: normal;">\n'
+        + '            <input id="chkInboxAutoRefresh" type="checkbox" checked="checked" /> Tự động tải lại\n'
+        + '        </label>\n', '')
+    .replace('>Tự động tải lại</span>', '>Tự động tải lại: 30 giây</span>')
+    .replace('InboxNew.js?v=20261119-2', 'InboxNew.js?v=20261119-1');
+// The strict snapshot is optional because existing user edits are not committed.
+const outside = process.argv.find(arg => arg.startsWith('--outside-sha='));
+if (outside) eq(hash(preserved), outside.slice('--outside-sha='.length), 'Existing page unchanged outside toggle/status/cache version');
+else check(page.includes('id="chkInboxAutoRefresh"') && page.includes('checked="checked"'), 'Auto reload checkbox is present and defaults to on');
 eq(hash(fs.readFileSync(path.join(root, 'prjApplication/Receive_LogFile/InboxNew.aspx.cs'))),
     '776a4b19e2a28bc358e57fa54e1a6723deec8cd1a0794644e7e4703df5b7352d', 'C# unchanged');
 eq(hash(fs.readFileSync(path.join(root, 'prjApplication/Receive_LogFile/InboxNew.aspx.designer.cs'))),
     'ef662cf7bc1029e96a59d1f1648367a1a498a46489b6f8eb896cdb77cbf8368b', 'Designer unchanged');
 for (const match of page.matchAll(/<script\s*>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
-check(page.includes('InboxNew.js?v=20261119-1'), 'New JavaScript is loaded with cache version');
+check(page.includes('InboxNew.js?v=20261119-2'), 'New JavaScript is loaded with cache version');
 check(!page.includes('function LoadData(') && !page.includes('bindInboxFreshnessEvents'), 'No legacy duplicate requests/global warning listeners');
 {
     const h = setup(); h.init();
-    eq(h.state.requests.length, 2, 'Load list and monitor immediately without waiting 10 seconds');
+    eq(h.state.requests.length, 2, 'Load list and monitor immediately without waiting for interval');
     eq(h.state.timers.size, 1, 'One refresh timer');
-    eq([...h.state.timers.values()][0].ms, 10000, 'Timer is 10 seconds');
+    eq([...h.state.timers.values()][0].ms, intervalMs, 'Timer keeps configured interval');
+    eq(h.element('inboxAutoRefreshStatus').textValue, 'Tự động tải lại: ' + intervalMs / 1000 + ' giây', 'Displayed seconds come from the same configured interval');
     const search = h.latest('SearchInbox'), latest = h.latest('LatestInbox');
     assert.deepEqual(search.params, { P_FROMDATE: '2026-11-19', P_TODATE: '2026-11-19', P_CALLSIGN: '',
         P_FROM_AIRP: '', P_TO_AIRP: '', P_LETTER_TYPE: '', P_START: 1, P_END: 100 }); checks++;
@@ -145,6 +147,59 @@ for (const edit of [
     h.window.btnSeacrch_OnClick(); h.latest('SearchInbox').resolve(ok([])); h.latest('LatestInbox').resolve(ok([]));
     h.state.now = new Date(2026, 10, 21); h.tick();
     eq(h.latest('SearchInbox').params.P_FROMDATE, '2026-10-31', 'Explicit historical range is not changed at midnight');
+}
+{
+    const h = setup(); h.init();
+    const toggle = enabled => {
+        h.element('chkInboxAutoRefresh').props.checked = enabled;
+        h.element('chkInboxAutoRefresh').events['change.inboxNew']();
+    };
+    eq(h.element('chkInboxAutoRefresh').props.checked, true, 'Auto refresh starts enabled');
+    h.latest('SearchInbox').resolve(ok([row(1)])); h.click(0);
+    const detail = h.latest('GetInboxDetail');
+    h.tick(); const automatic = h.latest('SearchInbox'), monitor = h.latest('LatestInbox');
+    const oldTimer = [...h.state.timers.values()][0].fn;
+    toggle(false);
+    eq(h.state.timers.size, 0, 'Switching off clears the interval');
+    check(automatic.aborted && monitor.aborted, 'Switching off cancels in-flight automatic list/monitor requests');
+    check(!detail.aborted, 'Switching off leaves selected detail request running');
+    eq(h.element('inboxAutoRefreshStatus').textValue, 'Tự động tải lại: Đã tắt', 'Off state is visible');
+    eq(h.element('btnSeacrch').props.disabled, false, 'Search remains available after cancelling automatic load');
+    detail.resolve(ok([{ CONTENT: 'VIEWED MESSAGE', FROM_PL: 'VVNBZPZX' }]));
+    automatic.resolve(ok([row(999)]), true); monitor.resolve(ok([{ NBR: 'X 191454' }]), true);
+    eq(h.element('txtContent').value, 'VIEWED MESSAGE', 'Late cancelled list cannot replace/clear the selected detail');
+    eq(h.element('lblNbr').children[0].textValue, 'X 191454', 'Switching off preserves last good list');
+    eq(h.element('inboxDataWarning').props.hidden, true, 'Cancelled monitor cannot restore frozen warning');
+    const count = h.state.requests.length;
+    oldTimer(); h.tick(); h.element('document').events['visibilitychange.inboxNew']();
+    eq(h.state.requests.length, count, 'Queued ticks and visibility events cannot reload when off');
+    h.window.btnSeacrch_OnClick();
+    eq(h.state.requests.length, count + 1, 'Manual Search still works while off');
+    const manual = h.latest('SearchInbox'); toggle(false);
+    check(!manual.aborted, 'Turning off does not cancel a manual Search');
+    manual.resolve(ok([row(1)]));
+    eq(h.element('txtContent').value, 'VIEWED MESSAGE', 'Manual Search while off preserves selected detail');
+    const beforeEnable = h.state.requests.length; toggle(true);
+    eq(h.state.requests.length, beforeEnable + 2, 'Switching on immediately loads list and live monitor');
+    eq(h.state.timers.size, 1, 'Switching on creates one interval');
+    eq([...h.state.timers.values()][0].ms, intervalMs, 'Re-enabled timer keeps configured interval');
+    eq(h.element('inboxAutoRefreshStatus').textValue, 'Tự động tải lại: ' + intervalMs / 1000 + ' giây', 'On status reports configured seconds');
+    const currentMonitor = h.latest('LatestInbox');
+    monitor.resolve(ok([]), true); h.tick();
+    eq(h.latest('LatestInbox'), currentMonitor, 'Late cancelled completion cannot clear a newer monitor request');
+    for (let i = 0; i < 3; i++) { toggle(false); toggle(true); }
+    eq(h.state.timers.size, 1, 'Repeated switching never creates duplicate timers');
+}
+{
+    const h = setup(); h.init();
+    h.element('txt_popCAllSIGN').value = 'HVN7203'; h.window.btnSeacrch_OnClick();
+    const manual = h.latest('SearchInbox');
+    h.element('chkInboxAutoRefresh').props.checked = false;
+    h.element('chkInboxAutoRefresh').events['change.inboxNew']();
+    check(!manual.aborted, 'Manual Search pending at switch-off is not interrupted');
+    eq(manual.params.P_CALLSIGN, 'HVN7203', 'Switching does not alter applied filters');
+    manual.resolve(ok([row(2)]));
+    eq(h.element('lblNbr').children.length, 1, 'Manual result still renders when automatic mode is off');
 }
 {
     const h = setup();

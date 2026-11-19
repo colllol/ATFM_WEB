@@ -54,7 +54,10 @@
         
 		<button id="btnSeacrch" type="button" class="btn btn-primary" onclick="btnSeacrch_OnClick()">Search</button>
         <span id="inboxDataWarning" class="inbox-data-warning" role="status" aria-live="polite" aria-atomic="true" hidden="hidden">KIỂM TRA DỮ LIỆU</span>
-        <span id="inboxAutoRefreshStatus" style="margin-left: 10px; color: #666;">Tự động tải lại: 10 giây</span>
+        <label for="chkInboxAutoRefresh" style="margin-left: 10px; font-weight: normal;">
+            <input id="chkInboxAutoRefresh" type="checkbox" checked="checked" /> Tự động tải lại
+        </label>
+        <span id="inboxAutoRefreshStatus" style="margin-left: 10px; color: #666;">Tự động tải lại</span>
         <span id="inboxLoadStatus" role="status" aria-live="polite" style="margin-left: 10px; color: #666;"></span>
     </div>
     <hr />
@@ -335,5 +338,5 @@
             }
         }
     </script>
-    <script src="<%= ResolveUrl("~/Receive_LogFile/InboxNew.js?v=20261119-1") %>"></script>
+    <script src="<%= ResolveUrl("~/Receive_LogFile/InboxNew.js?v=20261119-2") %>"></script>
 </asp:Content>

@@ -2,6 +2,7 @@
     'use strict';
     var searchRequest = null, latestRequest = null, detailRequest = null;
     var searchVersion = 0, detailVersion = 0, timer = null;
+    var autoRefreshEnabled = true, searchIsAutomatic = false, latestVersion = 0, monitorError = '';
     var activeSearch = null, selectedKey = '', lastToday = '', followToday = true;
     var intervalMs = 10000, staleMinutes = 3;
 
@@ -86,6 +87,7 @@
         var version = ++searchVersion;
         if (searchRequest) searchRequest.abort();
         searchRequest = null;
+        searchIsAutomatic = !!automatic;
         $('#btnSeacrch').prop('disabled', true);
         try {
             searchRequest = request('SearchInbox', activeSearch)
@@ -95,7 +97,7 @@
                 }).fail(function (xhr, status) {
                     if (version === searchVersion && status !== 'abort') showStatus(failure(xhr, status), true);
                 }).always(function () {
-                    if (version === searchVersion) { searchRequest = null; $('#btnSeacrch').prop('disabled', false); }
+                    if (version === searchVersion) { searchRequest = null; searchIsAutomatic = false; $('#btnSeacrch').prop('disabled', false); }
                 });
         } catch (error) { $('#btnSeacrch').prop('disabled', false); showStatus(error.message, true); }
     }
@@ -135,24 +137,34 @@
         $('#inboxDataWarning').prop('hidden', !visible).attr('title', visible
             ? 'Điện văn mới nhất lúc ' + state.timeText + ', chậm ' + state.ageMinutes + ' phút so với giờ máy.' : '');
     }
+    function renderAutoRefreshStatus() {
+        var message = autoRefreshEnabled ? 'Tự động tải lại: ' + (intervalMs / 1000) + ' giây' : 'Tự động tải lại: Đã tắt';
+        if (autoRefreshEnabled && monitorError) message += ' | Chưa kiểm tra được dữ liệu mới nhất';
+        $('#inboxAutoRefreshStatus').text(message)
+            .attr('title', autoRefreshEnabled ? monitorError : 'Bật lại để tự tải danh sách và kiểm tra dữ liệu mới nhất.')
+            .css('color', autoRefreshEnabled && monitorError ? '#a66b00' : '#666');
+    }
     function refreshLatest() {
         if (latestRequest) return;
+        var version = ++latestVersion;
         function unknown(message) {
+            if (version !== latestVersion) return;
             updateInboxDataWarning(null);
-            $('#inboxAutoRefreshStatus').text('Tự động tải lại: 10 giây | Chưa kiểm tra được dữ liệu mới nhất').attr('title', message).css('color', '#a66b00');
+            monitorError = message; renderAutoRefreshStatus();
         }
         try {
             latestRequest = request('LatestInbox', {}).done(function (data) {
+                if (version !== latestVersion) return;
                 try {
                     updateInboxDataWarning(rowsFrom(data));
-                    $('#inboxAutoRefreshStatus').text('Tự động tải lại: 10 giây').attr('title', '').css('color', '#666');
+                    monitorError = ''; renderAutoRefreshStatus();
                 } catch (error) { unknown(error.message); }
             }).fail(function (xhr, status) { if (status !== 'abort') unknown(failure(xhr, status)); })
-                .always(function () { latestRequest = null; });
+                .always(function () { if (version === latestVersion) latestRequest = null; });
         } catch (error) { unknown(error.message); }
     }
     function refresh() {
-        if (document.hidden) return;
+        if (!autoRefreshEnabled || document.hidden) return;
         var current = today(new Date());
         if (followToday && current !== lastToday
             && parseDate($('#txtFromDateSearch').val()) === lastToday && parseDate($('#txtToDateSearch').val()) === lastToday) {
@@ -162,6 +174,28 @@
         lastToday = current;
         if (activeSearch) loadSearch(true);
         refreshLatest();
+    }
+    function setAutoRefresh(enabled) {
+        autoRefreshEnabled = !!enabled;
+        $('#chkInboxAutoRefresh').prop('checked', autoRefreshEnabled);
+        if (timer !== null) window.clearInterval(timer);
+        timer = null;
+        if (!autoRefreshEnabled) {
+            // Stop only automatic requests; keep manual Search and selected detail intact.
+            if (searchRequest && searchIsAutomatic) {
+                searchVersion++; searchRequest.abort(); searchRequest = null; searchIsAutomatic = false;
+                $('#btnSeacrch').prop('disabled', false);
+            }
+            latestVersion++;
+            if (latestRequest) latestRequest.abort();
+            latestRequest = null; monitorError = '';
+            updateInboxDataWarning(null);
+        }
+        renderAutoRefreshStatus();
+        if (autoRefreshEnabled) {
+            refresh();
+            timer = window.setInterval(refresh, intervalMs);
+        }
     }
     function getAddress(content) {
         var lines = String(content || '').replace(/\r\n?/g, '\n').split('\n'), addresses = [], reading = false;
@@ -201,7 +235,7 @@
     }
     function stop() {
         if (timer !== null) window.clearInterval(timer);
-        timer = null; searchVersion++; cancelDetail();
+        timer = null; autoRefreshEnabled = false; latestVersion++; searchVersion++; cancelDetail();
         if (searchRequest) searchRequest.abort();
         if (latestRequest) latestRequest.abort();
         searchRequest = null; latestRequest = null;
@@ -214,9 +248,10 @@
             if (event.keyCode === 13) { event.preventDefault(); search(); }
         });
         activeSearch = readSearch(); followToday = true;
-        refresh();
-        if (timer !== null) window.clearInterval(timer);
-        timer = window.setInterval(refresh, intervalMs);
+        $('#chkInboxAutoRefresh').on('change.inboxNew', function () {
+            setAutoRefresh($('#chkInboxAutoRefresh').prop('checked'));
+        });
+        setAutoRefresh(true);
         $(document).on('visibilitychange.inboxNew', function () { if (!document.hidden) refresh(); });
         $(window).on('beforeunload.inboxNew', stop);
     }
