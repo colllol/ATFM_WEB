@@ -743,6 +743,143 @@
 
     </div>
     <br />
+    <!-- BEGIN finished flight history -->
+    <style>
+        #tblSource th:last-child, #tblSource td:last-child { width: 64px; min-width: 64px !important; }
+        #tblSource .finished-flight-actions { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+        .finished-flight-history-button { border: 0; padding: 2px; background: transparent; color: #337ab7; font-size: 14px; line-height: 1; cursor: pointer; }
+        .finished-flight-history-button:focus { outline: 2px solid #337ab7; outline-offset: 2px; }
+        #finishedFlightHistoryBackdrop { z-index: 2200; }
+        .finished-flight-history-popup { width: min(1120px, 100%); }
+        .finished-flight-history-popup .export-popup-body { max-height: calc(100vh - 180px); overflow: auto; }
+        .finished-flight-history-table { width: 100%; min-width: 850px; margin: 10px 0 0; font-size: 12px; }
+        .finished-flight-history-table th, .finished-flight-history-table td { padding: 8px 10px !important; vertical-align: top !important; text-transform: none; }
+        .finished-flight-history-table th { white-space: nowrap; }
+        .finished-flight-history-table .finished-flight-history-detail { min-width: 340px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
+    </style>
+    <div id="finishedFlightHistoryBackdrop" class="export-popup-backdrop" role="dialog"
+        aria-modal="true" aria-hidden="true" aria-labelledby="finishedFlightHistoryTitle"
+        onclick="if (event.target === this) closeFinishedFlightHistory();">
+        <div class="export-popup finished-flight-history-popup">
+            <div class="export-popup-header">
+                <h4 id="finishedFlightHistoryTitle">Lịch sử thay đổi chuyến bay</h4>
+                <button id="finishedFlightHistoryClose" type="button" class="export-popup-close"
+                    onclick="closeFinishedFlightHistory()" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="export-popup-body">
+                <div id="finishedFlightHistoryMessage" role="status" aria-live="polite"></div>
+                <table class="table table-bordered finished-flight-history-table">
+                    <thead><tr><th>STT</th><th>Thao tác</th><th>Callsign</th><th>Ngày bay</th>
+                        <th>Người thực hiện</th><th>Thời gian</th><th>Nội dung thay đổi</th></tr></thead>
+                    <tbody id="finishedFlightHistoryBody"></tbody>
+                </table>
+            </div>
+            <div class="export-popup-footer">
+                <button type="button" class="btn btn-primary btn-sm" onclick="closeFinishedFlightHistory()">Đóng</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        var finishedFlightHistoryRequest = null;
+        var finishedFlightHistoryVersion = 0;
+        var finishedFlightHistoryOpener = null;
+        function finishedFlightHistoryEncode(value) {
+            return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character];
+            });
+        }
+        function renderFinishedFlightHistoryButton(flightId) {
+            var id = String(flightId == null ? '' : flightId);
+            if (!/^[1-9][0-9]*$/.test(id)) return '';
+            return '<button type="button" class="finished-flight-history-button" data-flight-id="' + id
+                + '" title="Xem lịch sử thay đổi" aria-label="Xem lịch sử thay đổi"'
+                + ' onclick="return showFinishedFlightHistory(this)">'
+                + '<i class="fa fa-history" aria-hidden="true"></i></button>';
+        }
+        function closeFinishedFlightHistory() {
+            finishedFlightHistoryVersion++;
+            if (finishedFlightHistoryRequest && finishedFlightHistoryRequest.abort) finishedFlightHistoryRequest.abort();
+            finishedFlightHistoryRequest = null;
+            $('#finishedFlightHistoryBackdrop').removeClass('is-open').attr('aria-hidden', 'true');
+            $(document).off('keydown.finishedFlightHistory');
+            if (finishedFlightHistoryOpener && document.documentElement.contains(finishedFlightHistoryOpener)) {
+                finishedFlightHistoryOpener.focus();
+            }
+            finishedFlightHistoryOpener = null;
+        }
+        function showFinishedFlightHistory(button) {
+            var flightId = String($(button).attr('data-flight-id') || '');
+            if (!/^[1-9][0-9]*$/.test(flightId)) return false;
+            var version = ++finishedFlightHistoryVersion;
+            if (finishedFlightHistoryRequest && finishedFlightHistoryRequest.abort) finishedFlightHistoryRequest.abort();
+            finishedFlightHistoryOpener = button;
+            var callsign = $(button).closest('tr').find('[id^="txtFLIGHTNBR"]').first().val() || '';
+            $('#finishedFlightHistoryTitle').text('Lịch sử thay đổi chuyến bay ' + callsign + ' (FLIGHT_ID: ' + flightId + ')');
+            $('#finishedFlightHistoryBody').empty();
+            $('#finishedFlightHistoryMessage').removeClass('text-danger').text('Đang tải lịch sử...');
+            $('#finishedFlightHistoryBackdrop').addClass('is-open').attr('aria-hidden', 'false');
+            document.getElementById('finishedFlightHistoryClose').focus();
+            $(document).off('keydown.finishedFlightHistory').on('keydown.finishedFlightHistory', function (event) {
+                if (event.key === 'Escape' || event.keyCode === 27) closeFinishedFlightHistory();
+            });
+            var _urlPath = "";
+            _urlPath = "api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=ListHistoryFinishedFlight";
+            finishedFlightHistoryRequest = $.ajax({
+                method: 'PUT',
+                url: urlApi.replace(/\/?$/, '/') + _urlPath,
+                contentType: 'application/json; charset=utf-8',
+                dataType: 'json',
+                data: JSON.stringify({ P_FLIGHT_ID: flightId })
+            }).done(function (data) {
+                if (version !== finishedFlightHistoryVersion) return;
+                var rows = data && data.ListValue;
+                if (!data || data.Code !== '00') {
+                    $('#finishedFlightHistoryMessage').addClass('text-danger')
+                        .text(data && data.Message || 'Không tải được lịch sử thay đổi.');
+                    return;
+                }
+                if (typeof rows === 'string') {
+                    try { rows = JSON.parse(rows); } catch (error) { rows = false; }
+                }
+                if (rows == null) rows = [];
+                if (!$.isArray(rows)) {
+                    $('#finishedFlightHistoryMessage').addClass('text-danger').text('Dữ liệu lịch sử API trả về không hợp lệ.');
+                    return;
+                }
+                var html = '';
+                var wrongFlight = false;
+                $.each(rows, function (index, row) {
+                    if (!row || (String(row.FLIGHT_ID) !== flightId && String(row.OLD_FLIGHT_ID) !== flightId)) {
+                        wrongFlight = true;
+                        return;
+                    }
+                    html += '<tr><td>' + (index + 1) + '</td><td>'
+                        + finishedFlightHistoryEncode(row.ACTION_TYPE === 'UPDATE' ? 'Cập nhật' : row.ACTION_TYPE)
+                        + '</td><td>' + finishedFlightHistoryEncode(row.CALLSIGN)
+                        + '</td><td>' + finishedFlightHistoryEncode(row.FLIGHTDATE)
+                        + '</td><td>' + finishedFlightHistoryEncode(row.ACTION_USER)
+                        + '</td><td>' + finishedFlightHistoryEncode(row.ACTION_DATE)
+                        + '</td><td class="finished-flight-history-detail">'
+                        + finishedFlightHistoryEncode(row.CHANGE_DETAIL) + '</td></tr>';
+                });
+                if (wrongFlight) {
+                    $('#finishedFlightHistoryMessage').addClass('text-danger').text('API trả lịch sử không đúng chuyến bay.');
+                    return;
+                }
+                $('#finishedFlightHistoryBody').html(html);
+                $('#finishedFlightHistoryMessage').text(rows.length
+                    ? 'Có ' + rows.length + ' lần thay đổi (mới nhất trước).'
+                    : 'Chưa có lịch sử thay đổi. Lịch sử được ghi từ khi triển khai trigger.');
+            }).fail(function (xhr, status) {
+                if (version !== finishedFlightHistoryVersion || status === 'abort') return;
+                $('#finishedFlightHistoryMessage').addClass('text-danger').text('Không tải được lịch sử thay đổi. Vui lòng kiểm tra API.');
+            }).always(function () {
+                if (version === finishedFlightHistoryVersion) finishedFlightHistoryRequest = null;
+            });
+            return false;
+        }
+    </script>
+    <!-- END finished flight history -->
     <asp:HiddenField ID="hfGridHtml" runat="server" />
     <iframe id="txtArea1" style="display: none"></iframe>
     <script src="../Scripts/CustomDynamic.js"></script>
@@ -807,8 +944,10 @@
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtETA" + a + "' data-oldValue='" + returnEmpty(b.ETA) + "'  value='" + returnEmpty(b.ETA) + "' onblur='checkIsUpdate(this)'/></td>"
                     //+ "<td><input type='text' data-control='_updateAll' data-minlenght='1' class='sInput' id='txtPERMNBR" + a + "' data-oldValue='" + b.PERMNBR + "' value='" + b.PERMNBR + "' onblur='checkIsUpdate(this)'/></td>"
                     + "<td style=\"white-space: nowrap;\">"
-                    + "<div class=\"action-buttons\">"
+                    + "<div class=\"action-buttons finished-flight-actions\">"
                     + "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + ");\"></i>"
+                    + renderFinishedFlightHistoryButton(b.FLIGHT_ID)
+                    + "</div>"
                     + "</td>"
                     + "</tr>"
 			}	
@@ -839,8 +978,10 @@
                     + "<td><input type='text' data-control='_updateAll' maxlength='6' class='sInput' id='txtETA" + a + "' data-oldValue='" + returnEmpty(b.ETA) + "'  value='" + returnEmpty(b.ETA) + "' onblur='checkIsUpdate(this)'/></td>"
                     //+ "<td><input type='text' data-control='_updateAll' data-minlenght='1' class='sInput' id='txtPERMNBR" + a + "' data-oldValue='" + b.PERMNBR + "' value='" + b.PERMNBR + "' onblur='checkIsUpdate(this)'/></td>"
                     + "<td style=\"white-space: nowrap;\">"
-                    + "<div class=\"action-buttons\">"
+                    + "<div class=\"action-buttons finished-flight-actions\">"
                     + "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + ");\"></i>"
+                    + renderFinishedFlightHistoryButton(b.FLIGHT_ID)
+                    + "</div>"
                     + "</td>"
                     + "</tr>"
 			}	
