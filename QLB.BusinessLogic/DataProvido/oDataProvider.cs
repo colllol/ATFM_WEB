@@ -8,6 +8,7 @@ using Oracle.DataAccess.Client;
 using System.Reflection;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Newtonsoft.Json.Linq;
 
 
 namespace QLB.BusinessLogic
@@ -613,14 +614,28 @@ namespace QLB.BusinessLogic
                 lis.Add(item);
             }
 
-            if (obj == null) return lis;
-
             for (int i = 0; i < lis.Count; i++)
             {
-                lis[i].Value = GetValueFromObjectDynamic(lis[i].ParameterName.ToUpper(), obj);
+                if (lis[i].Direction != ParameterDirection.Input
+                    && lis[i].Direction != ParameterDirection.InputOutput)
+                    continue;
+
+                object value = GetValueFromObjectDynamic(lis[i].ParameterName.ToUpperInvariant(), obj);
+                lis[i].Value = NormalizeApiExtensionParameterValue(value);
             }
 
             return lis;
+        }
+
+        private static object NormalizeApiExtensionParameterValue(object value)
+        {
+            // JSON scalar tokens must be unwrapped before binding to Oracle.
+            // In particular, a JValue containing null is not a CLR null.
+            JValue jsonValue = value as JValue;
+            if (jsonValue != null)
+                value = jsonValue.Value;
+
+            return value ?? DBNull.Value;
         }
 
         private ApiExtensionArgumentDefinition[] GetApiExtensionArgumentDefinitions(
