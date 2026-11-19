@@ -364,9 +364,9 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
            }
            function LoadDataBySearch() {
                var $request = $.ajax({
-                   method: "POST",
-                   url: "SearchExtension.aspx/SearchPermissions",
-                   data: JSON.stringify({ request: getObjectSearch() }),
+                   method: "PUT",
+                   url: getSearchPermissionsApiUrl(),
+                   data: JSON.stringify(getSearchPermissionsApiRequest(getObjectSearch())),
                    contentType: "application/json; charset=utf-8",
                    dataType: "json",
                    beforeSend: function () {
@@ -381,7 +381,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                        $(window).trigger('resize');
                    },
                }).done(function (response) {
-                   var data = response && response.d ? response.d : response;
+                   var data = readSearchPermissionsApiResponse(response);
                    if (!data || data.Code !== '00') {
                        unLoadingData('loadingData');
                        $('#tblSource').attr('data-total', '0');
@@ -454,6 +454,56 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                    PageSize: parseInt($('#tblSource').attr('data-pageSize'), 10) || 500,
                    PageIndex: Math.max(0, (parseInt($('#tblSource').attr('data-pageIndex'), 10) || 1) - 1)
                };
+           }
+           function getSearchPermissionsApiUrl() {
+               var _urlPath = "";
+               _urlPath = "api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=SearchPermissions";
+               return urlApi.replace(/\/?$/, '/') + _urlPath;
+           }
+           function getSearchPermissionsApiRequest(request) {
+               return {
+                   P_FLIGHTNBR: request.FlightNbr,
+                   P_FROM_AIRP: request.FromAirp,
+                   P_TO_AIRP: request.ToAirp,
+                   P_CRAFT: request.Craft,
+                   P_VIA: request.Via,
+                   P_FROM_FLIGHTDATE: request.FromFlightDate,
+                   P_TO_FLIGHTDATE: request.ToFlightDate,
+                   P_FROM_ETD: request.FromEtd,
+                   P_TO_ETD: request.ToEtd,
+                   P_FROM_ETA: request.FromEta,
+                   P_TO_ETA: request.ToEta,
+                   P_FLIGHT_TYPE: request.FlightType,
+                   P_PERMTYPE: request.PermType,
+                   P_PURPOSE: request.Purpose,
+                   P_REMARK: request.Remark,
+                   P_PAGE_SIZE: request.PageSize,
+                   P_PAGE_INDEX: request.PageIndex
+               };
+           }
+           function readSearchPermissionsApiResponse(response) {
+               var data = response && response.d ? response.d : response;
+               if (!data || data.Code !== '00') {
+                   return { Code: data && data.Code || '99',
+                       Message: data && data.Message || 'Không thể tải dữ liệu tìm kiếm.',
+                       Total: 0, Items: [] };
+               }
+               var items = data.ListValue;
+               if (typeof items === 'string') {
+                   try { items = JSON.parse(items); }
+                   catch (error) {
+                       return { Code: '99', Message: 'Dữ liệu tìm kiếm API trả về không hợp lệ.', Total: 0, Items: [] };
+                   }
+               }
+               if (items == null) items = [];
+               if (!$.isArray(items)) {
+                   return { Code: '99', Message: 'Danh sách tìm kiếm API trả về không hợp lệ.', Total: 0, Items: [] };
+               }
+               var total = items.length && items[0] ? Number(items[0].RECORD_SUM) : 0;
+               if (!isFinite(total) || total < items.length || Math.floor(total) !== total) {
+                   return { Code: '99', Message: 'Tổng số kết quả tìm kiếm API trả về không hợp lệ.', Total: 0, Items: [] };
+               }
+               return { Code: '00', Message: data.Message || 'Success', Total: total, Items: items };
            }
            function returnEmpty(val) {
                return val == null ? "" : val;
@@ -564,13 +614,13 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
                    request.PageSize = pageSize;
                    request.PageIndex = pageIndex;
                    $.ajax({
-                       method: 'POST',
-                       url: 'SearchExtension.aspx/SearchPermissions',
-                       data: JSON.stringify({ request: request }),
+                       method: 'PUT',
+                       url: getSearchPermissionsApiUrl(),
+                       data: JSON.stringify(getSearchPermissionsApiRequest(request)),
                        contentType: 'application/json; charset=utf-8',
                        dataType: 'json'
                    }).done(function (response) {
-                       var data = response && response.d ? response.d : response;
+                       var data = readSearchPermissionsApiResponse(response);
                        if (!data || data.Code !== '00') {
                            exportFinished = true;
                            alert(data && data.Message ? data.Message : 'Không thể tải dữ liệu để export.');
