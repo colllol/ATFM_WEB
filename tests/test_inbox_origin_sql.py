@@ -74,6 +74,12 @@ check(search_origin('VVTS') == [2])
 check(search_origin('') == [1, 2, 3])
 check(search_origin(None) == [1, 2, 3])
 check(search_origin('NO_MATCH') == [])
+bodies = (ROOT / 'Database/Oracle/20261119_MESSAGE_PKG_inbox_origin_bodies.sql').read_text(encoding='utf-8')
+for name, expected in names:
+    fragment = routine(bodies, name)
+    without_comments = lambda text: re.sub(r'--[^\r\n]*', '', text)
+    check(tokenize(without_comments(fragment)) == tokenize(without_comments(routine(patched_source, name))))
+    check(len(patterns[2].findall(fragment)) == expected and not patterns[0].search(fragment))
 print('PASS:', checks, 'offline predicate/guard/idempotence/source-preservation fixtures; no database changes.', flush=True)
 
 if '--oracle' in sys.argv:
