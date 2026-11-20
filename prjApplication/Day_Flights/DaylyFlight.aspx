@@ -641,6 +641,37 @@
         }
         /* END compact dayly number/status columns */
 
+        /* BEGIN wider dayly time columns */
+        #table-container #grdSource {
+            width: max(100%, 1550px) !important;
+            min-width: 1550px !important;
+        }
+
+        #grdSource col.dayly-time-column { width: 76px !important; }
+
+        #grdSource thead tr.Spec > td:nth-child(n+7):nth-child(-n+11),
+        #grdSource thead tr:last-child > th:nth-child(n+9):nth-child(-n+13),
+        #grdSource tbody > tr > td:nth-child(n+9):nth-child(-n+13) {
+            box-sizing: border-box;
+            width: 76px !important;
+            min-width: 76px !important;
+            padding-left: 3px !important;
+            padding-right: 3px !important;
+        }
+
+        #grdSource thead tr.Spec > td:nth-child(n+7):nth-child(-n+11) input[type="text"],
+        #grdSource tbody > tr > td:nth-child(n+9):nth-child(-n+13) input[type="text"] {
+            box-sizing: border-box;
+            width: 100% !important;
+            /* min-width also expands legacy inputs with inline width:55px!important. */
+            min-width: 100% !important;
+            max-width: 100% !important;
+            padding-left: 3px !important;
+            padding-right: 3px !important;
+            font-variant-numeric: tabular-nums;
+        }
+        /* END wider dayly time columns */
+
         tr {
             cursor: pointer;
             transition: all .12s ease-in-out;
@@ -1389,6 +1420,14 @@
                     <col class="dayly-actions-column" />
                     <col class="dayly-stt-column" />
                     <col class="dayly-letter-column" />
+                </colgroup>
+                <colgroup class="dayly-time-columns">
+                    <col span="5" />
+                    <col class="dayly-time-column" />
+                    <col class="dayly-time-column" />
+                    <col class="dayly-time-column" />
+                    <col class="dayly-time-column" />
+                    <col class="dayly-time-column" />
                 </colgroup>
                 <thead>
                     <tr class="Spec" data-isinsert="true">
