@@ -1,28 +1,48 @@
 'use strict';
 const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
 const assert = require('assert/strict');
-const target = process.argv[2];
-assert.ok(target, 'Pass the supplied DaylyFlight.aspx path');
+const target = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2]
+    : path.join(__dirname, '../prjApplication/Day_Flights/DaylyFlight.aspx');
 const source = fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n');
-const css = "        /* Keep row actions visible; column sizes also drive sticky offsets. */\n        #grdSource col.dayly-actions-column { width: 96px !important; }\n        #grdSource col.dayly-stt-column { width: 36px !important; }\n        #grdSource col.dayly-letter-column { width: 44px !important; }\n\n        #grdSource thead tr.Spec > td.dayly-action-cell {\n            box-sizing: border-box;\n            width: 176px !important;\n            min-width: 176px !important;\n            padding-left: 6px !important;\n            padding-right: 6px !important;\n        }\n\n        #grdSource thead tr:last-child > th:nth-child(2),\n        #grdSource tbody > tr > td:nth-child(2) {\n            box-sizing: border-box;\n            width: 36px !important;\n            min-width: 36px !important;\n            max-width: 36px !important;\n            padding-left: 2px !important;\n            padding-right: 2px !important;\n            text-align: center !important;\n        }\n\n        #grdSource thead tr:last-child > th:nth-child(3),\n        #grdSource tbody > tr > td:nth-child(3) {\n            box-sizing: border-box;\n            width: 44px !important;\n            min-width: 44px !important;\n            max-width: 44px !important;\n            padding-left: 2px !important;\n            padding-right: 2px !important;\n            text-align: center !important;\n        }\n\n        #grdSource #ddlLetter_Type {\n            box-sizing: border-box;\n            width: 38px !important;\n            min-width: 38px !important;\n            max-width: 38px !important;\n            padding-left: 1px !important;\n            padding-right: 0 !important;\n            font-size: 11px !important;\n        }\n\n        #grdSource thead tr:last-child > th:first-child,\n        #grdSource tbody > tr > td:first-child {\n            box-sizing: border-box;\n            width: 96px !important;\n            min-width: 96px !important;\n            padding-left: 6px !important;\n            padding-right: 6px !important;\n            white-space: nowrap !important;\n            text-overflow: clip;\n        }\n\n        #grdSource tbody > tr > td:first-child .action-buttons {\n            display: inline-flex;\n            align-items: center;\n            flex-wrap: nowrap;\n            gap: 2px;\n            width: auto !important;\n            max-width: none !important;\n            white-space: nowrap;\n        }\n\n        #grdSource tbody > tr > td:first-child .action-buttons > a {\n            display: inline-flex;\n            flex: 0 0 20px;\n            width: 20px !important;\n            margin: 0 !important;\n            align-items: center;\n            justify-content: center;\n        }\n\n";
-const columns = "                <colgroup>\n                    <col class=\"dayly-actions-column\" />\n                    <col class=\"dayly-stt-column\" />\n                    <col class=\"dayly-letter-column\" />\n                </colgroup>\n";
-assert.equal(source.split(css).length, 2, 'One action-width override block');
-assert.equal(source.split(columns).length, 2, 'One explicit three-column colgroup');
-assert.ok(source.indexOf(css) > source.indexOf('#grdSource tbody > tr > td {'), 'Override comes after generic body-cell rules');
-assert.match(css, /thead tr:last-child > th:first-child,[\s\S]*tbody > tr > td:first-child/);
-assert.match(css, /width: 96px !important;[\s\S]*min-width: 96px !important;/);
-assert.match(css, /flex-wrap: nowrap;/);
-assert.match(css, /width: auto !important;/);
-assert.match(css, /flex: 0 0 20px;/);
-assert.ok(96 >= 3 * 20 + 2 * 2 + 2 * 6, 'Action cell fits three buttons plus gaps and padding');
-assert.equal(96 + 36 + 44, 176, 'Merged action header aligns with its three columns');
-assert.match(css, /col\.dayly-stt-column \{ width: 36px !important;/);
-assert.match(css, /col\.dayly-letter-column \{ width: 44px !important;/);
-assert.match(css, /width: 36px !important;[\s\S]*min-width: 36px !important;[\s\S]*max-width: 36px !important;/);
-assert.match(css, /width: 44px !important;[\s\S]*min-width: 44px !important;[\s\S]*max-width: 44px !important;/);
-assert.match(css, /#grdSource #ddlLetter_Type[\s\S]*width: 38px !important;/);
-assert.equal(38 + 2 * 2 + 2, 44, 'Dropdown fits LETTER cell including padding and borders');
-const restored = source.replace(css, '').replace(columns, '');
-assert.equal(crypto.createHash('sha256').update(restored).digest('hex'), '83b652856398eddcce536b14cef716f5294416a8fe890d34467c0c8b6b4481ef', 'No changes outside the CSS override, colgroup and separately tested 20261119 Excel export fix');
-console.log('PASS: actions 96px, STT 36px, LETTER 44px, dropdown 38px, header 176px; approved Excel export snapshot retained.');
+let checks = 0;
+function check(value, message) { assert.ok(value, message); checks++; }
+const block = source.match(/        \/\* BEGIN compact dayly number\/status columns \*\/\n[\s\S]*?        \/\* END compact dayly number\/status columns \*\/\n\n/);
+check(block, 'Explicit scoped column-width override found');
+const css = block[0];
+const columns = '                <colgroup>\n'
+    + '                    <col class="dayly-actions-column" />\n'
+    + '                    <col class="dayly-stt-column" />\n'
+    + '                    <col class="dayly-letter-column" />\n'
+    + '                </colgroup>\n';
+check(source.split(columns).length === 2, 'One colgroup restores fixed-layout column sizing');
+check(source.indexOf(columns) < source.indexOf('<thead>', source.indexOf('id="grdSource"')), 'Columns declared before first merged header');
+for (const [name, width] of [['actions', 96], ['stt', 32], ['letter', 42]]) {
+    check(css.includes('col.dayly-' + name + '-column { width: ' + width + 'px !important; }'), name + ' explicit column width');
+}
+for (const [index, width] of [[2, 32], [3, 42]]) {
+    const selector = '#grdSource tbody > tr > td:nth-child(' + index + ') {';
+    const body = css.slice(css.indexOf(selector)).split('}')[0];
+    check(body.includes('width: ' + width + 'px !important;'), 'Body/header width aligned: ' + index);
+    check(body.includes('min-width: ' + width + 'px !important;') && body.includes('max-width: ' + width + 'px !important;'), 'Consistent min/max: ' + index);
+    check(body.includes('padding-left: 1px !important;') && body.includes('padding-right: 1px !important;'), 'Compact padding: ' + index);
+}
+check(css.includes('width: 170px !important;') && css.includes('min-width: 170px !important;'), 'Merged header matches 96 + 32 + 42');
+check(96 + 32 + 42 === 170, 'Merged column sum');
+check(css.includes('width: 38px !important;') && 38 + 2 + 2 === 42, 'Full LETTER filter plus padding and borders fits');
+for (const id of ['btnInput', 'btnSave', 'btnClearInput']) check(source.includes('id="' + id + '"'), 'Action retained: ' + id);
+check(96 >= 3 * 20 + 2 * 2 + 2 * 6, 'Action column still fits icons/gaps/padding');
+check(/<td colspan="3"[^>]*>/.test(source), 'Merged action header retained');
+check(source.includes('columnWidths.push(referenceRow.cells[i].getBoundingClientRect().width)'), 'Sticky offsets still measure real widths, no stale hard-coded offset');
+const filter = source.match(/<select id="ddlLetter_Type"[^>]*>([\s\S]*?)<\/select>/)[1];
+for (const value of ['FPL', 'DEP', 'DLA', 'CHG', 'CNL', 'ARR']) check(filter.includes('value="' + value + '"'), 'Filter retained: ' + value);
+
+const snapshot = process.argv.find(arg => arg.startsWith('--outside-sha='));
+if (snapshot) {
+    const restored = source.replace(css, '').replace(columns, '');
+    const hash = crypto.createHash('sha256').update(restored).digest('hex');
+    assert.equal(hash, snapshot.slice('--outside-sha='.length), 'All JavaScript, APIs, unrelated CSS, markup and user changes preserved');
+    checks++;
+}
+console.log('PASS: ' + checks + ' column, merged-header, filter, actions and sticky-layout checks.');

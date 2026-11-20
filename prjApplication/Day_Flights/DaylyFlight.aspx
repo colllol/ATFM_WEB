@@ -599,6 +599,48 @@
             box-shadow: 8px 0 10px -7px rgba(0, 44, 70, .95) !important;
         }
 
+        /* BEGIN compact dayly number/status columns */
+        #grdSource col.dayly-actions-column { width: 96px !important; }
+        #grdSource col.dayly-stt-column { width: 32px !important; }
+        #grdSource col.dayly-letter-column { width: 42px !important; }
+
+        #grdSource thead tr.Spec > td[colspan="3"] {
+            box-sizing: border-box;
+            width: 170px !important;
+            min-width: 170px !important;
+        }
+
+        #grdSource thead tr:last-child > th:nth-child(2),
+        #grdSource tbody > tr > td:nth-child(2) {
+            box-sizing: border-box;
+            width: 32px !important;
+            min-width: 32px !important;
+            max-width: 32px !important;
+            padding-left: 1px !important;
+            padding-right: 1px !important;
+        }
+
+        #grdSource thead tr:last-child > th:nth-child(3),
+        #grdSource tbody > tr > td:nth-child(3) {
+            box-sizing: border-box;
+            width: 42px !important;
+            min-width: 42px !important;
+            max-width: 42px !important;
+            padding-left: 1px !important;
+            padding-right: 1px !important;
+        }
+
+        #grdSource #ddlLetter_Type {
+            box-sizing: border-box;
+            width: 38px !important;
+            min-width: 38px !important;
+            max-width: 38px !important;
+            padding-left: 1px !important;
+            padding-right: 0 !important;
+            font-size: 11px !important;
+        }
+        /* END compact dayly number/status columns */
+
         tr {
             cursor: pointer;
             transition: all .12s ease-in-out;
@@ -1343,6 +1385,11 @@
             <div class="table-responsive">
 
             <table id="grdSource" class="table table-bordered">
+                <colgroup>
+                    <col class="dayly-actions-column" />
+                    <col class="dayly-stt-column" />
+                    <col class="dayly-letter-column" />
+                </colgroup>
                 <thead>
                     <tr class="Spec" data-isinsert="true">
                         <td colspan="3" class="headSpec dayly-action-cell">
