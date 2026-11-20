@@ -18,7 +18,7 @@ const columns = '                <colgroup>\n'
     + '                </colgroup>\n';
 check(source.split(columns).length === 2, 'One colgroup restores fixed-layout column sizing');
 check(source.indexOf(columns) < source.indexOf('<thead>', source.indexOf('id="grdSource"')), 'Columns declared before first merged header');
-for (const [name, width] of [['actions', 96], ['stt', 32], ['letter', 42]]) {
+for (const [name, width] of [['actions', 76], ['stt', 32], ['letter', 42]]) {
     check(css.includes('col.dayly-' + name + '-column { width: ' + width + 'px !important; }'), name + ' explicit column width');
 }
 for (const [index, width] of [[2, 32], [3, 42]]) {
@@ -28,11 +28,15 @@ for (const [index, width] of [[2, 32], [3, 42]]) {
     check(body.includes('min-width: ' + width + 'px !important;') && body.includes('max-width: ' + width + 'px !important;'), 'Consistent min/max: ' + index);
     check(body.includes('padding-left: 1px !important;') && body.includes('padding-right: 1px !important;'), 'Compact padding: ' + index);
 }
-check(css.includes('width: 170px !important;') && css.includes('min-width: 170px !important;'), 'Merged header matches 96 + 32 + 42');
-check(96 + 32 + 42 === 170, 'Merged column sum');
+const action = css.slice(css.indexOf('#grdSource tbody > tr > td:first-child {')).split('}')[0];
+check(action.includes('width: 76px !important;') && action.includes('min-width: 76px !important;') && action.includes('max-width: 76px !important;'), 'Header/body action width overrides old 96px');
+check(action.includes('padding-left: 3px !important;') && action.includes('padding-right: 3px !important;'), 'Narrow action padding leaves room for icons');
+check(action.includes('white-space: nowrap !important;'), 'Keep action icons on one row');
+check(css.includes('width: 150px !important;') && css.includes('min-width: 150px !important;'), 'Merged header matches 76 + 32 + 42');
+check(76 + 32 + 42 === 150, 'Merged column sum');
 check(css.includes('width: 38px !important;') && 38 + 2 + 2 === 42, 'Full LETTER filter plus padding and borders fits');
 for (const id of ['btnInput', 'btnSave', 'btnClearInput']) check(source.includes('id="' + id + '"'), 'Action retained: ' + id);
-check(96 >= 3 * 20 + 2 * 2 + 2 * 6, 'Action column still fits icons/gaps/padding');
+check(76 >= 3 * 20 + 2 * 2 + 2 * 3 + 2, 'Action column still fits three 20px icons/gaps/padding/borders');
 check(/<td colspan="3"[^>]*>/.test(source), 'Merged action header retained');
 check(source.includes('columnWidths.push(referenceRow.cells[i].getBoundingClientRect().width)'), 'Sticky offsets still measure real widths, no stale hard-coded offset');
 const filter = source.match(/<select id="ddlLetter_Type"[^>]*>([\s\S]*?)<\/select>/)[1];
@@ -43,6 +47,12 @@ if (snapshot) {
     const restored = source.replace(css, '').replace(columns, '');
     const hash = crypto.createHash('sha256').update(restored).digest('hex');
     assert.equal(hash, snapshot.slice('--outside-sha='.length), 'All JavaScript, APIs, unrelated CSS, markup and user changes preserved');
+    checks++;
+}
+const actionSnapshot = process.argv.find(arg => arg.startsWith('--action-outside-sha='));
+if (actionSnapshot) {
+    const hash = crypto.createHash('sha256').update(source.replace(css, '')).digest('hex');
+    assert.equal(hash, actionSnapshot.slice('--action-outside-sha='.length), 'Only the compact column block changed; other layout, JS and data logic preserved');
     checks++;
 }
 console.log('PASS: ' + checks + ' column, merged-header, filter, actions and sticky-layout checks.');

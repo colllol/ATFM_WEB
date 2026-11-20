@@ -600,14 +600,26 @@
         }
 
         /* BEGIN compact dayly number/status columns */
-        #grdSource col.dayly-actions-column { width: 96px !important; }
+        #grdSource col.dayly-actions-column { width: 76px !important; }
         #grdSource col.dayly-stt-column { width: 32px !important; }
         #grdSource col.dayly-letter-column { width: 42px !important; }
 
+        #grdSource thead tr:last-child > th:first-child,
+        #grdSource tbody > tr > td:first-child {
+            box-sizing: border-box;
+            width: 76px !important;
+            min-width: 76px !important;
+            max-width: 76px !important;
+            padding-left: 3px !important;
+            padding-right: 3px !important;
+            white-space: nowrap !important;
+            text-overflow: clip;
+        }
+
         #grdSource thead tr.Spec > td[colspan="3"] {
             box-sizing: border-box;
-            width: 170px !important;
-            min-width: 170px !important;
+            width: 150px !important;
+            min-width: 150px !important;
         }
 
         #grdSource thead tr:last-child > th:nth-child(2),
