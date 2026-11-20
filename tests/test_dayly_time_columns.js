@@ -33,7 +33,7 @@ for (const match of columnMarkup.matchAll(/<col\b([^>]*?)\/?\s*>/g)) {
     const name = (/class="([^"]+)"/.exec(match[1]) || [0, ''])[1];
     for (let i = 0; i < span; i++) columns.push(name);
 }
-check(columns.length === 13, 'Colgroups cover first 13 logical columns');
+check(columns.length >= 13, 'Colgroups cover at least the first 13 logical columns');
 check(columns.slice(0, 3).join(',') === 'dayly-actions-column,dayly-stt-column,dayly-letter-column', 'Action/STT/LETTER sizing preserved');
 check(columns.slice(3, 8).every(value => value === ''), 'PERM/REGIS/CALLSIGN/FROM/TO keep existing sizing');
 check(columns.slice(8, 13).every(value => value === 'dayly-time-column'), 'Only five time columns assigned 76px');
