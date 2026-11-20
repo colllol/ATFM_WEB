@@ -13,13 +13,15 @@ from db_config import get_connection_info
 ddl = (ROOT / "Database/Oracle/20261119_T_FINISHED_FLIGHT_HISTORY.sql").read_text(encoding="utf-8")
 api = (ROOT / "Database/Oracle/20261119_A_TEST_SEARCH_ListHistoryFinishedFlight.sql").read_text(encoding="utf-8")
 trigger = re.search(r"CREATE OR REPLACE TRIGGER TRG_FINISHED_FLIGHT_HISTORY\b.*?\n/\n", ddl, re.S)[0]
-assert "AFTER UPDATE ON T_FINISHED_FLIGHTS" in trigger
+assert "AFTER INSERT OR UPDATE ON T_FINISHED_FLIGHTS" in trigger
 assert "FOR EACH ROW\nDISABLE\nDECLARE" in trigger
 assert not re.search(r"\b(COMMIT|ROLLBACK|AUTONOMOUS_TRANSACTION)\b", trigger, re.I)
 assert "WHEN OTHERS" not in trigger, "Do not swallow audit errors"
 assert "UPDATE T_FINISHED_FLIGHTS" not in trigger, "No source-row recursion"
 assert "L_CHANGE_DETAIL IS NULL THEN RETURN" in trigger, "Ignore business no-op"
 assert "UPDATING('LASTUSER')" in trigger, "Do not attribute SQL/job edits to a stale LASTUSER"
+assert "IF INSERTING OR UPDATING('LASTUSER')" in trigger
+assert "L_OLD_FLIGHT_ID := :NEW.FLIGHT_ID" in trigger, "INSERT compatible with old ID NOT NULL"
 assert "ALTER TRIGGER T_FINISHED_FLIGHTS_HIS" not in ddl, "Existing disabled trigger untouched"
 assert ddl.index("AND STATUS = 'VALID'") < ddl.index("ALTER TRIGGER TRG_FINISHED_FLIGHT_HISTORY ENABLE")
 calls = re.findall(r"APPEND_CHANGE\('([^']+)',[^\n]*?:OLD\.([A-Z_]+)[^\n]*?:NEW\.([A-Z_]+)", trigger)
@@ -37,12 +39,18 @@ assert "ORDER BY H.ACTION_DATE DESC, H.HISTORY_ID DESC" in body
 logic = trigger.split("DECLARE\n", 1)[1].split("    INSERT INTO T_FINISHED_FLIGHT_HISTORY", 1)[0]
 logic = logic.replace(":OLD.", "R_OLD.").replace(":NEW.", "R_NEW.")
 logic = logic.replace("UPDATING('LASTUSER')", "P_LASTUSER_UPDATED = 1")
-logic += "\n    P_DETAIL := L_CHANGE_DETAIL;\n    P_USER := L_ACTION_USER;\nEND AUDIT_ROW;\n"
+logic = logic.replace("INSERTING", "P_INSERTING = 1")
+logic += "\n    P_DETAIL := L_CHANGE_DETAIL;\n    P_USER := L_ACTION_USER;\n    P_ACTION := L_ACTION_TYPE;\n    P_OLD_ID := L_OLD_FLIGHT_ID;\nEND AUDIT_ROW;\n"
 local_audit = """PROCEDURE AUDIT_ROW(
  R_OLD IN T_FINISHED_FLIGHTS%ROWTYPE, R_NEW IN T_FINISHED_FLIGHTS%ROWTYPE,
- P_LASTUSER_UPDATED IN NUMBER, P_DETAIL OUT CLOB, P_USER OUT VARCHAR2) IS
+ P_LASTUSER_UPDATED IN NUMBER, P_INSERTING IN NUMBER, P_DETAIL OUT CLOB,
+ P_USER OUT VARCHAR2, P_ACTION OUT VARCHAR2, P_OLD_ID OUT NUMBER) IS
 """ + logic
 assert not re.search(r"\b(INSERT\s+INTO|UPDATE\s+T_|DELETE\s+FROM|EXECUTE\s+IMMEDIATE)\b", local_audit, re.I)
+
+if "--offline" in sys.argv:
+    print("PASS: static INSERT/UPDATE trigger safety, 30 fields, transaction, actor, old ID and cursor contract checks; no connection made")
+    raise SystemExit(0)
 
 user, password, dsn = get_connection_info()
 with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout=5, retry_count=0) as connection:
@@ -59,10 +67,10 @@ with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout
         def text(value):
             return value.read() if hasattr(value, "read") else value
 
-        def audit(old_values=None, new_values=None, user_updated=True):
+        def audit(old_values=None, new_values=None, user_updated=True, inserting=False, with_context=False):
             old_values = old_values or {}
             new_values = new_values or {}
-            binds = {"lastuser_updated": 1 if user_updated else 0}
+            binds = {"lastuser_updated": 1 if user_updated else 0, "inserting": 1 if inserting else 0}
             assignments = [
                 "R0.FLIGHT_ID := 501;", "R0.FLIGHTNBR := 'HVN7203';",
                 "R0.FLIGHTDATE := DATE '2026-11-19';", "R0.ISACCEPTED := 1;",
@@ -72,6 +80,9 @@ with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout
                 assignments.append("R0." + column + " := :old_" + str(index) + ";")
                 binds["old_" + str(index)] = value
             assignments.append("R1 := R0;")
+            if inserting:
+                # Oracle :OLD fields are NULL for an INSERT.
+                assignments.extend("R0." + column + " := NULL;" for column in columns)
             if user_updated:
                 assignments.append("R1.LASTUSER := 'USER1';")
             for index, (column, value) in enumerate(new_values.items()):
@@ -79,11 +90,14 @@ with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout
                 binds["new_" + str(index)] = value
             out_detail = cursor.var(oracledb.DB_TYPE_CLOB)
             out_user = cursor.var(str, size=400)
-            binds.update(detail=out_detail, action_user=out_user)
+            out_action = cursor.var(str, size=10)
+            out_old_id = cursor.var(oracledb.DB_TYPE_NUMBER)
+            binds.update(detail=out_detail, action_user=out_user, action=out_action, old_id=out_old_id)
             cursor.execute("DECLARE R0 T_FINISHED_FLIGHTS%ROWTYPE; R1 T_FINISHED_FLIGHTS%ROWTYPE;\n"
                            + local_audit + "\nBEGIN\n" + "\n".join(assignments)
-                           + "\nAUDIT_ROW(R0, R1, :lastuser_updated, :detail, :action_user);\nEND;", binds)
-            return text(out_detail.getvalue()), out_user.getvalue()
+                           + "\nAUDIT_ROW(R0, R1, :lastuser_updated, :inserting, :detail, :action_user, :action, :old_id);\nEND;", binds)
+            result = (text(out_detail.getvalue()), out_user.getvalue())
+            return result + (out_action.getvalue(), out_old_id.getvalue()) if with_context else result
 
         count = 0
         assert audit() == (None, None)
@@ -125,6 +139,17 @@ with oracledb.connect(user=user, password=password, dsn=dsn, tcp_connect_timeout
             {"REMARK": "D" * 1000, "VIA": "E" * 500, "FPL_VIA": "F" * 500})
         assert len(result) > 4000 and "F" * 500 in result and "D" * 1000 in result
         assert result.count(" -> ") == 3
+        count += 1
+        detail, actor, action, old_id = audit(new_values={"LASTUSER": "IMPORTER", "ETD": "0800"},
+                                            user_updated=False, inserting=True, with_context=True)
+        assert detail.startswith("NEW FLIGHT\n") and "ETD: [(empty)] -> [0800]" in detail
+        assert actor == "IMPORTER" and action == "INSERT" and old_id == 501
+        count += 1
+        detail, actor, action, old_id = audit(new_values={"LASTUSER": None}, inserting=True, with_context=True)
+        assert detail.startswith("NEW FLIGHT") and actor == fallback_user and action == "INSERT" and old_id == 501
+        count += 1
+        detail, actor, action, old_id = audit(new_values={"FLIGHT_ID": 502}, with_context=True)
+        assert action == "UPDATE" and old_id == 501 and "[501] -> [502]" in detail
         count += 1
         print("PASS: local audit logic / " + str(count) + " cases; all 30 fields, nulls, dates, NLS, actors, CLOB >4000; no data changed", flush=True)
 
