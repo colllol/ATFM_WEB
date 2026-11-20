@@ -12,7 +12,7 @@ function check(value, message) { assert.ok(value, message); checks++; }
 const block = source.match(/        \/\* BEGIN balanced dayly route\/craft columns \*\/\n[\s\S]*?        \/\* END balanced dayly route\/craft columns \*\/\n\n/)[0];
 const group = source.match(/                <colgroup class="dayly-route-craft-columns">[\s\S]*?<\/colgroup>\n/)[0];
 check(source.split(block).length === 2 && source.split(group).length === 2, 'One scoped override and column group');
-for (const [name, width] of [['route', 160], ['route-fpl', 180], ['craft', 60]]) {
+for (const [name, width] of [['route', 160], ['route-fpl', 100], ['craft', 60]]) {
     check(block.includes('col.dayly-' + name + '-column { width: ' + width + 'px !important; }'), name + ' fixed column width');
     check(block.includes('min-width: ' + width + 'px !important;'), name + ' cells match column');
 }
