@@ -1,5 +1,6 @@
 -- Function doc lap: nhan T_DAY_FLIGHTS_GOINGON.ID, KHONG phai FLIGHT_ID.
--- Tra HHMM (vi du 1035/0005), NULL neu khong co FPL hop le/ket qua mo ho.
+-- Tra DDHHMM (vi du 201035/200005), NULL neu khong co FPL hop le/ket qua mo ho.
+-- DD uu tien 2 so cuoi DOF/YYMMDD; chi khi khong co DOF/ moi lay R.FLIGHTDATE.
 -- Khong UPDATE, khong sua FLIGHT_ID_CUS, khong can sua package/DLL hien co.
 -- DDL CREATE FUNCTION co implicit COMMIT: chot transaction dang mo truoc khi deploy.
 
@@ -10,13 +11,14 @@ CREATE OR REPLACE FUNCTION ATFM.FN_EOBT_FPL_BY_ID
 IS
     V_FLIGHT     T_DAY_FLIGHTS_GOINGON%ROWTYPE;
     V_LATEST_FPL DATE;
-    V_EOBT       VARCHAR2(4);
-    V_ONE_EOBT   VARCHAR2(4);
+    V_EOBT       VARCHAR2(6);
+    V_ONE_EOBT   VARCHAR2(6);
 
     FUNCTION EXTRACT_FPL_EOBT
     (
         P_TEXT VARCHAR2, P_CALLSIGN VARCHAR2,
-        P_FROM_AIRP VARCHAR2, P_TO_AIRP VARCHAR2, P_DAY DATE
+        P_FROM_AIRP VARCHAR2, P_TO_AIRP VARCHAR2,
+        P_DAY DATE, P_MESSAGE_DAY DATE
     ) RETURN VARCHAR2
     IS
         V_FPL       VARCHAR2(32767);
@@ -25,6 +27,9 @@ IS
         V_DEP_FIELD VARCHAR2(4000);
         V_ARR_FIELD VARCHAR2(4000);
         V_DOF       VARCHAR2(6);
+        V_DOF_COUNT PLS_INTEGER;
+        V_DAY_TEXT  VARCHAR2(2);
+        V_TIME      VARCHAR2(4);
     BEGIN
         IF REGEXP_COUNT(P_TEXT, '\([[:space:]]*FPL-', 1, 'i') <> 1
            OR P_TEXT IS NULL THEN RETURN NULL; END IF;
@@ -33,18 +38,38 @@ IS
         V_CALL := UPPER(TRIM(REGEXP_SUBSTR(V_FPL, '[^-]+', 1, 2)));
         V_DEP_FIELD := REGEXP_SUBSTR(V_FPL, '[^-]+', 1, 6);
         V_ARR_FIELD := REGEXP_SUBSTR(V_FPL, '[^-]+', 1, 8);
-        V_DOF := REGEXP_SUBSTR(V_FPL, 'DOF/([0-9]{6})([^0-9]|$)', 1, 1, 'i', 1);
         IF NVL(V_CALL, '#') <> UPPER(TRIM(P_CALLSIGN))
-           OR NVL(V_DOF, '#') <> TO_CHAR(P_DAY, 'YYMMDD')
            OR NOT REGEXP_LIKE(NVL(V_ARR_FIELD, '#'),
                '^[[:space:]]*' || UPPER(TRIM(P_TO_AIRP))
-               || '[0-9]{2}[0-5][0-9]([[:space:]]|$)', 'i')
+               || '[0-9]{2}[0-5][0-9]([[:space:]]|[)]|$)', 'i')
         THEN RETURN NULL; END IF;
+
+        V_DOF_COUNT := REGEXP_COUNT(V_FPL, '(^|[[:space:]-])DOF/', 1, 'i');
+        IF V_DOF_COUNT = 0 THEN
+            -- Chi thieu DOF moi duoc dung ngay cua dien van lam du phong.
+            IF P_MESSAGE_DAY IS NULL OR TRUNC(P_MESSAGE_DAY) <> TRUNC(P_DAY) THEN
+                RETURN NULL;
+            END IF;
+            V_DAY_TEXT := TO_CHAR(P_MESSAGE_DAY, 'DD');
+        ELSIF V_DOF_COUNT = 1 THEN
+            V_DOF := REGEXP_SUBSTR(V_FPL,
+                '(^|[[:space:]-])DOF/([0-9]{6})([[:space:]]|[)]|$)',
+                1, 1, 'i', 2);
+            IF NVL(V_DOF, '#') <> TO_CHAR(P_DAY, 'YYMMDD') THEN
+                RETURN NULL;
+            END IF;
+            V_DAY_TEXT := SUBSTR(V_DOF, 5, 2);
+        ELSE
+            RETURN NULL;
+        END IF;
+
         -- Chi field 13 cung cap EOBT, khong lay EET o san bay den.
-        RETURN REGEXP_SUBSTR(V_DEP_FIELD,
+        V_TIME := REGEXP_SUBSTR(V_DEP_FIELD,
             '^[[:space:]]*' || UPPER(TRIM(P_FROM_AIRP))
             || '(([01][0-9]|2[0-3])[0-5][0-9])[[:space:]]*$',
             1, 1, 'i', 1);
+        IF V_TIME IS NULL THEN RETURN NULL; END IF;
+        RETURN V_DAY_TEXT || V_TIME;
     END EXTRACT_FPL_EOBT;
 BEGIN
     IF P_ID IS NULL OR P_ID <= 0 THEN RETURN NULL; END IF;
@@ -63,7 +88,7 @@ BEGIN
     -- FLIGHTNBR dien van ICAO luu dang viet hoa; tra truc tiep de dung index.
     FOR R IN
     (
-        SELECT DISTINCT R.LETTERNBR_PK, R.TEXT
+        SELECT DISTINCT R.LETTERNBR_PK, R.TEXT, R.FLIGHTDATE
         FROM T_REALPLAN_LETTER R
         WHERE UPPER(TRIM(R.LETTER_TYPE)) = 'FPL'
           AND R.FLIGHTNBR = UPPER(TRIM(V_FLIGHT.FLIGHTNBR))
@@ -117,7 +142,8 @@ BEGIN
         END IF;
 
         V_ONE_EOBT := EXTRACT_FPL_EOBT(R.TEXT, V_FLIGHT.FLIGHTNBR,
-                         V_FLIGHT.FROM_AIRP, V_FLIGHT.TO_AIRP, V_FLIGHT.FLIGHTDATE);
+                         V_FLIGHT.FROM_AIRP, V_FLIGHT.TO_AIRP,
+                         V_FLIGHT.FLIGHTDATE, R.FLIGHTDATE);
         -- Khong fallback sang FPL cu neu FPL moi nhat hong/khac DOF.
         IF V_ONE_EOBT IS NULL THEN RETURN NULL; END IF;
         IF V_EOBT IS NOT NULL AND V_EOBT <> V_ONE_EOBT THEN
