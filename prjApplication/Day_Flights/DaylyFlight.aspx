@@ -659,16 +659,16 @@
             min-width: 1550px !important;
         }
 
-        #grdSource col.dayly-time-column { width: 76px !important; }
+        #grdSource col.dayly-time-column { width: 64px !important; }
 
         #grdSource thead tr.Spec > td:nth-child(n+7):nth-child(-n+11),
         #grdSource thead tr:last-child > th:nth-child(n+9):nth-child(-n+13),
         #grdSource tbody > tr > td:nth-child(n+9):nth-child(-n+13) {
             box-sizing: border-box;
-            width: 76px !important;
-            min-width: 76px !important;
-            padding-left: 3px !important;
-            padding-right: 3px !important;
+            width: 64px !important;
+            min-width: 64px !important;
+            padding-left: 2px !important;
+            padding-right: 2px !important;
         }
 
         #grdSource thead tr.Spec > td:nth-child(n+7):nth-child(-n+11) input[type="text"],
@@ -678,8 +678,8 @@
             /* min-width also expands legacy inputs with inline width:55px!important. */
             min-width: 100% !important;
             max-width: 100% !important;
-            padding-left: 3px !important;
-            padding-right: 3px !important;
+            padding-left: 2px !important;
+            padding-right: 2px !important;
             font-variant-numeric: tabular-nums;
         }
         /* END wider dayly time columns */
@@ -690,7 +690,7 @@
             min-width: 1700px !important;
         }
 
-        #grdSource col.dayly-route-column { width: 160px !important; }
+        #grdSource col.dayly-route-column { width: 220px !important; }
         #grdSource col.dayly-route-fpl-column { width: 100px !important; }
         #grdSource col.dayly-craft-column { width: 60px !important; }
 
@@ -705,8 +705,8 @@
         #grdSource thead tr.Spec > td:nth-child(12),
         #grdSource thead tr:last-child > th:nth-child(14),
         #grdSource tbody > tr > td:nth-child(14) {
-            width: 160px !important;
-            min-width: 160px !important;
+            width: 220px !important;
+            min-width: 220px !important;
         }
 
         #grdSource thead tr.Spec > td:nth-child(13),

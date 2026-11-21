@@ -12,7 +12,7 @@ function check(value, message) { assert.ok(value, message); checks++; }
 const block = source.match(/        \/\* BEGIN balanced dayly route\/craft columns \*\/\n[\s\S]*?        \/\* END balanced dayly route\/craft columns \*\/\n\n/)[0];
 const group = source.match(/                <colgroup class="dayly-route-craft-columns">[\s\S]*?<\/colgroup>\n/)[0];
 check(source.split(block).length === 2 && source.split(group).length === 2, 'One scoped override and column group');
-for (const [name, width] of [['route', 160], ['route-fpl', 100], ['craft', 60]]) {
+for (const [name, width] of [['route', 220], ['route-fpl', 100], ['craft', 60]]) {
     check(block.includes('col.dayly-' + name + '-column { width: ' + width + 'px !important; }'), name + ' fixed column width');
     check(block.includes('min-width: ' + width + 'px !important;'), name + ' cells match column');
 }
@@ -30,6 +30,7 @@ check(inputs.includes('width: 100% !important;') && inputs.includes('min-width: 
     && inputs.includes('max-width: 100% !important;'), 'Legacy inline-width inputs fit their new cells');
 check(inputs.includes('box-sizing: border-box;') && inputs.includes('padding-left: 2px !important;'), 'Input border/padding included');
 check(60 - 2 * (2 * 2 + 2) >= 4 * 9, 'Compact craft column has room for four-character codes');
+check(5 * 64 + 220 === 5 * 76 + 160, 'All 60px freed from five time columns is assigned to ROUTE');
 
 const table = source.slice(source.indexOf('<table id="grdSource"'));
 const columns = [];
