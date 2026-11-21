@@ -690,7 +690,7 @@
             min-width: 1700px !important;
         }
 
-        #grdSource col.dayly-route-column { width: 150px !important; }
+        #grdSource col.dayly-route-column { width: 100px !important; }
         #grdSource col.dayly-route-fpl-column { width: 100px !important; }
         #grdSource col.dayly-craft-column { width: 60px !important; }
 
@@ -705,8 +705,8 @@
         #grdSource thead tr.Spec > td:nth-child(12),
         #grdSource thead tr:last-child > th:nth-child(14),
         #grdSource tbody > tr > td:nth-child(14) {
-            width: 150px !important;
-            min-width: 150px !important;
+            width: 100px !important;
+            min-width: 100px !important;
         }
 
         #grdSource thead tr.Spec > td:nth-child(13),
