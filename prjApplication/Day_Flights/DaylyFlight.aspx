@@ -3410,50 +3410,88 @@
             else { $(id).closest('tr').attr('data-isUpdate', 'false'); $(id).closest('tr').removeClass('success'); }
         }
 		
-		function setFinishFlightButtonState(isFinished) {
-            var $finishButton = $('#btnFinishFlight');
-            var disabled = isFinished === true;
+        var daylyMoveFlightBusy = false;
+        var daylyMoveFlightContext = 0;
+        var daylyMovedRowIds = {};
 
-            $finishButton
-                .prop('disabled', disabled)
-                .attr('aria-disabled', disabled ? 'true' : 'false')
-                .attr('title', disabled
-                    ? 'Flight has already been moved to Finished.'
-                    : 'Move Finished');
+        function daylyPositiveRowId(value) {
+            var id = $.trim(String(value == null ? '' : value));
+            return /^[1-9]\d*$/.test(id) ? id : '';
         }
 
-		function fnFinishFlight()
-		{
-			if ($('#btnFinishFlight').prop('disabled')) return;
+        function daylyFindGoingOnRow(rows, rowId) {
+            rowId = daylyPositiveRowId(rowId);
+            if (!rowId || !Array.isArray(rows)) return null;
+            var selected = null;
+            for (var i = 0; i < rows.length; i++) {
+                if (rows[i] && daylyPositiveRowId(rows[i].ID) === rowId) {
+                    if (selected) return null;
+                    selected = rows[i];
+                }
+            }
+            return selected;
+        }
 
-			//var _F = $('#txt_FID').val(ax.attr('data-id'));
-            //var url = urlApi + '/api/DayFlights/GetPerm_GoingOnBy?ID=' + ax.attr('data-id');
-			var ax = $('#txt_FID').val();
-			//alert(ax);
-			
-			
-			
-			
-			var cf = confirm('Do you want move finished ?');
-             if (cf) {                 
-                 var url = urlApi + "api/ApiExtension/ExcuteReturnInt?packageName=A_TEST_SEARCH&storeName=MOVEFINISH_GOINGON";
-                 
-                $.ajax({
-                    async: false,
-                    method: "PUT",
-                    url: url,
-                    data: JSON.stringify({ P_ID: ax, P_USER: '<%= _user.UserName%>'}),
-                }).always(function (data) {
-                if (data.ListValue == null || data.ListValue == -1) {
-                    alert('Update error!');
-                } else alert('Update success!');
-				})
-           }
-		}
-		
-			
-			
-			
+        function setFinishFlightButtonState(isFinished) {
+            var $finishButton = $('#btnFinishFlight');
+            var rowId = daylyPositiveRowId($finishButton.attr('data-source-row-id'));
+            var moved = isFinished === true || daylyMovedRowIds[rowId] === true;
+            var disabled = daylyMoveFlightBusy || !rowId || moved;
+
+            $finishButton
+                .attr('data-is-moved', moved ? '1' : '0')
+                .prop('disabled', disabled)
+                .attr('aria-disabled', disabled ? 'true' : 'false')
+                .attr('title', daylyMoveFlightBusy ? 'Move request is running.'
+                    : !rowId ? 'Flight data is not ready.'
+                    : moved ? 'Flight has already been moved.' : 'Move selected flight');
+        }
+
+        function fnFinishFlight() {
+            var $button = $('#btnFinishFlight');
+            if (daylyMoveFlightBusy || $button.prop('disabled')) return;
+            var rowId = daylyPositiveRowId($button.attr('data-source-row-id'));
+            if (!rowId) {
+                alert('Không xác định được ID dòng chuyến bay. Hãy mở lại popup từ danh sách.');
+                return;
+            }
+            var storedType = $button.attr('data-letter-type') || '';
+            var loadedDisplayType = $button.attr('data-display-letter-type') || storedType;
+            var selectedType = $.trim($('#ddlSelectPop').val() || '').toUpperCase();
+            if (selectedType !== loadedDisplayType) {
+                alert('LETTER trong popup khác trạng thái đã lưu. Hãy mở lại popup; Move chỉ dùng dữ liệu đã lưu.');
+                return;
+            }
+            if (!confirm(storedType === 'CNL' ? 'Move selected canceled flight?' : 'Move selected finished flight?')) return;
+
+            daylyMoveFlightBusy = true;
+            setFinishFlightButtonState(false);
+            $.ajax({
+                method: "PUT",
+                url: urlApi + "api/ApiExtension/ExcuteReturnInt?packageName=A_TEST_SEARCH&storeName=MOVEFINISH_GOINGON_BY_ID",
+                contentType: "application/json; charset=utf-8",
+                dataType: "json",
+                data: JSON.stringify({ P_ID: rowId, P_USER: '<%= _user.UserName%>' })
+            }).done(function (data) {
+                if (data && (data.ListValue === 1 || data.ListValue === '1')) {
+                    daylyMovedRowIds[rowId] = true;
+                    alert('Update success! (ID=' + rowId + ')');
+                } else {
+                    console.error('[MOVEFINISH_GOINGON_BY_ID]', data);
+                    alert('Update error! ' + (data && data.Message ? data.Message : 'ID=' + rowId));
+                }
+            }).fail(function (xhr) {
+                console.error('[MOVEFINISH_GOINGON_BY_ID] HTTP error', xhr.status);
+                alert('Update error! HTTP ' + xhr.status);
+            }).always(function () {
+                daylyMoveFlightBusy = false;
+                setFinishFlightButtonState($button.attr('data-is-moved') === '1');
+            });
+        }
+
+
+
+
         function btnUpdate() {
             var $lis = $('tr[data-isInsert="true"]');
             if ($lis.length == 0) { alert('No Insert.'); return; };
@@ -3539,6 +3577,9 @@
         }
 
         function btnClearInput() {
+            daylyMoveFlightContext++;
+            $('#btnFinishFlight').removeAttr('data-source-row-id data-letter-type data-display-letter-type').attr('data-is-moved', '0');
+            setFinishFlightButtonState(false);
             dayFlightInsertContextVersion++;
             var _date = $('#ddlDateFlight option:selected').text() == '' ? new Date().format('dd-MM-yyyy') : $('#ddlDateFlight option:selected').text().replace(/\//gi, '-').replace(/^(\d{2})\-(\d{2})\-(\d{4})$/, '$1/$2/$3').replace('/','-').replace('/','-');
                 $('#txt_popPERMNBR').val('');
@@ -3565,7 +3606,6 @@
                 $('#txt_popVALID').val('24');
                 $('#txt_popREMARK').val('');
                 $('#txt_FID').val('0');
-                setFinishFlightButtonState(false);
             
                 $('#ddlSelectPop').prop('selectedIndex', 0);
                 lbidBnr.innerText = '';
@@ -4078,121 +4118,131 @@
         }
 
         function viewPopupInfoExtensionInsert(ele) {
-            
+
             var ax = $(ele);
-            var _fid=0;
+            var $sourceRow = ax.closest('tr');
+            var sourceRowId = daylyPositiveRowId(ax.attr('data-source-row-id') || $sourceRow.attr('data-id'));
+            var sourceFlightId = daylyPositiveRowId($sourceRow.attr('data-flight-id') || ax.attr('data-id'));
+            var _fid = 0;
             ax.addClass('active');
             GetArgWithPostBack(ax.attr('data-id') + phanCach + ax.attr('data-timeM')
-    + phanCach + ax.attr('data-CallSign') + phanCachArg + 'viewPopupInfoExtensionInsert',
-    'viewPopupInfoExtensionInsert');
-            
+                + phanCach + ax.attr('data-CallSign') + phanCachArg + 'viewPopupInfoExtensionInsert',
+                'viewPopupInfoExtensionInsert');
+
             btnClearInput();
-             
+            var popupContext = daylyMoveFlightContext;
+
             if (ax.attr('data-id') == '0') {
-                document.getElementById('btnUpdateInfoChange').style.display="none";
-                document.getElementById('btnSaveInfoChange').style.display="";
-                document.getElementById('txt_popATD').disabled=true;
-                document.getElementById('txt_popATA').disabled=true;
+                document.getElementById('btnUpdateInfoChange').style.display = "none";
+                document.getElementById('btnSaveInfoChange').style.display = "";
+                document.getElementById('txt_popATD').disabled = true;
+                document.getElementById('txt_popATA').disabled = true;
                 //document.getElementById('txt_popPERMDATE').disabled=true;
-                
+
                 //document.getElementById('txt_popPERMNBR').disabled=false;
-                 document.getElementById('txt_popCRAFT_T').disabled=false;
-                
+                document.getElementById('txt_popCRAFT_T').disabled = false;
+
             }
-            else
-            {
-                document.getElementById('btnSaveInfoChange').style.display="none";
+            else {
+                $('#btnUpdateInfoChange').prop('disabled', true);
+                if (!sourceRowId || !sourceFlightId) {
+                    alert('Không xác định được ID dòng chuyến bay. Hãy tải lại danh sách.');
+                    return;
+                }
+                document.getElementById('btnSaveInfoChange').style.display = "none";
                 document.getElementById('btnUpdateInfoChange').style.display = "";
-                document.getElementById('txt_popATD').disabled=false;
-                document.getElementById('txt_popATA').disabled=false;
+                document.getElementById('txt_popATD').disabled = false;
+                document.getElementById('txt_popATA').disabled = false;
 
                 //document.getElementById('txt_popPERMNBR').disabled=true;
-                document.getElementById('txt_popCRAFT_T').disabled=true;
+                document.getElementById('txt_popCRAFT_T').disabled = true;
 
-		$('#txt_FID').val(ax.attr('data-id'));
-            console.log(ax.attr('data-id'));
-            var url = urlApi + 'api/DayFlights/GetPerm_GoingOnBy?ID=' + ax.attr('data-id');
-            
-            $.ajax({
-                method: "GET",
-                url: url,
-            }).always(function (data) {                
-                if (data.ListValue == null) return;
-                var letterType = $.trim(data.ListValue[0]['LETTER_TYPE'] || '').toUpperCase();
-                var $letterSelect = $('#ddlSelectPop');
-                var hasLetterOption = $letterSelect.find('option').filter(function () {
-                    return String(this.value).toUpperCase() === letterType;
-                }).length > 0;
+                $('#txt_FID').val(sourceFlightId);
+                var url = urlApi + 'api/DayFlights/GetPerm_GoingOnBy?ID=' + encodeURIComponent(sourceFlightId);
 
-                $letterSelect.val(hasLetterOption ? letterType : '--');
-                setFinishFlightButtonState(
-                    $.trim(String(data.ListValue[0]['MOVEFINISH'] || '0')) === '1'
-                );
-                $('#txt_popPERMNBR').val(data.ListValue[0]['PERMNBR']);
-                $('#txt_popREGIS').val(data.ListValue[0]['REGISTRATION']);
-                $('#txt_popCAllSIGN').val(data.ListValue[0]['FLIGHTNBR']);
-                $('#txt_popFROM').val(data.ListValue[0]['FROM_AIRP']);
-                $('#txt_popTO').val(data.ListValue[0]['TO_AIRP']);
+                $.ajax({
+                    method: "GET",
+                    url: url,
+                    dataType: "json"
+                }).done(function (data) {
+                    if (popupContext !== daylyMoveFlightContext) return;
+                    var flight = daylyFindGoingOnRow(data && data.ListValue, sourceRowId);
+                    if (!flight || daylyPositiveRowId(flight.FLIGHT_ID) !== sourceFlightId) {
+                        alert('Không tìm thấy đúng ID dòng chuyến bay trong dữ liệu trả về. Hãy tải lại danh sách.');
+                        return;
+                    }
+                    var letterType = $.trim(flight['LETTER_TYPE'] || '').toUpperCase();
+                    var $letterSelect = $('#ddlSelectPop');
+                    var hasLetterOption = $letterSelect.find('option').filter(function () {
+                        return String(this.value).toUpperCase() === letterType;
+                    }).length > 0;
 
-                lbidBnr.innerText = data.ListValue[0]['FLIGHTNBR'];
+                    $letterSelect.val(hasLetterOption ? letterType : '--');
+                    $('#txt_popPERMNBR').val(flight['PERMNBR']);
+                    $('#txt_popREGIS').val(flight['REGISTRATION']);
+                    $('#txt_popCAllSIGN').val(flight['FLIGHTNBR']);
+                    $('#txt_popFROM').val(flight['FROM_AIRP']);
+                    $('#txt_popTO').val(flight['TO_AIRP']);
 
-                if(data.ListValue[0]['ETD'].length>0)
-                {
-                    $('#txt_popETD').val(new Date(data.ListValue[0]['FLIGHTDATE']).format('dd') + data.ListValue[0]['ETD']);
-                }
-                else
-                {
-                    $('#txt_popETD').val('');
-                }
-                
-                $('#txt_popEOBT').val(data.ListValue[0]['EOBTDATE']);
+                    lbidBnr.innerText = flight['FLIGHTNBR'];
 
-                
-                if(data.ListValue[0]['ETA']!=null)
-                {
-                   
-                     if(data.ListValue[0]['ETA'].length >=5)
-                     {
-                         
-                         var _date = new Date(data.ListValue[0]['FLIGHTDATE']);
-                          $('#txt_popETA').val((_date.getDate()+1).format('dd') + data.ListValue[0]['ETA']);
-                     }
-                    else
-                     {
-                          $('#txt_popETA').val(new Date(data.ListValue[0]['FLIGHTDATE']).format('dd') + data.ListValue[0]['ETA']);
-                     }
-                    
-                    
-                }
-                else
-                {
-                    $('#txt_popETA').val(data.ListValue[0]['ETA']);
-                }
-                
-                $('#txt_popPERMDATE').val(new Date(data.ListValue[0]['FLIGHTDATE']).format('dd-mm-yyyy'));
-                $('#txt_popOPER').val(data.ListValue[0]['OPER_ID']);
+                    if (flight['ETD'].length > 0) {
+                        $('#txt_popETD').val(new Date(flight['FLIGHTDATE']).format('dd') + flight['ETD']);
+                    }
+                    else {
+                        $('#txt_popETD').val('');
+                    }
 
-                $('#txt_popATD').val(data.ListValue[0]['ATD']);
-                $('#txt_popATA').val(data.ListValue[0]['ATA']);
-                $('#txt_popROUTE').val(data.ListValue[0]['VIA']);
-                $('#txt_popROUTE_FPL').val(data.ListValue[0]['ROUTE_TT']);
-                $('#txt_popCRAFT_T').val(data.ListValue[0]['MA']);
-                $('#txt_popCRAFT_P').val(data.ListValue[0]['CRAFT_TYPE']);
+                    $('#txt_popEOBT').val(flight['EOBTDATE']);
 
-                $('#txt_popPERMTYPE').val(data.ListValue[0]['PERMTYPE']);
-                $('#txt_popFLIGHTTYPE').val(data.ListValue[0]['FLIGHT_TYPE']);
-                $('#txt_popPUR').val(data.ListValue[0]['PURPOSE']);
-                $('#txt_popVALID').val(data.ListValue[0]['VALIDHOURS']);
-                $('#txt_popREMARK').val(data.ListValue[0]['REMARK']);
-                
-               
-            });
+
+                    if (flight['ETA'] != null) {
+
+                        if (flight['ETA'].length >= 5) {
+
+                            var _date = new Date(flight['FLIGHTDATE']);
+                            $('#txt_popETA').val((_date.getDate() + 1).format('dd') + flight['ETA']);
+                        }
+                        else {
+                            $('#txt_popETA').val(new Date(flight['FLIGHTDATE']).format('dd') + flight['ETA']);
+                        }
+
+
+                    }
+                    else {
+                        $('#txt_popETA').val(flight['ETA']);
+                    }
+
+                    $('#txt_popPERMDATE').val(new Date(flight['FLIGHTDATE']).format('dd-mm-yyyy'));
+                    $('#txt_popOPER').val(flight['OPER_ID']);
+
+                    $('#txt_popATD').val(flight['ATD']);
+                    $('#txt_popATA').val(flight['ATA']);
+                    $('#txt_popROUTE').val(flight['VIA']);
+                    $('#txt_popROUTE_FPL').val(flight['ROUTE_TT']);
+                    $('#txt_popCRAFT_T').val(flight['MA']);
+                    $('#txt_popCRAFT_P').val(flight['CRAFT_TYPE']);
+
+                    $('#txt_popPERMTYPE').val(flight['PERMTYPE']);
+                    $('#txt_popFLIGHTTYPE').val(flight['FLIGHT_TYPE']);
+                    $('#txt_popPUR').val(flight['PURPOSE']);
+                    $('#txt_popVALID').val(flight['VALIDHOURS']);
+                    $('#txt_popREMARK').val(flight['REMARK']);
+                    $('#btnFinishFlight').attr('data-source-row-id', sourceRowId)
+                        .attr('data-letter-type', letterType).attr('data-display-letter-type', hasLetterOption ? letterType : '--');
+                    setFinishFlightButtonState($.trim(String(flight.MOVEFINISH || '0')) === '1');
+                    $('#btnUpdateInfoChange').prop('disabled', false);
+                }).fail(function (xhr) {
+                    if (popupContext !== daylyMoveFlightContext) return;
+                    console.error('[GetPerm_GoingOnBy] HTTP error', xhr.status);
+                    alert('Không tải được dữ liệu chuyến bay. HTTP ' + xhr.status);
+                });
             }
-           
-            
+
+
 
         }
-        
+
         function btnUpdateStatusLetter(id) {
             if ($('#ddlSelectPop').val() == '--') return;
             var url = urlApi + "api/ApiExtension/ExcuteReturnInt?packageName=A_TEST_SEARCH&storeName=updateFlightBy_LetterType";

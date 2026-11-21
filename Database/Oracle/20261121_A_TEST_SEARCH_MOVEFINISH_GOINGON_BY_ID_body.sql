@@ -1,0 +1,140 @@
+-- Them procedure nay vao PACKAGE BODY ATFM.A_TEST_SEARCH.
+-- Them declaration trong file ..._BY_ID_declaration.sql vao specification truoc.
+-- Khong chay rieng file nay nhu mot standalone CREATE PROCEDURE.
+-- P_ID la T_DAY_FLIGHTS_GOINGON.ID. Khong doi y nghia API MOVEFINISH_GOINGON cu.
+-- Chi chuyen/cap nhat dung dong ID duoc chon, ke ca khi FLIGHT_ID bi trung.
+-- Dich kiem tra trung theo FLIGHT_ID + FLIGHTDATE + FLIGHTNBR + FROM/TO.
+-- Khong xoa hoac ghi de du lieu da chuyen tu truoc.
+
+PROCEDURE MOVEFINISH_GOINGON_BY_ID
+(
+    P_ID   NUMBER,
+    P_USER VARCHAR2,
+    P_OUT  OUT NUMBER
+)
+IS
+    V_SOURCE      T_DAY_FLIGHTS_GOINGON%ROWTYPE;
+    V_LETTER_TYPE T_DAY_FLIGHTS_GOINGON.LETTER_TYPE%TYPE;
+    PCOUNT        NUMBER;
+    V_STEP        VARCHAR2(30) := 'READ_SOURCE';
+    V_ERROR_CODE  NUMBER;
+    V_ERROR_TEXT  VARCHAR2(200 CHAR);
+BEGIN
+    P_OUT := -1;
+    IF P_ID IS NULL OR P_ID <= 0 THEN
+        RETURN;
+    END IF;
+
+    SAVEPOINT MOVEFINISH_BY_ID_BEGIN;
+
+    SELECT G.*
+      INTO V_SOURCE
+      FROM T_DAY_FLIGHTS_GOINGON G
+     WHERE G.ID = P_ID
+       FOR UPDATE;
+
+    IF V_SOURCE.FLIGHT_ID IS NULL THEN
+        RAISE_APPLICATION_ERROR(-20045, 'Dong nguon khong co FLIGHT_ID. ID=' || P_ID);
+    END IF;
+
+    V_LETTER_TYPE := UPPER(TRIM(V_SOURCE.LETTER_TYPE));
+    IF V_LETTER_TYPE = 'CNL' THEN
+        V_STEP := 'CHECK_CANCELED';
+        SELECT COUNT(*)
+          INTO PCOUNT
+          FROM T_CANCELED_FLIGHTS F
+         WHERE F.FLIGHT_ID = V_SOURCE.FLIGHT_ID
+           AND (F.FLIGHTDATE = V_SOURCE.FLIGHTDATE
+                OR (F.FLIGHTDATE IS NULL AND V_SOURCE.FLIGHTDATE IS NULL))
+           AND F.FLIGHTNBR = V_SOURCE.FLIGHTNBR
+           AND F.FROM_AIRP = V_SOURCE.FROM_AIRP
+           AND F.TO_AIRP = V_SOURCE.TO_AIRP;
+
+        IF PCOUNT = 0 THEN
+            V_STEP := 'INSERT_CANCELED';
+            INSERT INTO T_CANCELED_FLIGHTS
+            (
+                FLIGHT_ID, FLIGHT_PK, PERM_ID, PERMNBR, OPER_ID,
+                PERMTYPE, FLIGHT_TYPE, PURPOSE, CRAFT_ID, MTOW,
+                VALIDHOURS, DATE_OLD, FLIGHTDATE, FLIGHTNBR,
+                REGISTRATION, FROM_AIRP, TO_AIRP, ETD, ETA,
+                ATD, ATA, VIA, CRAFT_TYPE, REMARK, STT
+            )
+            SELECT
+                G.FLIGHT_ID, G.FLIGHT_PK, G.PERM_ID, G.PERMNBR, G.OPER_ID,
+                G.PERMTYPE, G.FLIGHT_TYPE, G.PURPOSE, G.CRAFT_ID, G.MTOW,
+                G.VALIDHOURS, G.DATE_OLD, G.FLIGHTDATE, G.FLIGHTNBR,
+                G.REGISTRATION, G.FROM_AIRP, G.TO_AIRP, G.ETD, G.ETA,
+                G.ATD, G.ATA, G.VIA, G.CRAFT_TYPE, G.REMARK, 1
+            FROM T_DAY_FLIGHTS_GOINGON G
+            WHERE G.ID = P_ID;
+        END IF;
+    ELSE
+        V_STEP := 'CHECK_FINISHED';
+        SELECT COUNT(*)
+          INTO PCOUNT
+          FROM T_FINISHED_FLIGHTS F
+         WHERE F.FLIGHT_ID = V_SOURCE.FLIGHT_ID
+           AND (F.FLIGHTDATE = V_SOURCE.FLIGHTDATE
+                OR (F.FLIGHTDATE IS NULL AND V_SOURCE.FLIGHTDATE IS NULL))
+           AND F.FLIGHTNBR = V_SOURCE.FLIGHTNBR
+           AND F.FROM_AIRP = V_SOURCE.FROM_AIRP
+           AND F.TO_AIRP = V_SOURCE.TO_AIRP;
+
+        IF PCOUNT = 0 THEN
+            V_STEP := 'INSERT_FINISHED';
+            INSERT INTO T_FINISHED_FLIGHTS
+            (
+                FLIGHT_ID, FLIGHT_PK, PERM_ID, PERMNBR, OPER_ID,
+                PERMTYPE, FLIGHT_TYPE, PURPOSE, CRAFT_ID, MTOW,
+                VALIDHOURS, DATE_OLD, FLIGHTDATE, FLIGHTNBR,
+                REGISTRATION, FROM_AIRP, TO_AIRP, ETD, ETA,
+                ATD, ATA, VIA, FPL_VIA, CRAFT_TYPE, REMARK,
+                REAL_CRAFT_TYPE, ISMESSAGEBIND
+            )
+            SELECT
+                G.FLIGHT_ID, G.FLIGHT_PK, G.PERM_ID, G.PERMNBR, G.OPER_ID,
+                G.PERMTYPE, G.FLIGHT_TYPE, G.PURPOSE, G.CRAFT_ID, G.MTOW,
+                G.VALIDHOURS, G.DATE_OLD, G.FLIGHTDATE, G.FLIGHTNBR,
+                G.REGISTRATION, G.FROM_AIRP, G.TO_AIRP,
+                ATFM.DAY_WORKING.ADD_DAY_TO_TIME(G.FLIGHTDATE, G.ETD),
+                ATFM.DAY_WORKING.ADD_DAY_TO_TIME(G.FLIGHTDATE, G.ETA),
+                G.ATD, G.ATA,
+                ATFM.DAY_WORKING.ROUTE_NAME(G.FROM_AIRP, G.TO_AIRP),
+                G.ROUTE_TT, G.CRAFT_TYPE, G.REMARK, C.MA, G.ISMESSAGEBIND
+            FROM T_DAY_FLIGHTS_GOINGON G
+            LEFT JOIN M_CRAFT_TYPE C ON G.CRAFT_ID = C.CRAFT_ID
+            WHERE G.ID = P_ID;
+        END IF;
+    END IF;
+
+    IF PCOUNT = 0 AND SQL%ROWCOUNT <> 1 THEN
+        RAISE_APPLICATION_ERROR(-20046, 'Khong ghi duoc dung 1 dong dich. ID=' || P_ID);
+    END IF;
+
+    V_STEP := 'UPDATE_SOURCE';
+    UPDATE T_DAY_FLIGHTS_GOINGON
+       SET MOVEFINISH = 1, LASTUSER = P_USER
+     WHERE ID = P_ID;
+
+    IF SQL%ROWCOUNT <> 1 THEN
+        RAISE_APPLICATION_ERROR(-20047, 'Khong cap nhat duoc dung 1 dong nguon. ID=' || P_ID);
+    END IF;
+
+    COMMIT;
+    P_OUT := 1;
+EXCEPTION
+    WHEN OTHERS THEN
+        V_ERROR_CODE := SQLCODE;
+        V_ERROR_TEXT := SUBSTR('ID=' || P_ID || '; FLIGHT_ID=' || V_SOURCE.FLIGHT_ID
+                              || '; STEP=' || V_STEP || '; ' || SQLERRM, 1, 200);
+        ROLLBACK TO MOVEFINISH_BY_ID_BEGIN;
+        P_OUT := -1;
+        BEGIN
+            PROCESS_PKG.ADD_ERROR_LOG(
+                'A_TEST_SEARCH.MOVEFINISH_GOINGON_BY_ID', V_ERROR_CODE, V_ERROR_TEXT
+            );
+        EXCEPTION
+            WHEN OTHERS THEN NULL;
+        END;
+END MOVEFINISH_GOINGON_BY_ID;
