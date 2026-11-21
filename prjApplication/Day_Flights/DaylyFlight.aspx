@@ -215,18 +215,12 @@
         .dayly-table-actions .glyphicon { font-size: 15px; }
 
         #grdSource thead tr.Spec > td.dayly-action-cell {
-            width: 145px;
-            min-width: 145px;
-            max-width: 145px;
             padding-left: 5px !important;
             border-right: 2px solid #2d8bc3 !important;
         }
 
         #grdSource thead tr:last-child > th:nth-child(2),
         #grdSource tbody > tr > td:nth-child(2) {
-            width: 40px;
-            min-width: 40px;
-            max-width: 40px;
             padding-left: 3px !important;
             padding-right: 3px !important;
             text-align: center !important;
@@ -240,20 +234,11 @@
 
         #grdSource thead tr:last-child > th:nth-child(3),
         #grdSource tbody > tr > td:nth-child(3) {
-            width: 55px;
-            min-width: 55px;
-            max-width: 55px;
             padding-left: 3px !important;
             padding-right: 3px !important;
             text-align: center !important;
         }
 
-        #ddlLetter_Type {
-            width: 48px !important;
-            min-width: 48px !important;
-            padding-left: 4px !important;
-            padding-right: 2px !important;
-        }
 
         #popFlightInfoInsert {
             width: auto !important;
@@ -599,141 +584,152 @@
             box-shadow: 8px 0 10px -7px rgba(0, 44, 70, .95) !important;
         }
 
-        /* BEGIN compact dayly number/status columns */
-        #grdSource col.dayly-actions-column { width: 76px !important; }
-        #grdSource col.dayly-stt-column { width: 32px !important; }
-        #grdSource col.dayly-letter-column { width: 42px !important; }
-
-        #grdSource thead tr:last-child > th:first-child,
-        #grdSource tbody > tr > td:first-child {
+        /* BEGIN unified dayly grid layout */
+        /* Change only these 20 values. The table width is their sum, not 100%. */
+        #table-container #grdSource {
+            --dayly-w-actions: 56px;
+            --dayly-w-stt: 32px;
+            --dayly-w-letter: 42px;
+            --dayly-w-perm: 170px;
+            --dayly-w-registration: 85px;
+            --dayly-w-callsign: 85px;
+            --dayly-w-from: 68px;
+            --dayly-w-to: 68px;
+            --dayly-w-etd: 54px;
+            --dayly-w-eobt: 54px;
+            --dayly-w-eta: 54px;
+            --dayly-w-atd: 54px;
+            --dayly-w-ata: 54px;
+            --dayly-w-route: 100px;
+            --dayly-w-route-fpl: 80px;
+            --dayly-w-craft-t: 35px;
+            --dayly-w-craft-p: 35px;
+            --dayly-w-purpose: 68px;
+            --dayly-w-remark: 80px;
+            --dayly-w-via: 0px;
+            /* VIA is already hidden; do not reserve space for that column. */
+            --dayly-columns-width: calc(var(--dayly-w-actions) + var(--dayly-w-stt) + var(--dayly-w-letter) + var(--dayly-w-perm) + var(--dayly-w-registration) + var(--dayly-w-callsign) + var(--dayly-w-from) + var(--dayly-w-to) + var(--dayly-w-etd) + var(--dayly-w-eobt) + var(--dayly-w-eta) + var(--dayly-w-atd) + var(--dayly-w-ata) + var(--dayly-w-route) + var(--dayly-w-route-fpl) + var(--dayly-w-craft-t) + var(--dayly-w-craft-p) + var(--dayly-w-purpose) + var(--dayly-w-remark) + var(--dayly-w-via));
+            width: calc(var(--dayly-columns-width) + 2px) !important;
+            min-width: calc(var(--dayly-columns-width) + 2px) !important;
+            max-width: calc(var(--dayly-columns-width) + 2px) !important;
             box-sizing: border-box;
-            width: 76px !important;
-            min-width: 76px !important;
-            max-width: 76px !important;
-            padding-left: 3px !important;
-            padding-right: 3px !important;
-            white-space: nowrap !important;
-            text-overflow: clip;
+            table-layout: fixed;
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+            border-width: 1px;
+            border-style: solid;
         }
 
-        #grdSource thead tr.Spec > td[colspan="3"] {
+        #table-container #grdSource col { width: var(--dayly-col-width) !important; }
+
+        #table-container #grdSource thead tr > *,
+        #table-container #grdSource tbody > tr > td {
             box-sizing: border-box;
-            width: 150px !important;
-            min-width: 150px !important;
+            width: auto !important;
+            min-width: 0 !important;
+            max-width: none !important;
+            padding-left: 2px !important;
+            padding-right: 2px !important;
         }
 
-        #grdSource thead tr:last-child > th:nth-child(2),
-        #grdSource tbody > tr > td:nth-child(2) {
+        #table-container #grdSource thead tr.Spec > td[colspan="3"] {
+            width: calc(var(--dayly-w-actions) + var(--dayly-w-stt) + var(--dayly-w-letter)) !important;
+            min-width: calc(var(--dayly-w-actions) + var(--dayly-w-stt) + var(--dayly-w-letter)) !important;
+            max-width: calc(var(--dayly-w-actions) + var(--dayly-w-stt) + var(--dayly-w-letter)) !important;
+            padding-left: 6px !important;
+            padding-right: 6px !important;
+        }
+
+        #table-container #grdSource thead tr.Spec input[type="text"],
+        #table-container #grdSource tbody input[type="text"] {
             box-sizing: border-box;
-            width: 32px !important;
-            min-width: 32px !important;
-            max-width: 32px !important;
+            width: 100% !important;
+            /* This also constrains old inline width:55px!important inputs. */
+            min-width: 100% !important;
+            max-width: 100% !important;
             padding-left: 1px !important;
             padding-right: 1px !important;
         }
 
-        #grdSource thead tr:last-child > th:nth-child(3),
-        #grdSource tbody > tr > td:nth-child(3) {
-            box-sizing: border-box;
-            width: 42px !important;
-            min-width: 42px !important;
-            max-width: 42px !important;
+        #table-container #grdSource thead tr.Spec > td:nth-child(n+7):nth-child(-n+11),
+        #table-container #grdSource thead tr:last-child > th:nth-child(n+9):nth-child(-n+13),
+        #table-container #grdSource tbody > tr > td:nth-child(n+9):nth-child(-n+13) {
             padding-left: 1px !important;
             padding-right: 1px !important;
         }
 
-        #grdSource #ddlLetter_Type {
+        #table-container #grdSource tbody > tr > td:nth-child(n+9):nth-child(-n+13) input {
+            font-variant-numeric: tabular-nums;
+        }
+
+        #table-container #grdSource thead tr:last-child > th:nth-child(2),
+        #table-container #grdSource tbody > tr > td:nth-child(2) {
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            text-align: center;
+        }
+
+        #table-container #grdSource thead tr:last-child > th:nth-child(3),
+        #table-container #grdSource tbody > tr > td:nth-child(3),
+        #table-container #grdSource thead tr.Spec > td:nth-child(n+14):nth-child(-n+15),
+        #table-container #grdSource thead tr:last-child > th:nth-child(n+16):nth-child(-n+17),
+        #table-container #grdSource tbody > tr > td:nth-child(n+16):nth-child(-n+17) {
+            padding-left: 1px !important;
+            padding-right: 1px !important;
+        }
+
+        #table-container #grdSource thead tr:last-child > th:nth-child(n+16):nth-child(-n+17) {
+            white-space: normal;
+            overflow-wrap: anywhere;
+            line-height: 1;
+        }
+
+        #table-container #grdSource tbody > tr > td:nth-child(n+16):nth-child(-n+17) {
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+        }
+
+        #table-container #grdSource tbody > tr > td:nth-child(n+16):nth-child(-n+17) input {
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+        }
+
+        #table-container #grdSource #ddlLetter_Type {
             box-sizing: border-box;
-            width: 38px !important;
-            min-width: 38px !important;
-            max-width: 38px !important;
+            width: calc(var(--dayly-w-letter) - 4px) !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
             padding-left: 1px !important;
             padding-right: 0 !important;
             font-size: 11px !important;
         }
-        /* END compact dayly number/status columns */
 
-        /* BEGIN wider dayly time columns */
-        #table-container #grdSource {
-            width: max(100%, 1550px) !important;
-            min-width: 1550px !important;
+        #table-container #grdSource tbody > tr > td:first-child {
+            white-space: nowrap;
+            text-overflow: clip;
         }
-
-        #grdSource col.dayly-time-column { width: 64px !important; }
-
-        #grdSource thead tr.Spec > td:nth-child(n+7):nth-child(-n+11),
-        #grdSource thead tr:last-child > th:nth-child(n+9):nth-child(-n+13),
-        #grdSource tbody > tr > td:nth-child(n+9):nth-child(-n+13) {
-            box-sizing: border-box;
-            width: 64px !important;
-            min-width: 64px !important;
-            padding-left: 2px !important;
-            padding-right: 2px !important;
+        #table-container #grdSource tbody > tr > td:first-child .action-buttons {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 2px;
+            width: auto !important;
+            max-width: none !important;
+            white-space: nowrap;
         }
-
-        #grdSource thead tr.Spec > td:nth-child(n+7):nth-child(-n+11) input[type="text"],
-        #grdSource tbody > tr > td:nth-child(n+9):nth-child(-n+13) input[type="text"] {
-            box-sizing: border-box;
-            width: 100% !important;
-            /* min-width also expands legacy inputs with inline width:55px!important. */
-            min-width: 100% !important;
-            max-width: 100% !important;
-            padding-left: 2px !important;
-            padding-right: 2px !important;
-            font-variant-numeric: tabular-nums;
+        #table-container #grdSource tbody > tr > td:first-child .action-buttons > a {
+            display: inline-flex;
+            flex: 0 0 14px;
+            width: 14px !important;
+            margin: 0 !important;
+            align-items: center;
+            justify-content: center;
         }
-        /* END wider dayly time columns */
-
-        /* BEGIN balanced dayly route/craft columns */
-        #table-container #grdSource {
-            width: max(100%, 1700px) !important;
-            min-width: 1700px !important;
+        #table-container #grdSource tbody > tr > td:first-child .action-buttons i {
+            font-size: 13px !important;
+            line-height: 1;
         }
-
-        #grdSource col.dayly-route-column { width: 100px !important; }
-        #grdSource col.dayly-route-fpl-column { width: 100px !important; }
-        #grdSource col.dayly-craft-column { width: 60px !important; }
-
-        #grdSource thead tr.Spec > td:nth-child(n+12):nth-child(-n+15),
-        #grdSource thead tr:last-child > th:nth-child(n+14):nth-child(-n+17),
-        #grdSource tbody > tr > td:nth-child(n+14):nth-child(-n+17) {
-            box-sizing: border-box;
-            padding-left: 2px !important;
-            padding-right: 2px !important;
-        }
-
-        #grdSource thead tr.Spec > td:nth-child(12),
-        #grdSource thead tr:last-child > th:nth-child(14),
-        #grdSource tbody > tr > td:nth-child(14) {
-            width: 100px !important;
-            min-width: 100px !important;
-        }
-
-        #grdSource thead tr.Spec > td:nth-child(13),
-        #grdSource thead tr:last-child > th:nth-child(15),
-        #grdSource tbody > tr > td:nth-child(15) {
-            width: 100px !important;
-            min-width: 100px !important;
-        }
-
-        #grdSource thead tr.Spec > td:nth-child(n+14):nth-child(-n+15),
-        #grdSource thead tr:last-child > th:nth-child(n+16):nth-child(-n+17),
-        #grdSource tbody > tr > td:nth-child(n+16):nth-child(-n+17) {
-            width: 60px !important;
-            min-width: 60px !important;
-            max-width: 60px !important;
-        }
-
-        #grdSource thead tr.Spec > td:nth-child(n+12):nth-child(-n+15) input[type="text"],
-        #grdSource tbody > tr > td:nth-child(n+14):nth-child(-n+17) input[type="text"] {
-            box-sizing: border-box;
-            width: 100% !important;
-            min-width: 100% !important;
-            max-width: 100% !important;
-            padding-left: 2px !important;
-            padding-right: 2px !important;
-        }
-        /* END balanced dayly route/craft columns */
+        /* END unified dayly grid layout */
 
         tr {
             cursor: pointer;
@@ -1479,24 +1475,27 @@
             <div class="table-responsive">
 
             <table id="grdSource" class="table table-bordered">
-                <colgroup>
-                    <col class="dayly-actions-column" />
-                    <col class="dayly-stt-column" />
-                    <col class="dayly-letter-column" />
-                </colgroup>
-                <colgroup class="dayly-time-columns">
-                    <col span="5" />
-                    <col class="dayly-time-column" />
-                    <col class="dayly-time-column" />
-                    <col class="dayly-time-column" />
-                    <col class="dayly-time-column" />
-                    <col class="dayly-time-column" />
-                </colgroup>
-                <colgroup class="dayly-route-craft-columns">
-                    <col class="dayly-route-column" />
-                    <col class="dayly-route-fpl-column" />
-                    <col class="dayly-craft-column" />
-                    <col class="dayly-craft-column" />
+                <colgroup id="dayly-grid-columns">
+                    <col class="dayly-col-actions" style="--dayly-col-width: var(--dayly-w-actions);" />
+                    <col class="dayly-col-stt" style="--dayly-col-width: var(--dayly-w-stt);" />
+                    <col class="dayly-col-letter" style="--dayly-col-width: var(--dayly-w-letter);" />
+                    <col class="dayly-col-perm" style="--dayly-col-width: var(--dayly-w-perm);" />
+                    <col class="dayly-col-registration" style="--dayly-col-width: var(--dayly-w-registration);" />
+                    <col class="dayly-col-callsign" style="--dayly-col-width: var(--dayly-w-callsign);" />
+                    <col class="dayly-col-from" style="--dayly-col-width: var(--dayly-w-from);" />
+                    <col class="dayly-col-to" style="--dayly-col-width: var(--dayly-w-to);" />
+                    <col class="dayly-col-etd" style="--dayly-col-width: var(--dayly-w-etd);" />
+                    <col class="dayly-col-eobt" style="--dayly-col-width: var(--dayly-w-eobt);" />
+                    <col class="dayly-col-eta" style="--dayly-col-width: var(--dayly-w-eta);" />
+                    <col class="dayly-col-atd" style="--dayly-col-width: var(--dayly-w-atd);" />
+                    <col class="dayly-col-ata" style="--dayly-col-width: var(--dayly-w-ata);" />
+                    <col class="dayly-col-route" style="--dayly-col-width: var(--dayly-w-route);" />
+                    <col class="dayly-col-route-fpl" style="--dayly-col-width: var(--dayly-w-route-fpl);" />
+                    <col class="dayly-col-craft-t" style="--dayly-col-width: var(--dayly-w-craft-t);" />
+                    <col class="dayly-col-craft-p" style="--dayly-col-width: var(--dayly-w-craft-p);" />
+                    <col class="dayly-col-purpose" style="--dayly-col-width: var(--dayly-w-purpose);" />
+                    <col class="dayly-col-remark" style="--dayly-col-width: var(--dayly-w-remark);" />
+                    <col class="dayly-col-via" style="--dayly-col-width: var(--dayly-w-via);" />
                 </colgroup>
                 <thead>
                     <tr class="Spec" data-isinsert="true">
@@ -1516,35 +1515,35 @@
                             </select>
                         </td>--%>
                         <td class="headSpec">
-                            <input id="txtPERMNBR" type="text" class="sControl" style="width: 168px;" /></td>
+                            <input id="txtPERMNBR" type="text" class="sControl" /></td>
                         <td class="headSpec">
-                            <input type="text" class="sControl" id="txtREGISTRATION" style="width: 80px;" /></td>
+                            <input type="text" class="sControl" id="txtREGISTRATION" /></td>
                         <td class="headSpec">
-                            <input id="txtFLIGHTNBR" type="text" class="sControl" style="width: 80px;" /></td>
+                            <input id="txtFLIGHTNBR" type="text" class="sControl" /></td>
 
                         <td class="headSpec">
-                            <input id="ddlFROM_AIRP" type="text" class="sControl" style="width: 60px;" />
+                            <input id="ddlFROM_AIRP" type="text" class="sControl" />
                         </td>
                         <td class="headSpec">
-                            <input id="ddlTO_AIRP" type="text" class="sControl" style="width: 60px;" />
+                            <input id="ddlTO_AIRP" type="text" class="sControl" />
                         </td>
                         <td class="headSpec">
-                            <input id="txtETD" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ETD" />
+                            <input id="txtETD" type="text" class="sControl" maxlength="6" inputmode="numeric" title="Tìm theo ETD" />
                         </td>
                         <td class="headSpec">
-                            <input id="txtPtd" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo EOBT" /></td>
+                            <input id="txtPtd" type="text" class="sControl" maxlength="6" inputmode="numeric" title="Tìm theo EOBT" /></td>
                         <td class="headSpec">
-                            <input id="txtETA" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ETA" />
+                            <input id="txtETA" type="text" class="sControl" maxlength="6" inputmode="numeric" title="Tìm theo ETA" />
                         </td>
 
                         <td class="headSpec">
-                            <input id="txtAtd" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ATD" /></td>
+                            <input id="txtAtd" type="text" class="sControl" maxlength="6" inputmode="numeric" title="Tìm theo ATD" /></td>
                         <td class="headSpec">
-                            <input id="txtATA" type="text" class="sControl" maxlength="6" inputmode="numeric" style="width: 58px;" title="Tìm theo ATA" /></td>
+                            <input id="txtATA" type="text" class="sControl" maxlength="6" inputmode="numeric" title="Tìm theo ATA" /></td>
                         <td class="headSpec">
-                            <input id="txtROUTE" type="text" class="sControl" style="width: 120px;" /></td>
+                            <input id="txtROUTE" type="text" class="sControl" /></td>
                         <td class="headSpec">
-                            <input id="txtROUTE_TP" type="text" class="sControl" style="width: 90px;" /></td>
+                            <input id="txtROUTE_TP" type="text" class="sControl" /></td>
                         <td class="headSpec">
                             <input id="ddlCRAFT_T" type="text" class="sControl" data-autocomplete="CRAFT" />
                         </td>
@@ -1556,7 +1555,7 @@
                         <td class="headSpec">
                             <input id="txtPURPOSE" type="text" class="sControl" /></td>
                         <td class="headSpec">
-                            <input id="txtREMARK" type="text" class="sControl" style="width: 100px;" /></td>
+                            <input id="txtREMARK" type="text" class="sControl" /></td>
                         <!--<td class="headSpec">
                             <input id="txtFLIGHTDATE" type="text" data-date-format="dd/mm/yyyy" class="sControl date-picker" />
                         </td>-->
@@ -1565,8 +1564,8 @@
                             <input id="txtVIA" type="text" class="sControl" /></td>
                     </tr>
                     <tr>
-                        <th style="width: 38px"></th>
-                        <th style="width: 10px" data-sort="1" onclick="sortOnclickSpan(this);">STT</th>
+                        <th></th>
+                        <th data-sort="1" onclick="sortOnclickSpan(this);">STT</th>
                         <th>
                             <select id="ddlLetter_Type" class="sControl">
                                 <option value="">--</option>

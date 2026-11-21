@@ -1,0 +1,15 @@
+'use strict';
+const path = require('path');
+const assert = require('assert/strict');
+const { run } = require('./dayly_grid_layout_contract');
+const { refactor } = require('../tools/normalize_dayly_grid_layout');
+const data = run('all');
+assert.equal(refactor(data.source), data.source, 'Migration is idempotent, preserves later variable edits');
+const cp = require('child_process');
+const previous = cp.execFileSync('git', ['show', 'b183195:prjApplication/Day_Flights/DaylyFlight.aspx'], { cwd: path.join(__dirname, '..'), encoding: 'utf8' }).replace(/\r\n/g, '\n');
+const migrated = refactor(previous);
+const scripts = s => [...s.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/gi)].map(m => m[0]).join('\n');
+assert.equal(scripts(previous), scripts(migrated), 'Original AJAX, filter, export, edit/save/send logic untouched');
+assert.ok(!migrated.includes('width: max(100%, 1700px)'), 'Original HEAD also migrates without user-only overrides');
+assert.equal(refactor(migrated), migrated, 'Original HEAD migration idempotent');
+console.log('PASS: migration preservation and idempotence, no database calls.');
