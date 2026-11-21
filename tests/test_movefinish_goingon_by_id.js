@@ -77,7 +77,9 @@ function ready(id = '1002', type = 'CNL') {
 
 let t = setup();
 const load = t.open('1002');
-check(t.$('#btnFinishFlight').prop('disabled'), 'Move disabled while selected row is loading');
+check(!t.$('#btnFinishFlight').prop('disabled'), 'Move stays enabled while selected row is loading');
+t.context.fnFinishFlight();
+check(t.state.requests.length === 1, 'Missing ID during load still cannot send a write');
 check(t.$('#btnUpdateInfoChange').prop('disabled'), 'Do not update an uninitialized popup');
 load.request.resolve({ ListValue: [row(1001, 'FPL'), row(1002, 'CNL')] });
 check(t.$('#txt_popCAllSIGN').val() === 'TEST1002', 'Popup shows clicked ID, not the first FLIGHT_ID member');
@@ -91,13 +93,16 @@ check(send.options.url.endsWith('storeName=MOVEFINISH_GOINGON_BY_ID'), 'New endp
 check(send.options.method === 'PUT' && send.options.contentType === 'application/json; charset=utf-8', 'Correct JSON request');
 check(JSON.parse(send.options.data).P_ID === '1002', 'Send source PK, never shared FLIGHT_ID=17391159');
 check(JSON.parse(send.options.data).P_USER === 'TEST_USER', 'Current actor retained');
-check(t.$('#btnFinishFlight').prop('disabled'), 'Disable while move is pending');
+check(!t.$('#btnFinishFlight').prop('disabled'), 'Button stays enabled while move is pending');
+check(t.$('#btnFinishFlight').attr('aria-disabled') === 'false', 'Accessible button state stays enabled');
 t.context.fnFinishFlight();
 check(t.state.requests.length === 2, 'Repeated click cannot send twice');
 send.request.resolve({ Code: '00', ListValue: 1 });
-check(t.$('#btnFinishFlight').prop('disabled'), 'Successful selected row remains disabled');
+check(!t.$('#btnFinishFlight').prop('disabled'), 'Successful selected row remains enabled');
 t.open('1002').request.resolve({ ListValue: [row(1002, 'CNL')] });
-check(t.$('#btnFinishFlight').prop('disabled'), 'Stale reload cannot re-enable a row just moved');
+check(!t.$('#btnFinishFlight').prop('disabled'), 'Moved-row cache does not disable the button');
+t.context.fnFinishFlight();
+check(t.state.requests.length === 4, 'A completed move may be requested again after reload');
 
 for (const result of [0, -1, null, undefined, [], [1], {}]) {
     t = ready(); t.context.fnFinishFlight(); t.state.requests.at(-1).request.resolve({ ListValue: result });
@@ -105,7 +110,7 @@ for (const result of [0, -1, null, undefined, [], [1], {}]) {
     check(!t.state.alerts.some(message => message.includes('success!')), 'Failure is not called success');
 }
 t = ready(); t.context.fnFinishFlight(); t.state.requests.at(-1).request.resolve({ ListValue: '1' });
-check(t.$('#btnFinishFlight').prop('disabled'), 'Numeric string success supported');
+check(!t.$('#btnFinishFlight').prop('disabled'), 'Numeric string success leaves button enabled');
 t = ready(); t.context.fnFinishFlight(); t.state.requests.at(-1).request.reject(500);
 check(!t.$('#btnFinishFlight').prop('disabled') && !t.context.daylyMoveFlightBusy, 'HTTP failure unlocks retry');
 t = ready(); t.$('#ddlSelectPop').val('FPL'); t.context.fnFinishFlight();
@@ -120,14 +125,20 @@ check(t.state.requests.length === 1 && !t.context.daylyMoveFlightBusy, 'Canceled
 t = setup(); t.open(undefined);
 check(t.state.requests.length === 0, 'Missing row ID never falls back to FLIGHT_ID');
 t = setup(); t.open('1002').request.resolve({ ListValue: [row(1001, 'FPL')] });
-check(t.$('#btnFinishFlight').prop('disabled'), 'Missing selected row fails closed');
+check(!t.$('#btnFinishFlight').prop('disabled'), 'Missing selected row does not disable button');
 t.context.fnFinishFlight(); check(t.state.requests.length === 1, 'No write after row mismatch');
 t = setup(); t.open('1002').request.resolve({ ListValue: [row(1002, 'CNL', { FLIGHT_ID: 999 })] });
-check(t.$('#btnFinishFlight').prop('disabled'), 'Wrong flight group fails closed');
+check(!t.$('#btnFinishFlight').prop('disabled'), 'Wrong flight group does not disable button');
+t.context.fnFinishFlight();
+check(t.state.requests.length === 1, 'Wrong flight group still cannot send a write');
 t = setup(); t.open('1002').request.reject(503);
-check(t.$('#btnFinishFlight').prop('disabled'), 'Failed load cannot enable Move');
+check(!t.$('#btnFinishFlight').prop('disabled'), 'Failed load leaves button enabled');
+t.context.fnFinishFlight();
+check(t.state.requests.length === 1, 'Failed load still cannot send a write');
 t = setup(); t.open('1002').request.resolve({ ListValue: [row(1002, 'CNL', { MOVEFINISH: 1 })] });
-check(t.$('#btnFinishFlight').prop('disabled'), 'Already moved source row disabled');
+check(!t.$('#btnFinishFlight').prop('disabled'), 'Already moved source row remains enabled');
+t.context.fnFinishFlight();
+check(t.state.requests.length === 2, 'Server-moved flag does not block retry');
 
 t = setup(); const firstLoad = t.open('1002'); const secondLoad = t.open('1003');
 firstLoad.request.resolve({ ListValue: [row(1002, 'CNL')] });
@@ -136,7 +147,9 @@ secondLoad.request.resolve({ ListValue: [row(1003, 'DEP')] });
 check(t.$('#txt_popCAllSIGN').val() === 'TEST1003', 'Newest popup wins');
 t = ready(); t.context.fnFinishFlight(); send = t.state.requests.at(-1);
 t.open('1003').request.resolve({ ListValue: [row(1003, 'DEP')] });
-check(t.$('#btnFinishFlight').prop('disabled'), 'New popup cannot overlap pending move');
+check(!t.$('#btnFinishFlight').prop('disabled'), 'New popup does not disable the Move button');
+t.context.fnFinishFlight();
+check(t.state.requests.length === 3, 'Busy flag still blocks overlap after switching popup');
 send.request.resolve({ ListValue: 1 });
 check(t.$('#btnFinishFlight').attr('data-source-row-id') === '1003' && !t.$('#btnFinishFlight').prop('disabled'), 'Old move completion does not mark another row moved');
 check(t.context.daylyFindGoingOnRow([row(1002, 'CNL'), row(1002, 'DEP')], '1002') === null, 'Ambiguous duplicate ID in response rejected');

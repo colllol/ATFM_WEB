@@ -3436,12 +3436,11 @@
             var $finishButton = $('#btnFinishFlight');
             var rowId = daylyPositiveRowId($finishButton.attr('data-source-row-id'));
             var moved = isFinished === true || daylyMovedRowIds[rowId] === true;
-            var disabled = daylyMoveFlightBusy || !rowId || moved;
 
             $finishButton
                 .attr('data-is-moved', moved ? '1' : '0')
-                .prop('disabled', disabled)
-                .attr('aria-disabled', disabled ? 'true' : 'false')
+                .prop('disabled', false)
+                .attr('aria-disabled', 'false')
                 .attr('title', daylyMoveFlightBusy ? 'Move request is running.'
                     : !rowId ? 'Flight data is not ready.'
                     : moved ? 'Flight has already been moved.' : 'Move selected flight');
@@ -3449,7 +3448,7 @@
 
         function fnFinishFlight() {
             var $button = $('#btnFinishFlight');
-            if (daylyMoveFlightBusy || $button.prop('disabled')) return;
+            if (daylyMoveFlightBusy) return;
             var rowId = daylyPositiveRowId($button.attr('data-source-row-id'));
             if (!rowId) {
                 alert('Không xác định được ID dòng chuyến bay. Hãy mở lại popup từ danh sách.');
