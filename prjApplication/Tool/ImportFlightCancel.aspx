@@ -1,346 +1,47 @@
-﻿<%@ Page Title="" Language="C#" MasterPageFile="~/Masters/ATFM_New.Master" AutoEventWireup="true" CodeBehind="ImportFlightCancel.aspx.cs" Inherits="prjApplication.Tool.ImportFlightCancel" %>
+<%@ Page Title="Nhập danh sách chuyến bay hủy" Language="C#" MasterPageFile="~/Masters/ATFM_New.Master" AutoEventWireup="true" CodeBehind="ImportFlightCancel.aspx.cs" Inherits="prjApplication.Tool.ImportFlightCancel" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" runat="server">
-    <link href="../Style/assets/css/bootstrap.min.css" rel="stylesheet" />
-    <link href="../Style/assets/css/autocomplete.css" rel="stylesheet" />
-    <style>
-        .preloader {
-            display: inline-block;
-            padding: 0px;
-            border-radius: 100%;
-            border: 2px solid;
-            border-top-color: rgba(0,0,0, 0.65);
-            border-bottom-color: rgba(0,0,0, 0.15);
-            border-left-color: rgba(0,0,0, 0.65);
-            border-right-color: rgba(0,0,0, 0.15);
-            -webkit-animation: preloader 0.8s linear infinite;
-            animation: preloader 0.8s linear infinite;
-        }
-
-        @keyframes preloader {
-            from {
-                transform: rotate(0deg);
-            }
-
-            to {
-                transform: rotate(360deg);
-            }
-        }
-
-        @-webkit-keyframes preloader {
-            from {
-                -webkit-transform: rotate(0deg);
-            }
-
-            to {
-                -webkit-transform: rotate(360deg);
-            }
-        }
-    </style>
-    <style>
-        .table > tbody > tr > td, .table > tbody > tr > th, .table > tfoot > tr > td, .table > tfoot > tr > th, .table > thead > tr > td, .table > thead > tr > th {
-        padding:0px;
-        }
-        .sInput{
-            width: 100%;
-            border: none!important;
-            color: black!important;
-        }
-        input, textarea {
-            text-transform: uppercase;
-        }
-    </style>
-    <div class="wid_25">
-        <label>Select Oper</label><input data-minlenght="1" data-control="update" type="text" id="txtOper" class="wid_250px" data-autocomplete="OPER"/>
-        
-    </div>
-    <div class="wid_100">
-        <table class="wid_100">
-            <tr>
-                <td><label>Via</label></td>
-                
-            </tr>
-            <tr>
-                <td><textarea data-control="update" data-minlenght="1" id="txtViaText" rows="10" class="wid_95"></textarea></td>
-               
-            </tr>
-        </table>
-        <asp:Label runat="server" ID="lblListNotFromTo"></asp:Label>
-        <!--
-        <div class="pdb_10px"> 
-            <label>Option type</label>           
-            <select id="ddlType">                
-                <option value="BX">Update Via</option>
-                <option value="DEL">Delete and Add</option>
-            </select>
-            
-            <select id="ddlOption">
-                <option value="FromTo">Form-To</option>
-                <option value="CallSign">CallSign</option>
-                <option value="Craft">Craft</option>
-            </select>
+    <section id="flightCancelImport" class="fci" data-user="<%= System.Web.HttpUtility.HtmlAttributeEncode(_user == null ? "" : _user.UserName) %>">
+        <h2>Nhập danh sách chuyến bay hủy</h2>
+        <p>Dán từ Excel, kiểm tra toàn bộ rồi mới lưu. Dòng trùng được bỏ qua, không ghi đè dữ liệu đã có.</p>
+        <div class="fci-card" id="fciInputs">
+            <label for="txtOper">OPER (hãng khai thác)</label>
+            <input id="txtOper" type="text" maxlength="20" list="fciOperators" autocomplete="off" placeholder="Ví dụ HVN, VJC..." />
+            <datalist id="fciOperators"></datalist><small id="fciLookupNote"></small>
+            <label for="txtViaText">Dữ liệu chuyến bay hủy (các cột phân cách bằng TAB)</label>
+            <textarea id="txtViaText" rows="10" spellcheck="false" placeholder="STT&#9;FLIGHTDATE&#9;CALLSIGN&#9;FROM_AIRP&#9;TO_AIRP&#9;ETD&#9;ETD_PERM&#9;REMARK"></textarea>
+            <p class="fci-help">Thứ tự: <b>STT → FLIGHTDATE → CALLSIGN → FROM_AIRP → TO_AIRP → ETD → ETD_PERM → REMARK</b>.
+                Hai cột cuối không bắt buộc; giữ TAB cho ô trống. Có thể dán cả dòng tiêu đề.
+                Ngày chấp nhận <b>11/07/2026, 11/7/2026, 11-Jul-26, 11-JUL-26</b>.
+                Giờ chấp nhận 0800, 800 hoặc 08:00; chuẩn hóa thành 0800.
+                Hỗ trợ IATA 3 ký tự hoặc ICAO 4 ký tự; IATA sẽ được đối chiếu với danh mục trước khi lưu.
+                Tối đa 1.000 dòng/lần.</p>
+            <div class="fci-actions">
+                <button type="button" id="btnPreview" class="btn btn-primary">1. Kiểm tra dữ liệu</button>
+                <button type="button" id="btnImport" class="btn btn-success" disabled>2. Import</button>
+            </div>
         </div>
-        -->
-
-    </div>
-    <div>
-        <div class="mgb_15px">
-        <button id="btnSearch" type="button" onclick="btnSearch_Click()" class="btn btn-primary hidden">Search</button>
-        <button id="btnImport" type="button" onclick="btnImport_Click()" class="btn btn-primary">Import</button>
-        <button id="btnImportAll" type="button" onclick="btnImportAll_Click()" class="btn btn-primary hidden">Import One Format</button>
-        <button id="btnUpdate" type="button" onclick="btnUpdate_Click()" class="btn btn-primary hidden">Update</button>
-</div>
-        <table id="tblSource" class="table table-bordered hidden">
-            <thead>
-                <tr>
-                    <th></th>
-                    <th><input id="txtSearchFrom" type="text" class="sInput" data-autocomplete="AERO" /></th>
-                    <th><input id="txtSearchTo" type="text" class="sInput" data-autocomplete="AERO" /></th>
-                    <th><input id="txtSearchRoute" class="sInput" type="text"/></th>
-                    <th></th>
-                </tr>
-                <tr>
-                    <th class="wid_20px">#</th>
-                    <th class="wid_90px">From</th>
-                    <th class="wid_90px">To</th>
-                    <th>Route</th>
-                    <th class="wid_50px"></th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
-    </div>
-    
-    <script src="../Style/assets/js/jquery-2.1.4.min.js"></script>
-    <script src="../Style/assets/js/bootstrap.min.js"></script>
-    <script src="../Scripts/CustomDynamic.js"></script>
-    <script src="../Scripts/CustumStaticdata.js"></script>
-    <script src="../Scripts/CustomPaging.js"></script>
-
-    <script>
-        var
-            phanCachArg = '<%=_phanCachArg%>',
-            phanCach = '<%= _phanCach%>';
-        function DisplayResult(resulf, context) {
-            if (context == "btnImport_Click") {
-                alert(resulf);
-                btnSearch_Click();
-                
-            }
-            if (context == "btnImportAll_Click") {
-                alert(resulf);
-                btnSearch_Click();
-
-            }
-            
-            if (context == 'btnSearch_Click') {
-                $('#tblSource tbody tr').remove();
-                $('#tblSource tbody').append(resulf);
-                unLoadingData('loadding');
-                ButtonState(false);
-            }
-            if (context == 'btnUpdate_Click') {
-                alert(resulf);
-                btnSearch_Click();
-            }
-
-        }
-        function btnImport_Click() {
-            if (checkValidCustomMinlenght('update')) {
-                var obj = new Object();
-                obj["TXTVIA"] = $('#txtViaText').val();
-               // obj["TXTOTHER"] = $('#txtOther').val();
-                obj["OPER"] = $('#txtOper').val();
-                //obj["OPTION"] = $('#ddlOption').val();
-               // obj["TYPE"] = $('#ddlType').val();
-                //if ($('#txtOper').val()=='QTR')
-				//{
-					//console.log($('#txtViaText').val().trimStart().replace(/\s/g, ' '));
-					//alert($('#txtViaText').val().trimStart().replace(/\s/g, ' '));
-					//obj["TXTVIA"] = $('#txtViaText').val().trimStart().replace(/\s/g, ' ');
-				//}
-				
-                console.log(JSON.stringify(obj));
-				GetArgWithPostBack(JSON.stringify(obj) + phanCachArg + 'btnImport_Click', 'btnImport_Click');
-                ButtonState(true);
-            }
-        }
-        function btnImportAll_Click() {
-            if (checkValidCustomMinlenght('update')) {
-                var obj = new Object();
-                obj["TXTVIA"] = $('#txtViaText').val();
-                obj["TXTOTHER"] = $('#txtOther').val();
-                obj["OPER"] = $('#txtOper').val();
-                obj["OPTION"] = $('#ddlOption').val();
-                obj["TYPE"] = $('#ddlType').val();
-				/*if ($('#txtOper').val()=='QTR')
-				{
-					console.log($('#txtViaText').val().trimStart().replace(/\s/g, ' '));
-					//alert($('#txtViaText').val().trimStart().replace(/\s/g, ' '));
-					obj["TXTVIA"] = $('#txtViaText').val().trimStart().replace(/\s/g, ' ');
-				}*/
-                GetArgWithPostBack(JSON.stringify(obj) + phanCachArg + 'btnImportAll_Click', 'btnImportAll_Click');
-                ButtonState(true);
-            }
-        }
-        function btnUpdate_Click() {
-            //if ($('#tblSource tbody tr').length < 1) {
-            //    alert('No update data!');
-            //    return;
-            //}
-            //var _str = '';
-            //_str += '{';
-            //_str += '\"OPER\": \"' + $('#txtOper').val() + '\",';
-            //_str += '\"Via\":['
-            //$('#tblSource tbody tr').each(function (a, b) {
-            //    _str += '{';
-            //    _str += '\"From_Airp\": \"' + $(b).find('[id^="txtFrom"]').val() + '\",';
-            //    _str += '\"To_Airp\":\"' + $(b).find('[id^="txtTo"]').val() + '\",';
-            //    _str += '\"Via\":\"' + $(b).find('[id^="txtVia"]').val() + '\"';
-            //    _str += '},';
-            //})
-            //_str = _str.substring(0, _str.length - 1);
-            //_str += ']';
-            //_str += '}';
-            //GetArgWithPostBack(_str + phanCachArg + 'btnUpdate_Click', 'btnUpdate_Click');
-
-
-           
-            var $lis = $('tr[data-isUpdate="true"]');
-            var $lisIns = $('tr[data-isinsert="true"]');
-            if ($lis.length == 0 && $lisIns.length == 0) { alert('No update.'); return; };
-            var c = 0;
-
-
-            $.each($lis, function (a, b) {
-                var _str = '';
-                _str += '{';
-                _str += '\"OPER\": \"' + $('#txtOper').val() + '\",';
-                _str += '\"Via\":['
-                $('#tblSource tbody tr').each(function (a, b) {
-                    _str += '{';
-                    _str += '\"From_Airp\": \"' + $(b).find('[id^="txtFrom"]').val() + '\",';
-                    _str += '\"To_Airp\":\"' + $(b).find('[id^="txtTo"]').val() + '\",';
-                    _str += '\"Via\":\"' + $(b).find('[id^="txtVia"]').val() + '\"';
-                    _str += '},';
-                })
-                _str = _str.substring(0, _str.length - 1);
-                _str += ']';
-                _str += '}';
-                GetArgWithPostBack(_str + phanCachArg + 'btnUpdate_Click', 'btnUpdate_Click');
-            });
-
-           
-            $.each($lisIns, function (a, b) {
-                var _str = '';
-                _str += '{';
-                _str += '\"OPER\": \"' + $('#txtOper').val() + '\",';
-                _str += '\"Via\":['
-                $('#tblSource tbody tr').each(function (a, b) {
-                    _str += '{';
-                    _str += '\"From_Airp\": \"' + $(b).find('[id^="txtFrom"]').val() + '\",';
-                    _str += '\"To_Airp\":\"' + $(b).find('[id^="txtTo"]').val() + '\",';
-                    _str += '\"Via\":\"' + $(b).find('[id^="txtVia"]').val() + '\"';
-                    _str += '},';
-                })
-                _str = _str.substring(0, _str.length - 1);
-                _str += ']';
-                _str += '}';
-                GetArgWithPostBack(_str + phanCachArg + 'btnUpdate_Click', 'btnUpdate_Click');
-            });
-        }
-        function btnSearch_Click() {
-            if ($('#txtOper').val() == '') {
-                $('#txtOper').focus();
-                alert('Please select Oper!');
-                return;
-            };
-            $('#tblSource tbody tr').remove();
-            preloadImg('tblSource', 'loadding', '30px', '30px');
-            GetArgWithPostBack(JSON.stringify(GetObjSearch()) + phanCachArg + 'btnSearch_Click', 'btnSearch_Click');
-        }
-        
-        function ButtonState(v) {
-            $('#btnSearch').prop('disabled', v);
-            $('#btnImport').prop('disabled', v);
-            $('#btnImportAll').prop('disabled', v);
-            $('#btnUpdate').prop('disabled', v);
-        }
-        function checkIsUpdate(id) {
-            if ($(id).attr('data-isInsert') != undefined) return;
-            $inputs = $(id).closest('tr').find('[data-oldValue]');
-            var ci = 0;
-            $.each($inputs, function (a, b) {
-                switch ($(b).attr('type')) {
-                    case 'text':
-                        if ($(b).attr('data-oldValue').toUpperCase() != $(b).val().toUpperCase()) { ci++; };
-                        break;
-                    case 'checkbox':
-                        if ($(b).attr('data-oldValue') != ($(b).prop('checked') ? '1' : '0')) ci++;
-                        break;
-                }
-            })
-            if (ci > 0) { $(id).closest('tr').attr('data-isUpdate', 'true'); $(id).closest('tr').addClass('success'); }
-            else { $(id).closest('tr').attr('data-isUpdate', 'false'); $(id).closest('tr').removeClass('success'); }
-        }
-        function GetObjSearch() {
-            var obj = new Object();
-            obj['FROM_AIRP'] = $('#txtSearchFrom').val();
-            obj['TO_AIRP'] = $('#txtSearchTo').val();
-            obj['OPER'] = $('#txtOper').val();
-            obj['FLIGHTTYPE'] = '';
-            obj['VIA'] = $('#txtSearchRoute').val();
-            return obj;
-        }
-
-        function btnDeleteBy_Onclick(idDelete) {
-             var cf = confirm('Do you want delete ?');
-             if (cf) {              
-                       var url = "<%=System.Configuration.ConfigurationManager.AppSettings["ApplicationPath.API"]%>api/ApiExtension/ExcuteReturnInt?packageName=A_TEST_SEARCH&storeName=DELETEMVIA_New";
-                    $.ajax({
-                        async: false,
-                        method: "PUT",
-                        url: url,
-                        data: JSON.stringify({ P_ID: idDelete,P_USER: '<%= _user.UserName%>'}),
-                    }).always(function (data) {
-                        if (data.ListValue == null || data.ListValue == -1) {                       
-                        }
-                    })
-                 btnSearch_Click();
-                }
-                 
-           
-        }
-       
-
-        //btnSearch_Click();
-        window.onkeydown = function (e) {
-            var charCode = (e.which) ? e.which : e.keyCode;
-            var c = $('#tblSource tr').length;
-            if (charCode == 118) {
-                if ($('#txtOper').val() == '') {
-                    alert('Please select Oper!')
-                    $('#txtOper').focus();
-                    return;
-                }
-                var _count = $('#tblSource tbody tr').length;
-                var _tr = "<tr data-isInsert='true'>"
-                    + "<td>" + (_count+1) + "</td>"
-                   + "<td><input type='text' class='sInput' id='txtFrom" + _count + "'></td>"
-                   + "<td><input type='text' class='sInput' id='txtTo" + _count + "'></td>"
-                   + "<td><input type='text' class='sInput' id='txtVia" + _count + "'></td>"
-                   + "<td><div class=\"action-buttons\"><i onclick=\"$(this).closest('tr').remove();\">Xoa</i></div></td>"
-                   + "</tr>";
-                
-                    $('#tblSource tbody').append(_tr);                    
-                    $("#tblSource tbody tr").last().find('input')[0].focus();
-               
-            }
-            //if (charCode == 13) {
-            //    $('#btnSearch').focus();
-            //    $('#btnSearch').click();
-            //}
-
-        }
-    </script>
+        <asp:Label runat="server" ID="lblListNotFromTo" Visible="false"></asp:Label>
+        <div id="fciMessage" role="status" aria-live="polite"></div>
+        <div class="fci-card">
+            <h3>Kết quả từng dòng</h3><div id="fciSummary"></div>
+            <div class="fci-scroll"><table class="fci-table">
+                <thead><tr><th>Dòng</th><th>Ngày bay</th><th>Callsign</th><th>From</th><th>To</th><th>ETD</th><th>ETD_PERM</th><th>Remark</th><th>Kết quả</th><th>Chi tiết</th></tr></thead>
+                <tbody id="fciPreviewRows"></tbody>
+            </table></div>
+        </div>
+        <div class="fci-card">
+            <h3>Danh sách chuyến bay hủy trong database</h3>
+            <div class="fci-actions" id="fciListControls">
+                <label for="fciListDate">Ngày bay</label><input type="date" id="fciListDate" />
+                <button type="button" id="btnReloadCancel" class="btn btn-info">Tải danh sách hủy</button>
+            </div>
+            <div id="fciBatchDates" class="fci-actions"></div><p id="fciListMessage" role="status"></p>
+            <div class="fci-scroll"><table class="fci-table">
+                <thead><tr><th>STT</th><th>ID</th><th>Ngày bay</th><th>OPER</th><th>Callsign</th><th>From</th><th>To</th><th>ETD</th><th>ETD_PERM</th><th>Remark</th></tr></thead>
+                <tbody id="fciCancelRows"></tbody>
+            </table></div>
+            <div id="fciListPager" class="fci-actions"></div>
+        </div>
+    </section>
+    <script src="<%= ResolveUrl("~/Tool/ImportFlightCancel.js?v=20261122-1") %>"></script>
 </asp:Content>
-
