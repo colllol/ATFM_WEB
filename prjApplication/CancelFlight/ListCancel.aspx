@@ -19,6 +19,7 @@
    <script type="text/javascript" src="../Scripts/jsapi.js"></script>
    <script type="text/javascript" src="../Scripts/uds_api_contents.js"></script>     
      <asp:Panel ID="pnlList" runat="server">
+        <div id="cancelListApp" data-oper="<%= txtSearch_UserName.ClientID %>" data-date="<%= txtd.ClientID %>" data-search="<%= btnExportExel.ClientID %>">
         <span style="font-weight: bold;">+ FLIGHT LIST</span>
 
          <table border="0" cellspacing="1px" cellspacing="1px" style="width: 100%">
@@ -39,10 +40,14 @@
                                    ></asp:TextBox> 
                                                                       
                                 </td>
-                                <td style="width: 60%; text-align: left;">
+                                <td style="width: 20%; text-align: left;">
+                                    <input id="txtCancelCallsign" type="text" maxlength="20" class="inputtext" style="width:90%;text-transform:uppercase"
+                                        placeholder="Search CALLSIGN (HVN7203 / 7203)" aria-label="Tìm theo CALLSIGN" autocomplete="off" />
+                                </td>
+                                <td style="width: 40%; text-align: left;">
                                    
                                     <asp:LinkButton runat="server" ID="btnExportExel" CssClass="btn btn-sm btn-primary btn-bold"
-                                    OnClick="btnExcel_Click">
+                                    OnClick="btnExcel_Click" OnClientClick="return window.cancelListSearch ? window.cancelListSearch() : false;">
                                                     <span class="glyphicon glyphicon-download-alt"></span>
                                                     Search
                                 </asp:LinkButton>
@@ -58,6 +63,10 @@
             </tr>
             <tr>
                 <td>
+                    <div id="cancelListMessage" role="status" aria-live="polite">Chọn ngày, OPER/CALLSIGN rồi bấm Search.</div>
+                    <div id="cancelListResults"></div>
+                    <div id="cancelListPager"></div>
+                    <div id="cancelListLegacy" hidden="hidden">
                     <asp:DataGrid runat="server" ID="grdListUser" AutoGenerateColumns="false" 
                         Width="100%" 
                         CssClass="Grid">
@@ -129,6 +138,7 @@
                             </asp:TemplateColumn>
                         </Columns>
                     </asp:DataGrid>
+                    </div>
 
                 </td>
             </tr>            
@@ -143,6 +153,8 @@
             formatDate: 'd/m/Y'
         });       
     </script>
+        </div>
     </asp:Panel>
+    <script src="<%= ResolveUrl("~/CancelFlight/ListCancel.js?v=20261122-1") %>"></script>
     
 </asp:Content>

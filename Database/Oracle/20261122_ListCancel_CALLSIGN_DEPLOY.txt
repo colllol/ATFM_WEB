@@ -1,0 +1,36 @@
+LISTCANCEL: TÌM CALLSIGN BẰNG JAVASCRIPT/API — KHÔNG BUILD DLL
+
+Copy 2 file web:
+- prjApplication/CancelFlight/ListCancel.aspx
+- prjApplication/CancelFlight/ListCancel.js
+Giữ nguyên ListCancel.aspx.cs, designer và DLL. Ctrl+F5 sau khi copy.
+
+Không thêm/sửa procedure cho tính năng tìm kiếm này.
+Đọc qua PUT api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=SP_VIEWFLIGHTCANCEL
+Body: {"P_CALLSIGN":"HVN","P_DATE":"02/11/2026"}
+CHÚ Ý: tên tham số P_CALLSIGN của store CŨ thực tế đang lọc OPER_ID, không phải CALLSIGN.
+JavaScript gửi OPER vào tham số cũ đúng như C# hiện tại, tải TOÀN BỘ kết quả ngày/OPER,
+rồi mới lọc CALLSIGN không phân biệt hoa/thường, tìm chuỗi con (HVN7203 hoặc 7203).
+Sau lọc mới phân trang 100 dòng; STT đánh lại theo kết quả lọc. Không lọc riêng trang đang xem.
+Để OPER trống là tất cả hãng; CALLSIGN trống là tất cả chuyến trong ngày/OPER.
+Giữ nguyên cách lọc ngày của store hiện có: so sánh ngày VARCHAR chuẩn DD-Mon-YY.
+Tính năng này không tự sửa các bản ghi ngày cũ khác định dạng trong T_FLIGHTCANCEL.
+
+Nút Search và Enter không postback. JavaScript giữ các server control cũ để khớp DLL,
+ẩn grid server cũ và hiển thị danh sách API với STT, OPER, ngày, callsign, FROM, TO, ETD, xóa.
+Bỏ liên kết OnItemCommand trên grid cũ vì chức năng xóa chuyển sang API hiện có,
+không phụ thuộc DLL đã có method grdListUser_ItemCommand hay chưa.
+Ngày bắt buộc, chuẩn hóa DD/MM/YYYY trước khi gửi; mã được chuẩn hóa chữ hoa.
+Thay bộ lọc sẽ bỏ kết quả cũ, hủy/loại phản hồi cũ; bấm Search để truy vấn lại.
+Lỗi API hiển thị rõ, không giả thành danh sách rỗng thành công. Nội dung ô được escape HTML.
+Không tự tải khi mở trang, giữ cách vận hành cũ là bấm Search.
+
+Giữ chức năng xóa sẵn có qua POST:
+api/ApiExtension/ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=DELETE_FLIGHTCANCEL
+Body: {"P_ID":"<ID dòng>"}; cần procedure DELETE_FLIGHTCANCEL đã tồn tại.
+Xác nhận trước khi xóa, khóa ô tìm và nút khi xóa; xong tải lại đúng bộ lọc.
+Nếu mất phản hồi khi xóa thì báo chưa xác định, chỉ đọc lại, không tự gửi lại lệnh xóa.
+Không có lệnh xóa thật nào được chạy trong quá trình kiểm thử tính năng này.
+
+Không triển khai SQL/DDL, không sửa dữ liệu hoặc tự build/publish DLL.
+API base lấy từ window.reportApiBase của Master hiện tại, không gắn cứng địa chỉ máy chủ.
