@@ -60,9 +60,12 @@
         return records;
     }
     function headerKey(v) { return code(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/Đ/g,'D').replace(/[^A-Z0-9]/g,''); }
+    var HEADER_COLUMNS = [['STT','NO'],['FLIGHTDATE','DATE','NGAYBAY'],['CALLSIGN','FLIGHTNBR','SOHIEUCHUYENBAY'],
+        ['FROM','FROMAIRP','SANBAYDI'],['TO','TOAIRP','SANBAYDEN'],['ETD','GIOCATCANH']];
+    var REMARK_HEADERS = ['REMARK','GHICHU'];
     function isHeader(cells) {
         var k=cells.map(headerKey);
-        return ['FLIGHTDATE','DATE','NGAYBAY'].indexOf(k[1])>=0 && ['CALLSIGN','FLIGHTNBR'].indexOf(k[2])>=0 && ['FROM','FROMAIRP'].indexOf(k[3])>=0;
+        return HEADER_COLUMNS[1].indexOf(k[1])>=0 && HEADER_COLUMNS[2].indexOf(k[2])>=0 && HEADER_COLUMNS[3].indexOf(k[3])>=0;
     }
     function key(d) { return [d.FLIGHTDATE,d.CALLSIGN,d.FROM_AIRP,d.TO_AIRP].join('|'); }
     function contentKey(d) { return [d.ETD,d.ETD_PERM,d.REMARK,d.OPER_ID].join('\u0001'); }
@@ -80,15 +83,19 @@
     }
     function parseInput(raw, oper) {
         if (String(raw||'').length>1000000) return {rows:[],errors:['Dữ liệu quá lớn; tối đa 1.000.000 ký tự.']};
-        var errors=[], records=parseTsv(raw), rows=[], op=code(oper), headerSeen=false;
+        var errors=[], records=parseTsv(raw), rows=[], op=code(oper), headerSeen=false, headerHasEtdPerm=false;
         if (!/^[A-Z0-9]{2,20}$/.test(op)) errors.push('Chọn mã OPER hợp lệ (2–20 ký tự chữ/số).');
         records.forEach(function (r, index) {
             var c=r.cells.slice(), faults=[], data={ROW_NO:r.line,FLIGHTDATE:'',CALLSIGN:'',FROM_AIRP:'',TO_AIRP:'',ETD:'',ETD_PERM:'',REMARK:'',OPER_ID:op}, label='';
             while(c.length>8 && text(c[c.length-1])==='') c.pop();
             if (index===0 && isHeader(c)) {
                 headerSeen=true;
-                var h=c.map(headerKey), aliases=[['STT','NO'],['FLIGHTDATE','DATE','NGAYBAY'],['CALLSIGN','FLIGHTNBR'],['FROM','FROMAIRP'],['TO','TOAIRP'],['ETD'],['ETDPERM'],['REMARK','GHICHU']];
-                if(r.error || c.length<6 || c.length>8 || h.some(function(v,i){return aliases[i].indexOf(v)<0;})) errors.push('Tiêu đề không đúng thứ tự STT, FLIGHTDATE, CALLSIGN, FROM_AIRP, TO_AIRP, ETD, ETD_PERM, REMARK.');
+                var h=c.map(headerKey);
+                headerHasEtdPerm=h[6]==='ETDPERM';
+                var validHeader=c.length>=6 && c.length<=8 && HEADER_COLUMNS.every(function(a,i){return a.indexOf(h[i])>=0;})
+                    && (c.length===6 || (c.length===7 && (headerHasEtdPerm || REMARK_HEADERS.indexOf(h[6])>=0))
+                        || (c.length===8 && headerHasEtdPerm && REMARK_HEADERS.indexOf(h[7])>=0));
+                if(r.error || !validHeader) errors.push('Tiêu đề cần đúng thứ tự STT, FLIGHTDATE, CALLSIGN, FROM_AIRP, TO_AIRP, ETD, REMARK (7 cột), hoặc thêm ETD_PERM trước REMARK (8 cột).');
                 return;
             }
             if (!/^[A-Z0-9]{2,20}$/.test(op)) faults.push('OPER không hợp lệ.');
@@ -102,8 +109,11 @@
             if (!/^[A-Z]{3,4}$/.test(data.FROM_AIRP)) faults.push('FROM_AIRP cần IATA 3 ký tự hoặc ICAO 4 ký tự.');
             if (!/^[A-Z]{3,4}$/.test(data.TO_AIRP)) faults.push('TO_AIRP cần IATA 3 ký tự hoặc ICAO 4 ký tự.');
             try { data.ETD=parseTime(c[5],false); } catch(e) { faults.push('ETD: '+e.message); }
-            try { data.ETD_PERM=parseTime(c[6],true); } catch(e) { faults.push('ETD_PERM: '+e.message+' Nếu là ghi chú, đặt ở cột 8 và giữ TAB cột 7 trống.'); }
-            data.REMARK=text(c[7]).normalize('NFC');
+            // 7 cột mặc định: cột G là REMARK, không đoán theo nội dung (kể cả "0900").
+            // Header có ETD_PERM giữ cách đọc cũ cho dòng thiếu riêng REMARK cuối.
+            var remarkOnly=c.length===7 && !headerHasEtdPerm;
+            if(!remarkOnly){try { data.ETD_PERM=parseTime(c[6],true); } catch(e) { faults.push('ETD_PERM: '+e.message+' Mẫu 8 cột: cột 7 là ETD_PERM, cột 8 là REMARK.'); }}
+            data.REMARK=text(c[remarkOnly?6:7]).normalize('NFC');
             if (bytes(data.REMARK)>500) faults.push('REMARK vượt 500 byte UTF-8.');
             rows.push({line:r.line,data:data,dateLabel:label,rawDate:text(c[1]),status:faults.length?'INVALID':'READY',message:faults.join(' ')});
         });

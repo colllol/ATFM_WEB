@@ -23,16 +23,17 @@ function ok(x,s){if(!x)throw new Error(s);checks++;}
 function wait(fn){return new Promise((resolve,reject)=>{let i=0;function poll(){if(fn())return resolve();if(i++>220)return reject(new Error('Wait timeout'));setTimeout(poll,20);}poll();});}
 function input(id,value){el(id).value=value;el(id).dispatchEvent(new Event('input',{bubbles:true}));}
 function line(i,day='11/7/2026',to='SGN',time='800',remark=''){return [i,day,'HVN'+i,'HAN',to,time,'',remark].join('\t');}
+function line7(i,day='11/7/2026',to='SGN',time='800',remark=''){return [i,day,'HVN'+i,'HAN',to,time,remark].join('\t');}
 function checkDone(){return !el('btnPreview').disabled;}
 try{
 await wait(()=>el('fciOperators').children.length);
 ok(el('btnImport').disabled,'save initially locked');
-input('txtOper','hvn');input('txtViaText',line(1)+'\n'+line(2,undefined,''));
+input('txtOper','hvn');input('txtViaText',line7(1)+'\n'+line7(2,undefined,''));
 el('btnPreview').click();await wait(checkDone);
 ok(qaCalls.filter(x=>x.P_MODE==='IMPORT'||x.P_MODE==='VALIDATE').length===0,'all client rows checked before API or save');
 ok(el('fciPreviewRows').textContent.includes('TO_AIRP'),'empty TAB field reported');
 const dates=['11/07/2026','11/7/2026','11-Jul-26','11-JUL-26'];
-input('txtViaText',dates.map((d,i)=>line(i+1,d,undefined,undefined,i===0?'<img src=x onerror=alert(1)>':'')).join('\n')+'\n'+line(4,'11-JUL-26'));
+input('txtViaText','STT\tNgày bay\tSố hiệu chuyến bay\tSân bay đi\tSân bay đến\tGiờ cất cánh\tGhi chú\n'+dates.map((d,i)=>line7(i+1,d,undefined,undefined,i===0?'<img src=x onerror=alert(1)>':'')).join('\n')+'\n'+line7(4,'11-JUL-26'));
 el('btnPreview').click();await wait(()=>checkDone()&&!el('btnImport').disabled);
 await wait(()=>el('fciListMessage').textContent.includes('Tổng'));
 ok(qaCalls.every(x=>x.P_MODE!=='IMPORT'),'preflight does not write');
@@ -46,6 +47,9 @@ ok(el('btnImport').disabled&&el('txtViaText').disabled,'save busy guard');
 await wait(checkDone);await wait(()=>el('fciCancelRows').rows.length===4);
 ok(el('fciPreviewRows').querySelectorAll('[data-status=SAVED]').length===4,'four confirmed saved');
 ok(qaCalls.filter(x=>x.P_MODE==='IMPORT').length===1,'double click cannot duplicate send');
+const imported=JSON.parse(qaCalls.find(x=>x.P_MODE==='IMPORT').P_ROWS_JSON);
+ok(imported.every(r=>r.ETD_PERM===''),'seven-column API leaves ETD_PERM empty');
+ok(imported[0].REMARK==='<img src=x onerror=alert(1)>','seventh column preserved as REMARK through save API');
 ok(qaCalls.at(-1).P_MODE==='LIST'&&qaCalls.at(-1).P_OPER==='HVN'&&qaCalls.at(-1).P_DATE==='2026-07-11','reload exact cancellation date and OPER');
 ok(el('fciPrev').disabled&&el('fciNext').disabled,'pagination state correct');
 el('btnPreview').click();await wait(checkDone);

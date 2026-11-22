@@ -17,6 +17,34 @@ for(const s of ['0800','800','8:00','08:00','08:00:00',"'0800"])eq(api.parseTime
 eq(api.parseTime('',true),'');eq(api.parseTime('0000'),'0000');eq(api.parseTime('2359'),'2359');
 for(const s of ['','2400','1260','12345','8:1','08:00:01','-0800'])bad(()=>api.parseTime(s));
 const header='STT\tFLIGHTDATE\tCALLSIGN\tFROM_AIRP\tTO_AIRP\tETD\tETD_PERM\tREMARK';
+const header7='STT\tFLIGHTDATE\tCALLSIGN\tFROM_AIRP\tTO_AIRP\tETD\tREMARK';
+const headerVi='STT\tNgày bay\tSố hiệu chuyến bay\tSân bay đi\tSân bay đến\tGiờ cất cánh\tGhi chú';
+function seven(cells){return cells.join('\t');}
+const sampleRemark='Co ca PHEP va SLOT (2) nhung khong co KHB Hang';
+const samples=[['1','02-Nov-26','HVN1641','VVNB','VVCA','0010',sampleRemark],['2','02-Nov-26','HVN1820','VVPQ','VVTS','0015',sampleRemark],
+    ['3','02-Nov-26','HVN158','VVDN','VVNB','0100',sampleRemark],['4','02-Nov-26','HVN1620','VVPC','VVNB','0110',sampleRemark]];
+for(const prefix of ['',header7+'\n',headerVi+'\n']){
+    const result=api.parseInput(prefix+samples.map(seven).join('\n'),'HVN');
+    eq(result.errors,[]);eq(result.rows.map(r=>r.status),['READY','READY','READY','READY']);
+    eq(result.rows.map(r=>r.data.ETD_PERM),['','','','']);eq(result.rows.map(r=>r.data.REMARK),Array(4).fill(sampleRemark));
+    eq(result.rows.map(r=>r.data.ETD),['0010','0015','0100','0110']);eq(result.rows[0].data.FLIGHTDATE,'2026-11-02');
+}
+for(const note of ['', '0900', '0', 'Giữ nguyên nội dung']){
+    const result=api.parseInput(seven(samples[0].slice(0,6).concat([note])),'HVN');
+    eq([result.rows[0].status,result.rows[0].data.ETD_PERM,result.rows[0].data.REMARK],['READY','',note]);
+}
+const emptyAirport=api.parseInput(seven(['1','02-Nov-26','HVN1641','','VVCA','0010',sampleRemark]),'HVN').rows[0];
+eq([emptyAirport.status,emptyAirport.data.FROM_AIRP,emptyAirport.data.TO_AIRP,emptyAirport.data.ETD,emptyAirport.data.REMARK],['INVALID','','VVCA','0010',sampleRemark]);
+const quoted7=api.parseInput(seven(samples[0].slice(0,6).concat(['"a\tb\nc ""d"""'])),'HVN').rows[0];
+eq([quoted7.status,quoted7.data.ETD_PERM,quoted7.data.REMARK],['READY','','a\tb\nc "d"']);
+eq(api.parseInput(seven(samples[0].slice(0,6).concat(['é'.repeat(251)])),'HVN').rows[0].status,'INVALID');
+const explicitTime=api.parseInput(header+'\n'+seven(samples[0].slice(0,6).concat(['0900'])),'HVN').rows[0];
+eq([explicitTime.status,explicitTime.data.ETD_PERM,explicitTime.data.REMARK],['READY','0900','']);
+const explicit7Time=api.parseInput(header.split('\t').slice(0,7).join('\t')+'\n'+seven(samples[0].slice(0,6).concat(['0900'])),'HVN').rows[0];
+eq([explicit7Time.status,explicit7Time.data.ETD_PERM,explicit7Time.data.REMARK],['READY','0900','']);
+const mixed=api.parseInput(seven(samples[0])+'\n'+seven(samples[0].slice(0,6).concat(['',sampleRemark])),'HVN');
+eq(mixed.rows.map(r=>r.status),['READY','DUPLICATE']);
+eq(api.parseInput(seven(samples[0].slice(0,6)),'HVN').rows[0].status,'READY');
 let p=api.parseInput(header+'\r\n'+line('11/7/2026',undefined,undefined,undefined,'800','','giữ nguyên chữ thường'),'h v n');
 eq(p.errors,[]);eq(p.rows[0].line,2);eq(p.rows[0].status,'READY');
 eq(p.rows[0].data,{ROW_NO:2,FLIGHTDATE:'2026-07-11',CALLSIGN:'HVN123',FROM_AIRP:'VVNB',TO_AIRP:'VVTS',ETD:'0800',ETD_PERM:'',REMARK:'giữ nguyên chữ thường',OPER_ID:'HVN'});

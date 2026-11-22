@@ -8,9 +8,10 @@
             <input id="txtOper" type="text" maxlength="20" list="fciOperators" autocomplete="off" placeholder="Ví dụ HVN, VJC..." />
             <datalist id="fciOperators"></datalist><small id="fciLookupNote"></small>
             <label for="txtViaText">Dữ liệu chuyến bay hủy (các cột phân cách bằng TAB)</label>
-            <textarea id="txtViaText" rows="10" spellcheck="false" placeholder="STT&#9;FLIGHTDATE&#9;CALLSIGN&#9;FROM_AIRP&#9;TO_AIRP&#9;ETD&#9;ETD_PERM&#9;REMARK"></textarea>
-            <p class="fci-help">Thứ tự: <b>STT → FLIGHTDATE → CALLSIGN → FROM_AIRP → TO_AIRP → ETD → ETD_PERM → REMARK</b>.
-                Hai cột cuối không bắt buộc; giữ TAB cho ô trống. Có thể dán cả dòng tiêu đề.
+            <textarea id="txtViaText" rows="10" spellcheck="false" placeholder="STT&#9;FLIGHTDATE&#9;CALLSIGN&#9;FROM_AIRP&#9;TO_AIRP&#9;ETD&#9;REMARK"></textarea>
+            <p class="fci-help">Mẫu 7 cột: <b>STT → FLIGHTDATE → CALLSIGN → FROM_AIRP → TO_AIRP → ETD → Ghi chú</b>; tự để trống ETD_PERM.
+                Vẫn nhận mẫu 8 cột: <b>STT → FLIGHTDATE → CALLSIGN → FROM_AIRP → TO_AIRP → ETD → ETD_PERM → REMARK</b>.
+                Giữ TAB cho ô trống. Có thể dán dòng tiêu đề cột tiếng Việt hoặc tiếng Anh; không lấy phần tên báo cáo/ngày đối chiếu/hãng phía trên.
                 Ngày chấp nhận <b>11/07/2026, 11/7/2026, 11-Jul-26, 11-JUL-26</b>.
                 Giờ chấp nhận 0800, 800 hoặc 08:00; chuẩn hóa thành 0800.
                 Hỗ trợ IATA 3 ký tự hoặc ICAO 4 ký tự; IATA sẽ được đối chiếu với danh mục trước khi lưu.
@@ -43,5 +44,5 @@
             <div id="fciListPager" class="fci-actions"></div>
         </div>
     </section>
-    <script src="<%= ResolveUrl("~/Tool/ImportFlightCancel.js?v=20261122-1") %>"></script>
+    <script src="<%= ResolveUrl("~/Tool/ImportFlightCancel.js?v=20261122-2") %>"></script>
 </asp:Content>

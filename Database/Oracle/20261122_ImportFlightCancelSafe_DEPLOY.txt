@@ -37,10 +37,18 @@ API Code=00 chỉ là gọi procedure thành công, phải đọc STATUS/MESSAGE
 SAVED là đã commit; DUPLICATE là bỏ qua; INVALID/ERROR/BUSY/NOT_SAVED không phải thành công.
 
 4. ĐỊNH DẠNG VÀ QUY TẮC
-Thứ tự cột TAB:
+Mẫu 7 cột TAB (mẫu KQ4_021126_HVN.xlsx):
+STT | FLIGHTDATE | CALLSIGN | FROM_AIRP | TO_AIRP | ETD | REMARK
+Cột G là Ghi chú, tự gửi ETD_PERM=""; không đoán ghi chú là giờ dù nội dung là số.
+Vẫn nhận mẫu 8 cột cũ:
 STT | FLIGHTDATE | CALLSIGN | FROM_AIRP | TO_AIRP | ETD | ETD_PERM | REMARK
-Hai cột cuối tùy chọn. Nếu chỉ có REMARK, phải giữ ô ETD_PERM trống với TAB tương ứng.
-STT được để trống nhưng vẫn phải giữ cột. Tiêu đề tùy chọn, đúng thứ tự trên.
+Mẫu 8 cột giữ đúng ô trống. Chỉ 6 cột thì ETD_PERM và REMARK đều trống.
+Nếu dán header có ETD_PERM ở cột 7, cột 7 vẫn được đọc là ETD_PERM theo header,
+kể cả dòng thiếu ô REMARK cuối. Không có header: 7 cột luôn đọc cột cuối là REMARK.
+STT được để trống nhưng vẫn phải giữ cột. Tiêu đề cột tiếng Việt/Anh tùy chọn.
+Với mẫu KQ4, chọn A5:G29 (dữ liệu) hoặc A4:G29 (kèm tiêu đề cột), bỏ 3 dòng đầu.
+Copy lại cả ASPX + JS, Ctrl+F5; cache script đã tăng lên 20261122-2.
+Thay đổi mẫu 7 cột chỉ ở web, không đổi API/procedure/C#/DLL.
 Giữ mọi cột rỗng, hỗ trợ ô Excel có dấu nháy và ghi chú nhiều dòng/tab.
 Ngày: 11/07/2026, 11/7/2026, 11-Jul-26, 11-JUL-26 đều thành 11-Jul-26.
 Không dùng Date.parse theo thiết lập ngày của máy. Năm hai chữ số theo cửa sổ cố định
