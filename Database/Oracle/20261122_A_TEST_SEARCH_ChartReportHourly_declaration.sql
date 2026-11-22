@@ -1,0 +1,10 @@
+-- Them declaration vao PACKAGE SPEC ATFM.A_TEST_SEARCH hien co.
+-- Khong CREATE OR REPLACE ca package; neu da co thi thay dung declaration cu.
+PROCEDURE ChartReportHourly
+(
+    P_AIRPORT    IN VARCHAR2 DEFAULT 'ALL',
+    P_PERMTYPE   IN VARCHAR2 DEFAULT 'LD',
+    P_TIME_BASIS IN VARCHAR2 DEFAULT 'ETD_ETA',
+    P_REPORT_DAY IN VARCHAR2 DEFAULT NULL,
+    P_OUT_CURSOR OUT T_CURSOR
+);

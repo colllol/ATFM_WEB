@@ -171,7 +171,7 @@ for (const currentDayMode of [true, false]) {
         : selector === '.rn-grid' ? { outerHTML: '' } : {}, querySelectorAll: () => [] };
     const layoutContext = vm.createContext({ app: layoutApp, todaySummary: currentDayMode ? {} : null,
         dashboardData: { trend: { period: 'day', source: 'TEST' } }, chartTypes: { status: 'donut', airports: 'bar', trend: 'line' },
-        esc: text => text, renderDonut() {}, renderAirportChart() {}, renderTrend() {} });
+        esc: text => text, renderDonut() {}, renderAirportChart() {}, renderTrend() {}, mountHourly() {} });
     vm.runInContext(dashboard.slice(dashboard.indexOf('function renderLayout()'), dashboard.indexOf('function renderTrend(canvas')), layoutContext);
     layoutContext.renderLayout();
     assert.equal(removed, currentDayMode ? 1 : 0); checks++;
@@ -205,7 +205,7 @@ vm.runInNewContext(dashboard, { window: win, document: { readyState: 'complete',
 assert.equal(filterFrom.value, '2026-11-18'); checks++;
 assert.equal(filterTo.value, '2026-11-18'); checks++;
 assert.deepEqual(calls, ['ALL']); checks++;
-assert.equal(lowerCalls.length, 1); checks++;
+assert.equal(lowerCalls.length, 0, 'Current-day dashboard no longer requests legacy yearly trend'); checks++;
 assert.deepEqual(airportCalls, ['ALL']); checks++;
 for (const call of lowerCalls) {
     const sent = JSON.parse(call.data);
@@ -214,8 +214,10 @@ for (const call of lowerCalls) {
 }
 assert.ok(!lowerCalls.some(call => call.url.includes('FlightStatusRate.aspx/GetData')), 'No legacy status query for current-day donut'); checks++;
 assert.ok(!lowerCalls.some(call => call.url.includes('FlightOperationOverview.aspx/GetData')), 'Do not use planned flights as actual movements'); checks++;
-assert.ok(lowerCalls.some(call => call.url.includes('FlightTrendAnalysis.aspx/GetTrend'))); checks++;
-const trendRequest = JSON.parse(lowerCalls.find(call => call.url.includes('FlightTrendAnalysis.aspx/GetTrend')).data);
+assert.ok(!lowerCalls.some(call => call.url.includes('FlightTrendAnalysis.aspx/GetTrend'))); checks++;
+// The non-current-day dashboard still keeps the old report and its full contract.
+const trendLiteral = /post\(trendUrl, (\{[\s\S]+?\})\s*\)/.exec(dashboard)[1];
+const trendRequest = vm.runInNewContext('(' + trendLiteral + ')', { from: filterFrom, to: filterTo, airport, trendPeriod: 'day' });
 assert.equal(trendRequest.yearsBack, 1); checks++;
 const trendCode = fs.readFileSync(path.join(root, 'prjApplication/ReportNew/FlightTrendAnalysis.aspx.cs'), 'utf8');
 const trendSignature = /public static object GetTrend\(([^)]*)\)/.exec(trendCode);
@@ -230,6 +232,6 @@ apply.onclick();
 assert.equal(filterFrom.value, '2026-11-19'); checks++;
 assert.equal(filterTo.value, '2026-11-19'); checks++;
 assert.equal(calls.length, 2); checks++;
-assert.equal(lowerCalls.length, 2); checks++;
+assert.equal(lowerCalls.length, 0); checks++;
 assert.equal(airportCalls.length, 2); checks++;
 console.log('PASS: ' + checks + ' ChartReport today-summary and dashboard integration checks.');

@@ -73,6 +73,10 @@
         var selectedAirport = '';
         var selectedStatus = '';
         var dashboardData = null;
+        var hourlyReport = null;
+        var hourlyModuleRequest = null;
+        var hourlyChoice = { mode: 'ETD_ETA', type: 'bar' };
+        var hourlyFilters = { airport: 'ALL', permType: 'LD' };
         // Kiểu hiển thị người dùng chọn cho từng biểu đồ (chỉ liệt kê kiểu phù hợp dữ liệu).
         var chartTypes = { status: 'donut', airports: 'bar', trend: 'line' };
         var airportPalette = ['#2387c8', '#20b486', '#8a6ee8', '#f5a623', '#ef5b5b', '#17a2b8', '#c65fa8', '#7a9e37', '#5a6ee0', '#d98136', '#3aa6a0', '#9b6bd6'];
@@ -345,11 +349,37 @@
             if (old) old.outerHTML = html;
         }
 
+        function mountHourly() {
+            var holder = app.querySelector('#rnDashboardHourly');
+            if (!holder) return;
+            var settings = { airport: hourlyFilters.airport, permType: hourlyFilters.permType,
+                mode: hourlyChoice.mode, type: hourlyChoice.type, apiBase: window.reportApiBase,
+                onSelectionChange: function (value) { hourlyChoice = value; } };
+            function isCurrent() { return holder === app.querySelector('#rnDashboardHourly'); }
+            function failed() {
+                if (!isCurrent()) return;
+                holder.innerHTML = '<h2>Lưu lượng cất/hạ cánh theo giờ</h2><p role="alert">Không tải được ChartReportHourly.js. Kiểm tra file triển khai và tải lại trang.</p>';
+            }
+            function ready() {
+                if (!isCurrent()) return;
+                if (!window.ChartReportHourly || !window.ChartReportHourly.create) { failed(); return; }
+                if (hourlyReport) hourlyReport.destroy();
+                hourlyReport = window.ChartReportHourly.create(holder, settings);
+            }
+            if (window.ChartReportHourly) { ready(); return; }
+            holder.innerHTML = '<h2>Lưu lượng cất/hạ cánh theo giờ</h2><p role="status">Đang tải biểu đồ theo giờ…</p>';
+            if (!hourlyModuleRequest) {
+                hourlyModuleRequest = window.jQuery.ajax({ url: '../ReportNew/ChartReportHourly.js?v=20261122-1', dataType: 'script', cache: true, timeout: 30000 });
+                hourlyModuleRequest.fail(function () { hourlyModuleRequest = null; });
+            }
+            hourlyModuleRequest.done(ready).fail(failed);
+        }
+
         function renderLayout() {
             var trend = dashboardData.trend;
             var html = '<div class="rn-grid"><article class="rn-card wide rn-dashboard-chart-card"><div class="rn-chart-head"><h2>Trạng thái chuyến bay</h2><select class="rn-chart-type-select" id="rnStatusChartType" title="Chọn kiểu biểu đồ"><option value="donut">Biểu đồ tròn</option><option value="bar">Biểu đồ cột</option></select></div><p class="rn-card-subtitle" id="rnDashboardStatusSubtitle"></p><div id="rnDashboardDonut"></div></article>' +
                 '<article class="rn-card wide rn-dashboard-chart-card"><div class="rn-chart-head"><h2>Cất/hạ cánh sân bay</h2><select class="rn-chart-type-select" id="rnAirportChartType" title="Chọn kiểu biểu đồ"><option value="bar">Biểu đồ cột</option><option value="line">Biểu đồ đường</option><option value="donut">Biểu đồ tròn</option></select></div><p class="rn-card-subtitle">Lượt cất/hạ cánh thực tế • LD • Không gồm CNL</p><div class="rn-airport-chart-scroll rn-dashboard-chart-scroll" id="rnDashboardBarsWrap"><div class="rn-airport-chart" id="rnDashboardBars"></div></div><div class="rn-legend"><span><i class="rn-dot" style="background:#2387c8"></i>Cất cánh</span><span><i class="rn-dot" style="background:#20b486"></i>Hạ cánh</span></div><div class="rn-card-subtitle rn-dashboard-bar-detail" id="rnDashboardBarDetail">Nhấn vào một cụm cột để xem trạng thái của sân bay</div></article>' +
-                '<article class="rn-card wide rn-trend-card"><div class="rn-trend-head"><div><h2>Xu hướng khai thác theo ' + (trend.period === 'month' ? 'tháng' : 'ngày') + '</h2><p class="rn-card-subtitle">Chỉ gồm chuyến Hoàn thành và Delay • Nguồn: ' + esc(trend.source) + '</p></div><div class="rn-trend-legend"><span><i style="background:#9bb0c1"></i>Cùng kỳ năm trước</span><span><i style="background:#2387c8"></i>Kỳ hiện tại</span><select class="rn-chart-type-select" id="rnTrendChartType" title="Chọn kiểu hiển thị"><option value="line">Biểu đồ đường</option><option value="bar">Biểu đồ cột</option><option value="list">Danh sách</option></select></div></div><div class="rn-trend-chart-wrap" id="rnDashboardTrendChart"><canvas id="rnDashboardTrend" class="rn-trend-canvas"></canvas><div id="rnDashboardTrendTooltip" class="rn-trend-tooltip" role="status"></div></div><div id="rnDashboardTrendList" hidden></div><p class="rn-trend-hint" id="rnDashboardTrendHint"><i class="fa fa-mouse-pointer"></i> Di chuột lên từng mốc để xem số lượng chuyến bay.</p></article>' +
+                (todaySummary ? '<article class="rn-card wide" id="rnDashboardHourly"></article>' : '<article class="rn-card wide rn-trend-card"><div class="rn-trend-head"><div><h2>Xu hướng khai thác theo ' + (trend.period === 'month' ? 'tháng' : 'ngày') + '</h2><p class="rn-card-subtitle">Chỉ gồm chuyến Hoàn thành và Delay • Nguồn: ' + esc(trend.source) + '</p></div><div class="rn-trend-legend"><span><i style="background:#9bb0c1"></i>Cùng kỳ năm trước</span><span><i style="background:#2387c8"></i>Kỳ hiện tại</span><select class="rn-chart-type-select" id="rnTrendChartType" title="Chọn kiểu hiển thị"><option value="line">Biểu đồ đường</option><option value="bar">Biểu đồ cột</option><option value="list">Danh sách</option></select></div></div><div class="rn-trend-chart-wrap" id="rnDashboardTrendChart"><canvas id="rnDashboardTrend" class="rn-trend-canvas"></canvas><div id="rnDashboardTrendTooltip" class="rn-trend-tooltip" role="status"></div></div><div id="rnDashboardTrendList" hidden></div><p class="rn-trend-hint" id="rnDashboardTrendHint"><i class="fa fa-mouse-pointer"></i> Di chuột lên từng mốc để xem số lượng chuyến bay.</p></article>') +
                 '<article class="rn-card wide"><h2>Truy cập nhanh báo cáo</h2><p class="rn-card-subtitle">Mở báo cáo chi tiết tương ứng với từng khu vực dữ liệu</p><div class="rn-links"><a class="rn-link" href="../ReportNew/FlightOperationOverview.aspx">Tổng quan khai thác <i class="fa fa-arrow-right"></i></a><a class="rn-link" href="../ReportNew/FlightStatusRate.aspx">Tỷ lệ trạng thái <i class="fa fa-arrow-right"></i></a><a class="rn-link" href="../ReportNew/FlightTrendAnalysis.aspx">Phân tích xu hướng <i class="fa fa-arrow-right"></i></a></div></article></div>';
             var old = app.querySelector('.rn-grid');
             if (old) old.outerHTML = html;
@@ -358,10 +388,10 @@
             var trendType = app.querySelector('#rnTrendChartType');
             statusType.value = chartTypes.status;
             airportType.value = chartTypes.airports;
-            trendType.value = chartTypes.trend;
+            if (trendType) trendType.value = chartTypes.trend;
             statusType.onchange = function () { chartTypes.status = this.value; renderDonut(); };
             airportType.onchange = function () { chartTypes.airports = this.value; renderAirportChart(); };
-            trendType.onchange = function () {
+            if (trendType) trendType.onchange = function () {
                 chartTypes.trend = this.value;
                 renderTrend(app.querySelector('#rnDashboardTrend'), app.querySelector('#rnDashboardTrendTooltip'), trend);
             };
@@ -372,7 +402,8 @@
             }
             renderDonut();
             renderAirportChart();
-            renderTrend(app.querySelector('#rnDashboardTrend'), app.querySelector('#rnDashboardTrendTooltip'), trend);
+            if (todaySummary) mountHourly();
+            else renderTrend(app.querySelector('#rnDashboardTrend'), app.querySelector('#rnDashboardTrendTooltip'), trend);
         }
 
         function renderTrend(canvas, tooltip, data) {
@@ -533,6 +564,9 @@
         }
 
         function load() {
+            if (hourlyReport) { hourlyReport.destroy(); hourlyReport = null; }
+            var hourlyPerm = app.querySelector('#rnChartReportPermType');
+            hourlyFilters = { airport: airport.value || 'ALL', permType: hourlyPerm ? hourlyPerm.value : 'LD' };
             if (todaySummary) {
                 today = new Date();
                 from.value = formatDate(today);
@@ -564,7 +598,7 @@
                 todaySummary ? todaySummary.loadAirports(airport.value) : post(overviewUrl, {
                     fromDate: from.value, toDate: to.value, airport: airport.value
                 }),
-                post(trendUrl, {
+                todaySummary ? window.jQuery.when({ period: 'hour', labels: [], current: [] }) : post(trendUrl, {
                     fromDate: from.value, toDate: to.value, airport: airport.value,
                     oper: 'ALL', period: trendPeriod, yearsBack: 1
                 })
