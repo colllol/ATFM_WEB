@@ -16,14 +16,17 @@ let report, finish;
 const completed = new Promise(resolve => { finish = resolve; });
 function day(s, i) { return new Date(Date.parse(s) + i * 86400000).toISOString().slice(0, 10); }
 function summary(p) {
-    const c = api.comparison(p.P_FROM_DATE, p.P_TO_DATE, p.P_COMPARE);
+    const q = api.validate({from:p.P_FROM_DATE,to:p.P_TO_DATE,period:p.P_PERIOD,compare:p.P_COMPARE,years:p.P_YEARS,airport:p.P_AIRPORT,oper:p.P_OPER,permType:p.P_PERMTYPE},'2026-11-22');
+    const periods = api.periodList(q), c = periods[1];
     const meta = { FROM_DATE:p.P_FROM_DATE, TO_DATE:p.P_TO_DATE, COMPARE_FROM:c.from, COMPARE_TO:c.to,
-        UTC_TODAY:'2026-11-22', PERIOD:p.P_PERIOD, COMPARE:p.P_COMPARE, AIRPORT:p.P_AIRPORT, OPER:p.P_OPER, PERMTYPE:p.P_PERMTYPE };
+        UTC_TODAY:'2026-11-22', PERIOD:p.P_PERIOD, COMPARE:p.P_COMPARE, YEARS:p.P_YEARS, AIRPORT:p.P_AIRPORT, OPER:p.P_OPER, PERMTYPE:p.P_PERMTYPE };
     const rows = Object.entries(meta).map(([k,v]) => ({ROW_KIND:'META',ITEM_KEY:k,ITEM_VALUE:v}));
-    for(const [side,from,to] of [['CURRENT',p.P_FROM_DATE,p.P_TO_DATE],['COMPARE',c.from,c.to]]) {
+    for(const [index,period] of periods.entries()) {
+        const side=period.side,from=period.from,to=period.to;
+        rows.push({ROW_KIND:'PERIOD',PERIOD_SIDE:side,ITEM_KEY:from.slice(0,4),ITEM_VALUE:from+'|'+to});
         let total=0;
         for(let i=0,s=from;s<=to;s=day(from,++i)) {
-            const n= Math.round((side==='CURRENT'?1420:1300)+Math.sin(i*0.9)*180+i*3);
+            const n= Math.round(1420-index*120+Math.sin(i*0.9)*180+i*3);
             total+=n; rows.push({ROW_KIND:'DAY',PERIOD_SIDE:side,ITEM_KEY:s,FLIGHT_COUNT:n,HAS_DATA:1});
         }
         rows.push({ROW_KIND:'OPERATOR',PERIOD_SIDE:side,ITEM_KEY:'HVN',FLIGHT_COUNT:total-200}, {ROW_KIND:'OPERATOR',PERIOD_SIDE:side,ITEM_KEY:'VJC',FLIGHT_COUNT:200});
@@ -39,8 +42,8 @@ const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>
 <script>
 const RealDate=Date; window.Date=class extends RealDate{constructor(...a){super(...(a.length?a:['2026-11-22T10:00:00Z']));}static now(){return new RealDate('2026-11-22T10:00:00Z').getTime();}};
 window.qaErrors=[];window.addEventListener('error',e=>qaErrors.push(e.message));window.addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));
-window.reportApiBase='/api/';window.jQuery={ajax:function(o){const done=[],fail=[],abort=new AbortController();const result={done(fn){done.push(fn);return result;},fail(fn){fail.push(fn);return result;},abort(){abort.abort();}};fetch(o.url,{method:o.method,headers:{'Content-Type':o.contentType},body:o.data,signal:abort.signal}).then(r=>r.json()).then(r=>done.forEach(fn=>fn(r))).catch(e=>fail.forEach(fn=>fn({},e.name==='AbortError'?'abort':'error')));return result;}};
-</script></head><body><section class="rn-app" data-report-view="trend-finished"></section>
+window.reportApiBase='/api/';window.qaCalls=[];window.jQuery={ajax:function(o){qaCalls.push(JSON.parse(o.data));const done=[],fail=[],abort=new AbortController();const result={done(fn){done.push(fn);return result;},fail(fn){fail.push(fn);return result;},abort(){abort.abort();}};fetch(o.url,{method:o.method,headers:{'Content-Type':o.contentType},body:o.data,signal:abort.signal}).then(r=>r.json()).then(r=>done.forEach(fn=>fn(r))).catch(e=>fail.forEach(fn=>fn({},e.name==='AbortError'?'abort':'error')));return result;}};
+</script></head><body><form id="qaForm"><section class="rn-app" data-report-view="trend-finished"></section></form>
 <script src="/ReportControls.js"></script><script src="/FlightTrendAnalysisFinished.js"></script>
 <script>
 window.addEventListener('DOMContentLoaded',async()=>{
@@ -66,6 +69,49 @@ await wait(()=>document.querySelector('#ftChartType')&&document.querySelectorAll
 ok(document.querySelector('#ftMoving').disabled,'weekly moving average disabled');
 document.querySelector('[data-preset="30"]').click();await wait(()=>document.querySelectorAll('[data-point]').length===30);
 ok(document.querySelector('#ftPeriod').value==='DAY','preset mode');
+const compare=document.querySelector('#ftCompare');compare.value='YEARS';compare.dispatchEvent(new Event('change'));
+ok(!document.querySelector('#ftYears').hidden,'multi-year controls visible');
+const beforeYears=qaCalls.length;
+for(const y of ['2024','2023']){const c=document.querySelector('[data-year="'+y+'"]');c.checked=true;c.dispatchEvent(new Event('change'));}
+ok(qaCalls.length===beforeYears,'editing years does not query');
+document.querySelector('#ftApply').click();
+ok(qaCalls.length===beforeYears+1,'one request for all selected years');
+ok(qaCalls.at(-1).P_YEARS==='2025,2024,2023','canonical year payload');
+ok([...document.querySelectorAll('[data-preset]')].every(b=>b.disabled)&&document.querySelector('#ftRefresh').disabled,'query buttons locked');
+document.querySelector('[data-preset]').onclick();ok(qaCalls.length===beforeYears+1,'busy guard blocks programmatic preset');
+await wait(()=>document.querySelectorAll('[data-toggle-year]').length===4);
+ok(document.querySelector('#ftYearExport').closest('article').querySelectorAll('tbody tr').length===4,'year summary four rows');
+ok(document.querySelectorAll('#ftChart polyline:not([stroke-dasharray])').length===4,'four year lines');
+const toggle=document.querySelector('[data-toggle-year="Y2024"]');toggle.click();ok(document.querySelectorAll('#ftChart polyline:not([stroke-dasharray])').length===3,'hide year locally');toggle.click();
+ok(qaCalls.length===beforeYears+1,'legend does not query');
+document.querySelector('[data-point]').focus();ok(!document.querySelector('#ftHover').hidden&&document.querySelector('#ftHover').textContent.includes('2023'),'multi-year tooltip');
+document.querySelector('[data-detail][data-side="Y2024"]').click();await wait(()=>document.querySelector('.ft-modal .ft-table'));
+ok(qaCalls.at(-1).P_DETAIL_SIDE==='Y2024'&&qaCalls.at(-1).P_DETAIL_FROM.startsWith('2024-'),'detail exact older year');document.querySelector('#ftClose').click();
+document.querySelector('[data-detail][data-side="COMPARE"]').click();await wait(()=>document.querySelector('.ft-modal .ft-table'));
+ok(qaCalls.at(-1).P_DETAIL_SIDE==='Y2025','baseline detail maps to actual year');document.querySelector('#ftClose').click();
+const beforeCache=qaCalls.length;document.querySelector('#ftApply').click();ok(qaCalls.length===beforeCache,'reuse cached summary');
+ok(document.querySelector('#ftFilterNote').textContent.includes('bộ nhớ tạm'),'cache notice');
+document.querySelector('#ftRefresh').click();ok(qaCalls.length===beforeCache+1,'force reload bypasses cache');await wait(()=>document.querySelectorAll('[data-toggle-year]').length===4);
+const beforeLimit=qaCalls.length;
+for(const y of ['2019','2022','2021']){const c=document.querySelector('[data-year="'+y+'"]');c.checked=true;c.dispatchEvent(new Event('change'));}
+ok(document.querySelectorAll('[data-remove-year]').length===5&&document.querySelector('#ftYearCount').textContent.includes('5/5'),'five-year UI limit');
+ok(!document.querySelector('[data-year="2021"]').checked,'sixth year rejected');
+for(const y of ['2019','2022'])document.querySelector('[data-remove-year="'+y+'"]').click();
+ok(qaCalls.length===beforeLimit,'year selector does not auto query');
+const fromBox=document.querySelector('#ftFrom'),oldFrom=fromBox.value;fromBox.value='2023-10-23';fromBox.dispatchEvent(new Event('change'));
+document.querySelector('[data-remove-year="2025"]').click();ok(!document.querySelector('[data-remove-year="2025"]'),'remove invalid selection after changing base year');
+fromBox.value=oldFrom;fromBox.dispatchEvent(new Event('change'));const back=document.querySelector('[data-year="2025"]');back.checked=true;back.dispatchEvent(new Event('change'));
+ok(document.querySelectorAll('[data-remove-year]').length===3,'restore years without query');
+const older=document.querySelector('#ftExtraYear');older.value='2009';const enter=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});older.dispatchEvent(enter);
+ok(enter.defaultPrevented&&!!document.querySelector('[data-remove-year="2009"]'),'Enter adds arbitrary old year without form submit');document.querySelector('[data-remove-year="2009"]').click();
+const realNow=Date.now;Date.now=()=>realNow()+300001;document.querySelector('#ftApply').click();
+ok(qaCalls.length===beforeLimit+1,'expired cache queried again');await wait(()=>document.querySelectorAll('[data-toggle-year]').length===4);Date.now=realNow;
+URL.createObjectURL=blob=>{window.qaExportBlob=blob;return 'blob:local-test';};HTMLAnchorElement.prototype.click=function(){window.qaExportName=this.download;};
+document.querySelector('#ftYearExport').click();document.querySelector('.rn-export-submit').click();const yearsXml=await window.qaExportBlob.text();
+ok((yearsXml.match(/<Row>/g)||[]).length===6&&yearsXml.includes('2023'),'export all year summaries');
+document.querySelector('#ftExport').click();ok(document.querySelectorAll('.rn-export-grid input').length===9,'multi-year daily export columns');document.querySelector('.rn-export-submit').click();const daysXml=await window.qaExportBlob.text();
+ok((daysXml.match(/<Row>/g)||[]).length===32&&daysXml.includes('2024'),'export all multi-year day rows');
+URL.createObjectURL=originalUrl;HTMLAnchorElement.prototype.click=originalClick;
 ok(qaErrors.length===0,'no runtime errors: '+qaErrors.join(';'));ok(document.documentElement.scrollWidth<=window.innerWidth+2,'no page horizontal overflow');
 document.documentElement.setAttribute('data-qa','PASS '+checks);
 await fetch('/results',{method:'POST',body:JSON.stringify({checks,errors:qaErrors})});
@@ -75,7 +121,7 @@ await fetch('/results',{method:'POST',body:JSON.stringify({checks,errors:qaError
 const server=http.createServer((req,res)=>{
     if(req.url.startsWith('/api/')) {
         let data='';req.on('data',c=>data+=c);req.on('end',()=>{
-            try{assert.equal(req.method,'PUT');assert.match(req.headers['content-type'],/application\/json/);const p=JSON.parse(data);requests.push(p);assert(Object.values(p).every(v=>v!==null));res.setHeader('Content-Type','application/json');res.end(JSON.stringify(p.P_MODE==='DETAIL'?details(p):summary(p)));}
+            try{assert.equal(req.method,'PUT');assert(req.url.includes('storeName=FlightTrendSummaryYears'));assert.match(req.headers['content-type'],/application\/json/);const p=JSON.parse(data);requests.push(p);assert(Object.values(p).every(v=>v!==null));res.setHeader('Content-Type','application/json');res.end(JSON.stringify(p.P_MODE==='DETAIL'?details(p):summary(p)));}
             catch(e){errors.push(String(e));res.statusCode=500;res.end('{}');}
         });return;
     }
@@ -86,13 +132,13 @@ const server=http.createServer((req,res)=>{
 (async()=>{
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const port=server.address().port;
-    const child=cp.spawn(edge,['--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--disable-extensions','--user-data-dir='+profile,'--window-size='+(mobile?'430,1800':'1600,1800'),'--virtual-time-budget=12000','--screenshot='+screenshot,'http://127.0.0.1:'+port],{windowsHide:true,stdio:['ignore','ignore','pipe']});
+    const child=cp.spawn(edge,['--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--disable-extensions','--user-data-dir='+profile,'--window-size='+(mobile?'500,2200':'1600,2200'),'--virtual-time-budget=12000','--screenshot='+screenshot,'http://127.0.0.1:'+port],{windowsHide:true,stdio:['ignore','ignore','pipe']});
     let diagnostic=''; child.stderr.on('data',data=>{diagnostic=(diagnostic+data).slice(-2000);});
     let timer;const timed=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Headless browser timed out')),45000);});
     try{
         const exited=new Promise((_,reject)=>{child.once('error',reject);child.once('exit',code=>{if(!report)reject(new Error('Browser exited '+code+' before test results. '+diagnostic));});});
         await Promise.race([completed,timed,exited]);
-        assert.deepEqual(errors,[]);assert.deepEqual(report.errors,[]);assert(requests.some(p=>p.P_MODE==='DETAIL'));assert(requests.length>=4);
+        assert.deepEqual(errors,[]);assert.deepEqual(report.errors,[]);assert(requests.some(p=>p.P_MODE==='DETAIL'));assert(requests.some(p=>p.P_YEARS==='2025,2024,2023'));assert(requests.length>=4);
         console.log('PASS:',report.checks,'real-browser UI checks;',requests.length,'local fixture API requests.');
         await new Promise(resolve=>{if(child.exitCode!==null)resolve();else{child.on('exit',resolve);setTimeout(resolve,10000);}});
         console.log('Screenshot:',screenshot);

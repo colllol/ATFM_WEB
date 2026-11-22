@@ -89,7 +89,7 @@ for (const edit of [
     r => { r.ListValue.find(x => x.ROW_KIND === 'DAY').FLIGHT_COUNT = 0.1; },
     r => { r.ListValue = r.ListValue.filter(x => !(x.ROW_KIND === 'DAY' && x.ITEM_KEY === '2026-11-19')); }
 ]) check(() => { const response = JSON.parse(JSON.stringify(f.response)); edit(response); assert.throws(() => api.parse(response, f.q)); });
-check(() => assert.deepEqual(api.payload(f.q), { P_MODE: 'SUMMARY', P_FROM_DATE: '2026-11-19', P_TO_DATE: '2026-11-21', P_PERIOD: 'DAY', P_COMPARE: 'YEAR', P_AIRPORT: 'ALL', P_OPER: 'ALL', P_PERMTYPE: 'LD', P_DETAIL_SIDE: 'CURRENT', P_DETAIL_FROM: '', P_DETAIL_TO: '', P_PAGE_INDEX: 0, P_PAGE_SIZE: 100 }));
+check(() => assert.deepEqual(api.payload(f.q), { P_MODE: 'SUMMARY', P_FROM_DATE: '2026-11-19', P_TO_DATE: '2026-11-21', P_PERIOD: 'DAY', P_COMPARE: 'YEAR', P_YEARS: '', P_AIRPORT: 'ALL', P_OPER: 'ALL', P_PERMTYPE: 'LD', P_DETAIL_SIDE: 'CURRENT', P_DETAIL_FROM: '', P_DETAIL_TO: '', P_PAGE_INDEX: 0, P_PAGE_SIZE: 100 }));
 check(() => assert.equal(api.payload(f.q, { side: 'COMPARE', from: '2025-11-19', to: '2025-11-20', page: 2 }).P_PAGE_INDEX, 2));
 for (const type of ['line', 'bar', 'area']) check(() => {
     const svg = api.plot(gaps, type, true); assert.match(svg, /<svg/); assert.equal((svg.match(/data-point=/g) || []).length, 3); assert.doesNotMatch(svg, /NaN|Infinity|undefined/);
@@ -109,7 +109,7 @@ l.run({}, r => r);
 check(() => { requests[4].failNow('timeout'); assert.match(states.at(-1).error, /thời gian/); });
 check(() => { const fail = api.loader(() => { throw new Error('missing transport'); }, s => states.push(s)); fail.run({}, r => r); assert.equal(states.at(-1).error, 'missing transport'); });
 const aspx = fs.readFileSync(path.join(__dirname, '../prjApplication/ReportNew/FlightTrendAnalysis.aspx'), 'utf8');
-check(() => assert.match(aspx, /FlightTrendAnalysisFinished\.js\?v=20261122-1/));
+check(() => assert.match(aspx, /FlightTrendAnalysisFinished\.js\?v=20261122-2/));
 check(() => assert.doesNotMatch(aspx, /src=.*(?:ReportNew\.js|FlightTrendAnalysis\.js)/));
 check(() => assert.match(aspx, /Inherits="prjApplication\.ReportNew\.FlightTrendAnalysis"/));
 console.log('PASS:', checks, 'finished-flight trend JavaScript/API/calendar/stale-response checks.');
