@@ -1697,15 +1697,18 @@
             return payload;
         }
         function readFinishedAcceptedInsertResult(response) {
-            if (!response || ['00', '0'].indexOf(String(response.Code)) < 0 || !Array.isArray(response.ListValue) || response.ListValue.length !== 1)
+            if (!response || ['00', '0'].indexOf(String(response.Code)) < 0)
                 return { unknown: true, message: response && response.Message || 'API không trả kết quả thêm mới.' };
-            var row = response.ListValue[0];
-            if (row && ['INVALID', 'ERROR'].indexOf(row.STATUS) >= 0)
-                return { unknown: false, message: row.MESSAGE || 'Không thêm được chuyến bay; đã rollback.' };
-            if (row && row.STATUS === 'SAVED' && /^[1-9]\d*$/.test(String(row.FLIGHT_ID || '')) && String(row.ISACCEPTED) === '1'
-                && (typeof row.FLIGHT_ID !== 'number' || Number.isSafeInteger(row.FLIGHT_ID)))
-                return { ok: true, id: String(row.FLIGHT_ID) };
-            return { unknown: true, message: 'Chưa xác nhận được ID mới và ISACCEPTED=1.' };
+            var value = response.ListValue;
+            if (typeof value !== 'string' && typeof value !== 'number')
+                return { unknown: true, message: 'API chưa trả ID dạng số. Kiểm tra SPEC/BODY mới và cache tham số API.' };
+            var id = String(value).trim();
+            if (id === '-2') return { unknown: false, message: 'Dữ liệu không hợp lệ theo procedure (-2); chưa thêm chuyến bay.' };
+            if (id === '-3') return { unknown: false, message: 'Không thêm được chuyến bay (-3); procedure đã rollback. Kiểm tra ràng buộc dữ liệu/trigger/audit.' };
+            if (/^[1-9]\d*$/.test(id) && (typeof value !== 'number' || Number.isSafeInteger(value)))
+                return { ok: true, id: id };
+            // -1 can also come from a provider/connection failure after COMMIT; never retry blindly.
+            return { unknown: true, message: 'Chưa xác nhận được ID chuyến bay đã lưu (kết quả: ' + id + ').' };
         }
         function freezeFinishedAcceptedInsertRow(row) {
             // A saved/unknown draft must not enter Update/Update ADV with its temporary row ID.
@@ -1744,7 +1747,7 @@
                     var outcome = { unknown: true, message: 'Không nhận được phản hồi API.' };
                     try {
                         $.ajax({ async: false, method: 'PUT',
-                            url: base.replace(/\/?$/, '/') + 'api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=InsertFinishedFlightAccepted',
+                            url: base.replace(/\/?$/, '/') + 'api/ApiExtension/ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=InsertFinishedFlightAccepted',
                             contentType: 'application/json; charset=utf-8', dataType: 'json', data: JSON.stringify(plan.payload)
                         }).done(function (response) { outcome = readFinishedAcceptedInsertResult(response); })
                           .fail(function () { outcome = { unknown: true, message: 'Mất phản hồi khi thêm chuyến bay.' }; });

@@ -15,17 +15,21 @@ for(const day of ['2026-11-23','23-11-2026','23/11/2026'])eq(payload({...base,FL
 for(const values of [{FLIGHTDATE:'2026-02-30'},{FLIGHTNBR:''},{PURPOSE:''},{ETD:'123'},{CRAFT_ID:'1.2'},{CRAFT_ID:'1e2'},{VALIDHOURS:'100'},{OPER_ID:'ABCD'},{VIA:'x'.repeat(501)},{REMARK:'x'.repeat(1001)},{LASTUSER:'x'.repeat(11)}])bad(()=>payload({...base,...values}));
 eq(payload({...base,CRAFT_ID:0}).P_CRAFT_ID,'0');eq(payload({...base,VALIDHOURS:'24'}).P_VALIDHOURS,'24');
 eq(payload({...base,VIA:'A\nB',REMARK:'Mixed case kept'}).P_REMARK,'Mixed case kept');
-const saved={Code:'00',ListValue:[{STATUS:'SAVED',FLIGHT_ID:'123',ISACCEPTED:1}]};
+const saved={Code:'00',ListValue:'123'};
 eq(read(saved),{ok:true,id:'123'});
-for(const r of [null,{Code:'-99'},{Code:'00',ListValue:[]},{Code:'00',ListValue:'1'},
+eq(read({Code:0,ListValue:123}),{ok:true,id:'123'});
+eq(read({Code:'00',ListValue:'9007199254740993'}),{ok:true,id:'9007199254740993'});
+for(const r of [null,{Code:'-99'},{Code:'-1',ListValue:'123'},{Code:'00',ListValue:[]},{Code:'00',ListValue:[123]},
     {Code:'00',ListValue:[{STATUS:'SAVED',FLIGHT_ID:'123',ISACCEPTED:0}]},
     {Code:'00',ListValue:[{STATUS:'SAVED',FLIGHT_ID:'123',ISACCEPTED:true}]},
     {Code:'00',ListValue:[{STATUS:'SAVED',FLIGHT_ID:null,ISACCEPTED:1}]},
-    {Code:'00',ListValue:[{STATUS:'SAVED',FLIGHT_ID:Number.MAX_SAFE_INTEGER+1,ISACCEPTED:1}]}])eq(read(r).unknown,true);
-eq(read({Code:'00',ListValue:[{STATUS:'INVALID',MESSAGE:'bad date'}]}),{unknown:false,message:'bad date'});
-eq(read({Code:'00',ListValue:[{STATUS:'ERROR',MESSAGE:'rolled back'}]}),{unknown:false,message:'rolled back'});
+    ...[null,undefined,true,{},'',0,'0',-1,'-1','-99','123.0','1e3','-123',Number.MAX_SAFE_INTEGER+1].map(v=>({Code:'00',ListValue:v}))])eq(read(r).unknown,true);
+eq(read({Code:'00',ListValue:'-2'}).unknown,false);
+eq(read({Code:'00',ListValue:-3}).unknown,false);
 const insert=source.slice(source.indexOf('// BEGIN approved insert:'),source.indexOf('function getAdvancedUpdateSelectedRows()',a));
 eq(insert.includes('api/FinishedFlights/Insert'),false);eq(insert.includes('checkValidCustomMinlenght'),false);
 eq(insert.includes('storeName=InsertFinishedFlightAccepted'),true);
+eq(insert.includes('api/ApiExtension/ExcutePostReturnInt?'),true);
+eq(insert.includes('api/ApiExtension/ExcuteTable?'),false);
 const normal=fs.readFileSync('prjApplication/FinishFlights/ListFinishedFlights.aspx','utf8');eq(normal.includes('api/FinishedFlights/Insert'),true);eq(normal.includes('storeName=InsertFinishedFlightAccepted'),false);
 console.log('PASS:',checks,'approved insert payload, response and page isolation assertions. No real API requests.');

@@ -22,7 +22,7 @@ window.btnSearch_OnClick=function(){searches++;};window.btnClearValue_OnClick=fu
 Date.prototype.format=function(){return this.getFullYear()+'-'+('0'+(this.getMonth()+1)).slice(-2)+'-'+('0'+this.getDate()).slice(-2);};
 $.ajax=function(o){
  const p=JSON.parse(o.data);qaRequests.push({url:o.url,method:o.method,contentType:o.contentType,payload:p});if(onRequest)onRequest();
- const d=$.Deferred(),r=responses.length?responses.shift():{Code:'00',ListValue:[{STATUS:'SAVED',FLIGHT_ID:String(++nextId),ISACCEPTED:1}]};
+ const d=$.Deferred(),r=responses.length?responses.shift():{Code:'00',ListValue:String(++nextId)};
  if(r==='NETWORK_ERROR')d.reject({},'error');else d.resolve(r);return d.promise();
 };
 addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandledrejection',e=>qaErrors.push(String(e.reason)));
@@ -38,10 +38,10 @@ function fill(row,changes={}){Object.entries({...values,...changes}).forEach(([k
 function f7(){window.onkeydown({which:118,keyCode:118});return el('tblSource').tBodies[0].lastElementChild;}
 function copy(){const first=el('tblSource').tBodies[0].firstElementChild;rowId=first.id;return f7();}
 function click(){el('insert').click();}
-function saved(id='9001',accepted=1){return {Code:'00',ListValue:[{STATUS:'SAVED',FLIGHT_ID:id,ISACCEPTED:accepted}]};}
+function saved(id='9001'){return {Code:'00',ListValue:id};}
 try{
 reset();let row=fill(f7());ok(row&&row.getAttribute('data-isInsert')==='true','real F7 creates draft row');click();
-ok(qaRequests.length===1&&qaRequests[0].url.endsWith('storeName=InsertFinishedFlightAccepted'),'F7 routes to dedicated approved store');
+ok(qaRequests.length===1&&qaRequests[0].url.endsWith('api/ApiExtension/ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=InsertFinishedFlightAccepted'),'F7 routes to scalar endpoint, not double-execute ExcuteTable');
 ok(qaRequests[0].method==='PUT'&&qaRequests[0].contentType.includes('application/json'),'generic API JSON contract');
 ok(Object.keys(qaRequests[0].payload).length===21&&Object.values(qaRequests[0].payload).every(x=>typeof x==='string'),'all 21 parameters are strings, no JSON null');
 ok(qaRequests[0].payload.P_FLIGHTDATE==='2026-11-23'&&qaRequests[0].payload.P_ETD==='0010','date normalized, time zeros kept');
@@ -55,20 +55,22 @@ ok(qaRequests[0].payload.P_CRAFT_ID==='12','F7 copied craft ID retained');ok(!or
 reset();original=f7();original.id='502';original.setAttribute('data-isInsert','false');row=fill(copy());click();ok(qaRequests.length===1,'unrelated old row with missing data does not block valid new row');
 reset();row=fill(f7(),{txtFLIGHTDATE:'31-11-2026'});click();ok(qaRequests.length===0&&qaAlerts.at(-1).includes('FLIGHTDATE'),'invalid draft date blocked before API');
 reset();row=fill(f7());let second=fill(copy(),{txtFLIGHTNBR:'HVN1820',txtETD:'123'});click();ok(qaRequests.length===0,'validate all new rows before first insert');
-reset();row=fill(f7());second=fill(copy(),{txtFLIGHTNBR:'HVN1820'});responses=[saved('9101'),{Code:'00',ListValue:[{STATUS:'ERROR',MESSAGE:'SIMULATED AUDIT ERROR'}]}];click();
+reset();row=fill(f7());second=fill(copy(),{txtFLIGHTNBR:'HVN1820'});responses=[saved('9101'),{Code:'00',ListValue:'-3'}];click();
 ok(qaRequests.length===2&&row.getAttribute('data-isInsert')==='false'&&second.getAttribute('data-isInsert')==='true','partial success keeps failed draft and marks saved row');
-ok(searches===0&&qaAlerts.at(-1).includes('1/2')&&qaAlerts.at(-1).includes('SIMULATED AUDIT ERROR'),'no refresh loses unsaved drafts after error');
+ok(searches===0&&qaAlerts.at(-1).includes('1/2')&&qaAlerts.at(-1).includes('rollback'),'no refresh loses unsaved drafts after rollback');
 ok(get(row,'txtFLIGHTNBR').readOnly&&row.querySelector('[type="checkbox"]').disabled&&row.getAttribute('data-isUpdate')==='false','saved draft cannot update temporary ID while remaining drafts are kept');
 ok(!get(second,'txtFLIGHTNBR').readOnly&&!second.querySelector('[type="checkbox"]').disabled,'known-failed draft remains editable');
 click();ok(qaRequests.length===3&&qaRequests[2].payload.P_FLIGHTNBR==='HVN1820','manual retry only sends remaining known-failed row');
-reset();row=fill(f7());second=fill(copy(),{txtFLIGHTNBR:'HVN1820'});let third=fill(copy(),{txtFLIGHTNBR:'HVN158'});responses=[{Code:'00',ListValue:[{STATUS:'INVALID',MESSAGE:'bad input'}]}];click();
+reset();row=fill(f7());second=fill(copy(),{txtFLIGHTNBR:'HVN1820'});let third=fill(copy(),{txtFLIGHTNBR:'HVN158'});responses=[{Code:'00',ListValue:'-2'}];click();
 ok(qaRequests.length===1&&searches===0,'stop after first known failure; pending rows not sent');
 reset();row=fill(f7());responses=['NETWORK_ERROR'];click();ok(qaRequests.length===1&&row.getAttribute('data-accepted-insert-unknown')==='true','lost response marked unknown');
 ok(get(row,'txtFLIGHTNBR').readOnly&&row.querySelector('[type="checkbox"]').disabled,'unknown draft frozen until inspection/reload; cannot Update ADV temporary ID');
 ok(qaAlerts.at(-1).includes('Chưa xác định')&&searches===0,'unknown response not reported as saved');click();ok(qaRequests.length===1,'no automatic/manual blind retry of unknown draft');
 reset();row=fill(f7());responses=[{Code:'-99',Message:'Package not installed'}];click();ok(qaRequests.length===1&&row.getAttribute('data-isInsert')==='true','missing procedure cannot fallback to legacy insert');
 ok(qaRequests.every(q=>!q.url.includes('FinishedFlights/Insert')),'old default-0 API never called');
-reset();row=fill(f7());responses=[saved('9123',0)];click();ok(!row.hasAttribute('data-new-finished-id')&&row.hasAttribute('data-accepted-insert-unknown'),'flag 0 cannot be treated as approved success');
+reset();row=fill(f7());responses=[saved('0')];click();ok(!row.hasAttribute('data-new-finished-id')&&row.hasAttribute('data-accepted-insert-unknown'),'zero is not a saved ID');
+reset();row=fill(f7());responses=[saved('-1')];click();click();ok(qaRequests.length===1&&row.hasAttribute('data-accepted-insert-unknown'),'provider -1 cannot be blindly retried even if Code=00');
+reset();row=fill(f7());responses=[{Code:'00',ListValue:[{STATUS:'SAVED',FLIGHT_ID:'9123',ISACCEPTED:1}]}];click();ok(row.hasAttribute('data-accepted-insert-unknown'),'old cursor-shaped response is rejected; deployment mismatch not marked saved');
 reset();row=fill(f7());onRequest=()=>btnInsertList_Onclick();click();ok(qaRequests.length===1&&!finishedAcceptedInsertBusy,'reentrant guard prevents duplicate request and unlocks');
 reset();row=fill(f7(),{txtFLIGHTDATE:'1/2/2026'});get(row,'txtPERMCRAFT').removeAttribute('data-craftid');click();ok(qaRequests[0].payload.P_CRAFT_ID===''&&qaRequests[0].payload.P_VALIDHOURS==='','missing numeric values sent as empty strings, not null');
 ok(qaRequests[0].payload.P_FLIGHTDATE==='2026-02-01','single digit input date normalized');

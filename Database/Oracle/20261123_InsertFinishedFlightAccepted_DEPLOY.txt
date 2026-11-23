@@ -1,55 +1,78 @@
-THÊM MỚI TRÊN LISTFINISHEDFLIGHTACCEPTS: ISACCEPTED = 1
+THÊM MỚI TRÊN LISTFINISHEDFLIGHTACCEPTS: TRẢ ID, ISACCEPTED = 1
 
-Phạm vi người dùng xác nhận: mọi chuyến thêm mới từ màn hình Accepts được coi là đã duyệt.
-Chỉ áp dụng từ lúc triển khai. Không tự chuyển các bản ghi ISACCEPTED=0 đã thêm trước đó.
-Không đổi default 0 của bảng, FINISH_FLIGHTS_PKG.oInsert, API Insert chung hay trang chưa duyệt.
+BẢN SỬA LỖI INSERT 2 BẢN GHI (2026-11-23)
+Không dùng ExcuteTable cho procedure này: provider hiện có gọi ExecuteReader() rồi Fill(),
+có thể thực thi procedure hai lần trong một request. Chuyển sang API ExcutePostReturnInt
+đã có sẵn -> ExecuteScalar -> ExecuteNonQueryForApiExtension -> ExecuteNonQuery() một lần.
+Không sửa/build/copy DLL, không sửa API chung hoặc FINISH_FLIGHTS_PKG.oInsert/default 0.
+Chỉ chuyến thêm mới từ Accepts được duyệt ngay; không đổi các bản ghi ISACCEPTED=0 cũ.
 
-1. CẬP NHẬT PACKAGE TRƯỚC
-Sao lưu SPEC/BODY A_TEST_SEARCH hiện tại.
-Thêm declaration: 20261123_A_TEST_SEARCH_InsertFinishedFlightAccepted_declaration.sql vào SPEC.
-Thêm body: 20261123_A_TEST_SEARCH_InsertFinishedFlightAccepted_body.sql vào BODY.
-Đây là các đoạn bổ sung; không CREATE OR REPLACE package chỉ với các đoạn này làm mất procedure khác.
-Compile SPEC rồi BODY, kiểm tra USER_ERRORS. DDL có implicit commit, dùng phiên không có DML chưa xử lý.
-Kiểm tra trigger T_FINISHED_FLIGHTS_TRG cấp FLIGHT_ID bằng sequence vẫn ENABLED.
-Không cần thêm cột/bảng/index/sequence/trigger. T_ACTIONHISTORY dùng trigger cấp ID hiện có.
+1. TRIỂN KHAI PACKAGE VÀ WEB CÙNG ĐỢT
+Tạm dừng thao tác thêm mới, yêu cầu người dùng đóng/tải lại trang Accepts đang mở.
+Sao lưu SPEC/BODY A_TEST_SEARCH và file ASPX hiện tại trước khi thay.
+Nếu đã có InsertFinishedFlightAccepted, THAY declaration và body cũ; không thêm overload.
+Declaration: 20261123_A_TEST_SEARCH_InsertFinishedFlightAccepted_declaration.sql vào SPEC.
+Body: 20261123_A_TEST_SEARCH_InsertFinishedFlightAccepted_body.sql vào BODY.
+Đổi duy nhất OUT từ P_OUT_CURSOR T_CURSOR sang P_OUT_ID NUMBER; giữ 21 tham số IN VARCHAR2.
+Đây là các đoạn procedure, không CREATE OR REPLACE toàn package chỉ với các đoạn này.
+Compile SPEC rồi BODY, kiểm tra USER_ERRORS; giữ nguyên các procedure khác trong package.
+DDL có implicit commit; dùng phiên riêng không có DML chưa xử lý.
+Giữ trigger T_FINISHED_FLIGHTS_TRG cấp ID bằng sequence và trigger cấp ID audit ENABLED.
+Không cần tạo/sửa cột/bảng/index/sequence/trigger.
 
-2. COPY MỘT FILE WEB
-prjApplication/FinishFlights/ListFinishedFlightAccepts.aspx
-Copy toàn bộ file (bao gồm các helper mới và helper ngày), không chỉ thay tên URL.
-Ctrl+F5. Không sửa C#/model/designer/csproj, không build hoặc copy DLL.
-Hai nhánh btnInsertList_Onclick (F7/thêm dòng) và btnInsertFlight_Onclick đều dùng store mới.
-Không có fallback sang Insert cũ; thiếu package/API sẽ báo lỗi, không cố thêm trạng thái 0.
+2. COPY ASPX VÀ LÀM MỚI CACHE API
+Copy toàn bộ prjApplication/FinishFlights/ListFinishedFlightAccepts.aspx, không chỉ đổi URL.
+File gồm helper payload/kết quả/lưu và các helper ngày của lần sửa Update trước.
+Recycle application pool CHỈ của ATFM_API theo quy trình vận hành:
+provider cache metadata theo package + storeName, chưa có TTL. Nếu không xóa cache,
+API có thể vẫn bind OUT kiểu RefCursor cũ dù Oracle đã đổi sang NUMBER.
+Việc recycle có thể ngắt request API đang chạy; chọn thời điểm phù hợp, không tự động thực hiện.
+Không cần build DLL; nếu chưa từng cache signature cũ thì không bắt buộc recycle.
+Yêu cầu Ctrl+F5, không tiếp tục dùng tab chứa JavaScript cũ gọi ExcuteTable.
+Không chỉ thay SQL rồi để trang cũ tiếp tục gửi: đường gọi cũ vẫn có thể chạy INSERT hai lần.
 
-3. API
-PUT api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=InsertFinishedFlightAccepted
+3. HỢP ĐỒNG API MỚI
+PUT api/ApiExtension/ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=InsertFinishedFlightAccepted
 Content-Type: application/json; charset=utf-8. API base lấy từ Master/cấu hình trang.
-Các tham số IN đều là chuỗi, không gửi JSON null; ô số trống gửi "" và SQL chuyển thành NULL.
-P_FLIGHTDATE dạng YYYY-MM-DD; các trường còn lại P_FLIGHTNBR, P_OPER_ID, P_PERMTYPE,
-P_PURPOSE, P_REGISTRATION, P_FROM_AIRP, P_TO_AIRP, P_ETD, P_ETA, P_ATD, P_ATA, P_VIA,
-P_FPL_VIA, P_REAL_CRAFT_TYPE, P_CRAFT_ID, P_REMARK, P_VALIDHOURS, P_FLIGHT_TYPE, P_PERMNBR, P_LASTUSER.
-Không có tham số P_ISACCEPTED: SQL gán literal 1 ngay trong INSERT.
-Trả 1 dòng STATUS/FLIGHT_ID/ISACCEPTED/MESSAGE. Chỉ xác nhận thành công khi Code=00,
-STATUS=SAVED, FLIGHT_ID dương và ISACCEPTED=1. ID trả dạng chuỗi để tránh mất chính xác.
-INVALID: lỗi dữ liệu trước DML; ERROR: đã rollback phần insert/audit. Không tính là thành công.
-Code=-99/HTTP lỗi/mất phản hồi không đủ chứng minh thất bại: giao diện đánh dấu chưa xác định,
-không tự gửi lại dòng đó. Kiểm tra danh sách/ID/audit rồi tải lại trước khi thử lại.
+21 tham số IN đều là chuỗi; ô số trống gửi "" thay JSON null, SQL đổi thành NULL.
+P_FLIGHTDATE: YYYY-MM-DD. Các tham số còn lại:
+P_FLIGHTNBR, P_OPER_ID, P_PERMTYPE, P_PURPOSE, P_REGISTRATION, P_FROM_AIRP, P_TO_AIRP,
+P_ETD, P_ETA, P_ATD, P_ATA, P_VIA, P_FPL_VIA, P_REAL_CRAFT_TYPE, P_CRAFT_ID,
+P_REMARK, P_VALIDHOURS, P_FLIGHT_TYPE, P_PERMNBR, P_LASTUSER.
+Không gửi P_OUT_ID, P_ISACCEPTED hoặc ID cũ từ JavaScript.
+Ví dụ thành công: {"Code":"00","ListValue":"18530001"}.
+Không còn cursor STATUS/FLIGHT_ID/ISACCEPTED/MESSAGE; không đọc Value hoặc SumRecord làm ID.
+Chỉ coi là thành công khi Code=00 (hoặc 0) và ListValue là ID nguyên dương dạng chuỗi/số.
+ID chuỗi giữ nguyên độ chính xác; ID dạng number không an toàn bị từ chối.
+P_OUT_ID = -2: validation trước DML không đạt, chưa thêm; sửa dữ liệu rồi thử lại được.
+P_OUT_ID = -3: INSERT/trigger/audit/trạng thái duyệt có lỗi, đã rollback dòng; không tính thành công.
+Do chỉ có OUT NUMBER, lỗi SQL được trả bằng mã -2/-3, không kèm SQLERRM dạng cursor như bản cũ.
+-1, 0, thiếu ID, Code=-99, HTTP lỗi hoặc mất phản hồi: kết quả chưa xác định, KHÔNG tự gửi lại.
+-1 cũng có thể do provider bắt lỗi kết nối sau COMMIT; Code=00 không đủ để kết luận thành công.
+Phản hồi cursor cũ bị từ chối, báo kiểm tra signature/cache API, không fallback Insert cũ.
 
-4. GIAO DỊCH VÀ KIỂM THỬ
-Mỗi dòng: kiểm tra -> INSERT ISACCEPTED=1 -> RETURNING ID/trạng thái -> kiểm tra trạng thái
--> audit T_ACTIONHISTORY -> tạo cursor -> COMMIT. Lỗi rollback tới savepoint của dòng.
-Mapping nghiệp vụ giữ như oInsert cũ: MTOW=0; không tự bù giờ/ngày hay thêm PERM_ID/FLIGHT_PK.
-Giữ nguyên nội dung route/remark; các trường mã được UPPER giống oInsert hiện tại.
-API/generic endpoint phải được bảo vệ quyền thêm/duyệt bởi cơ chế xác thực/phân quyền hiện có.
-P_LASTUSER từ giao diện chỉ phục vụ audit, không thay thế xác thực hay chứng minh quyền duyệt.
-Kiểm tra toàn bộ dòng mới trước gửi, không kiểm các dòng cũ thiếu dữ liệu trên bảng.
-Gửi tuần tự theo cách đồng bộ cũ; dòng đã xác nhận được bỏ cờ draft, ngăn bấm lại thêm trùng.
-Lỗi dừng nhóm còn lại, giữ các draft chưa gửi; những dòng đã commit trước đó vẫn được giữ.
-Dòng đã lưu hoặc chưa xác định kết quả tạm chỉ đọc, bỏ chọn/khóa checkbox tới khi tải lại,
-tránh Update/Update ADV dùng ID tạm của dòng F7. Các draft lỗi đã rollback vẫn sửa/gửi lại được.
-Không có ràng buộc chống trùng nghiệp vụ mới; không tự gộp các chuyến có cùng callsign/ngày/chặng.
-Không tự gửi lại khi mất phản hồi, không đổi default chung thành 1 và không chạy UPDATE hàng loạt.
+4. GIAO DỊCH VÀ AN TOÀN
+Mỗi dòng: validation -> INSERT literal ISACCEPTED=1 -> RETURNING ID/trạng thái -> xác nhận
+ID dương/ISACCEPTED=1 -> INSERT audit T_ACTIONHISTORY -> COMMIT -> trả P_OUT_ID=ID mới.
+Lỗi DML rollback tới savepoint của dòng; lỗi rollback/đường truyền không giả thành công.
+Mapping vẫn như oInsert cũ: MTOW=0, không tự bù ngày/giờ hoặc thêm PERM_ID/FLIGHT_PK.
+Giữ route/remark và quy tắc UPPER cũ. Không UPDATE hàng loạt, không tự xóa dữ liệu trùng đã có.
+Quyền thêm/duyệt vẫn phải do cơ chế xác thực/phân quyền API hiện có bảo vệ.
+P_LASTUSER chỉ phục vụ audit, không chứng minh quyền duyệt.
+Hai nhánh btnInsertList_Onclick (F7/copy) và btnInsertFlight_Onclick dùng chung helper mới.
+Preflight toàn bộ draft trước request đầu; gửi tuần tự, khóa gửi lặp; dừng khi có lỗi.
+Chỉ dòng đã xác nhận ID mới được bỏ cờ draft; tải lại danh sách khi cả nhóm thành công.
+Lưu một phần vẫn giữ draft chưa gửi; dòng saved/unknown tạm chỉ đọc/khóa checkbox,
+tránh Update ADV dùng ID tạm. UNKNOWN phải kiểm tra/tải lại danh sách trước thao tác tiếp.
+Không có ràng buộc chống trùng nghiệp vụ mới; không gộp chuyến chỉ vì cùng callsign/ngày/chặng.
 
-Chạy tests/test_finished_accepts_insert.js và test_finished_accepts_insert_browser.js trên fixture.
-tests/test_finished_accepts_insert_sql.py chỉ compile SQL thật; mọi nhánh ghi khi chạy thử
-đã được thay bằng mô phỏng trong bộ nhớ, không thực thi INSERT/COMMIT thật.
-Bản giao này chưa deploy package và chưa thêm/chấp nhận chuyến bay thật.
+5. KIỂM THỬ VÀ ĐỐI CHIẾU
+tests/test_finished_accepts_insert.js: payload và hợp đồng trả ID (gồm Code=00/ListValue=-1).
+tests/test_finished_accepts_insert_sql.py: compile SQL thật, runtime mô phỏng không ghi dữ liệu.
+tests/test_finished_accepts_insert_browser.js: F7/copy/luồng lỗi với phản hồi giả.
+tests/test_finished_accepts_insert_http.js: jQuery + HTTP thật tới máy chủ fixture localhost,
+đếm một PUT cho một dòng, hai PUT cho hai dòng; không gọi API sản xuất hoặc Oracle DML.
+Sau triển khai kiểm tra F12 Network: một dòng mới chỉ có một request ExcutePostReturnInt,
+Response ListValue là ID mới. Đối chiếu T_FINISHED_FLIGHTS theo ID đó và ISACCEPTED=1.
+Các bản ghi trùng đã tạo trước đó cần kiểm tra/xử lý riêng, bản sửa không tự xóa.
+Bản giao này chưa deploy package, chưa recycle API và chưa thêm/duyệt chuyến bay thật.
