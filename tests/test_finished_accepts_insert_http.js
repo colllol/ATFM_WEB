@@ -7,7 +7,7 @@ const insert=section('// BEGIN approved insert:','        function getAdvancedUp
 const helpers=section('// BEGIN scoped finished accepted Update validation','// END scoped finished accepted Update validation');
 const keys=section('window.onkeydown = function (e)','</script>');
 const mobile=process.argv.includes('--mobile'),profile=path.join(os.tmpdir(),'atfm-accepted-scalar-http-'+Date.now());
-const endpoint='/fixture/api/ApiExtension/ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=InsertFinishedFlightAccepted';
+const endpoint='/fixture/api/ApiExtension/ExcutePostReturnInt?packageName=FINISHED_ACCEPT_PKG&storeName=InsertFinishedFlightAccepted';
 const requests=[];let result,finish,fail,nextId=990000;
 const done=new Promise((r,j)=>{finish=r;fail=j;});
 const html=String.raw`<!doctype html><meta charset="utf-8"><title>Scalar Insert HTTP fixture</title>

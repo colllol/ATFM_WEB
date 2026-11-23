@@ -1,21 +1,36 @@
 """Compile real SQL, exercise a mutation-free in-memory copy only. Never deploy or insert real data."""
 import re
 import sys
+import textwrap
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from db_config import get_connection_info
 import oracledb
 
 ROOT=Path(__file__).resolve().parents[1]
-BODY=(ROOT/'Database/Oracle/20261123_A_TEST_SEARCH_InsertFinishedFlightAccepted_body.sql').read_text(encoding='utf-8-sig')
-BODY=BODY[BODY.index('PROCEDURE InsertFinishedFlightAccepted'):]
-SPEC=(ROOT/'Database/Oracle/20261123_A_TEST_SEARCH_InsertFinishedFlightAccepted_declaration.sql').read_text(encoding='utf-8-sig')
+PACKAGE_SPEC=(ROOT/'Database/Oracle/20261123_FINISHED_ACCEPT_PKG_spec.sql').read_text(encoding='utf-8-sig')
+PACKAGE_BODY=(ROOT/'Database/Oracle/20261123_FINISHED_ACCEPT_PKG_body.sql').read_text(encoding='utf-8-sig')
+def procedure_text(sql):
+    start=re.search(r'(?m)^[ \t]*PROCEDURE InsertFinishedFlightAccepted\b',sql).start()
+    return textwrap.dedent(sql[start:sql.rindex('END FINISHED_ACCEPT_PKG;')]).strip()
+BODY=procedure_text(PACKAGE_BODY)
+SPEC=procedure_text(PACKAGE_SPEC)
 checks=0
 def check(value):
     global checks
     assert value
     checks+=1
 
+strip_comments=lambda s:re.sub(r'--[^\n]*','',s)
+check(bool(re.search(r'CREATE OR REPLACE PACKAGE ATFM\.FINISHED_ACCEPT_PKG\s+AUTHID DEFINER\s+AS',PACKAGE_SPEC)))
+check(bool(re.search(r'CREATE OR REPLACE PACKAGE BODY ATFM\.FINISHED_ACCEPT_PKG\s+AS',PACKAGE_BODY)))
+check(PACKAGE_SPEC.rstrip().endswith('END FINISHED_ACCEPT_PKG;\n/'))
+check(PACKAGE_BODY.rstrip().endswith('END FINISHED_ACCEPT_PKG;\n/'))
+check('A_TEST_SEARCH' not in strip_comments(PACKAGE_SPEC+PACKAGE_BODY))
+check(len('FINISHED_ACCEPT_PKG')<=30)
+legacy=(ROOT/'Database/Oracle/20261123_A_TEST_SEARCH_InsertFinishedFlightAccepted_body.sql').read_text(encoding='utf-8-sig')
+check(BODY==legacy[legacy.index('PROCEDURE InsertFinishedFlightAccepted'):].strip())
+check(re.findall(r'P_\w+ (?:IN|OUT) \w+',SPEC)==re.findall(r'P_\w+ (?:IN|OUT) \w+',BODY[:BODY.index('\nIS\n')]))
 check('ISACCEPTED\n' in BODY and 'P_FROM_AIRP,1' in BODY)
 check('RETURNING FLIGHT_ID,ISACCEPTED INTO L_ID,L_ACCEPTED' in BODY)
 check('NVL(L_ACCEPTED,0)<>1' in BODY)
@@ -35,7 +50,9 @@ check(not re.search(r'\bINSERT INTO\b|\bCOMMIT\s*;|\bSAVEPOINT\b|\bROLLBACK\b',r
 u,p,dsn=get_connection_info();args=oracledb.ConnectParams();args.parse_connect_string(dsn);args.set(tcp_connect_timeout=4,retry_count=0)
 with oracledb.connect(user=u,password=p,params=args) as c:
     c.call_timeout=12000
-    c.cursor().execute('DECLARE '+BODY+' BEGIN NULL; END;');checks+=1
+    # Compile the exact new public declaration + implementation as a local forward declaration.
+    # BEGIN NULL never invokes the procedure; no CREATE PACKAGE / DDL or table DML.
+    c.cursor().execute('DECLARE '+SPEC+'\n'+BODY+' BEGIN NULL; END;');checks+=1
     def run(body=sim,**overrides):
         assert body!=BODY
         values={name:'' for name in params}
@@ -54,4 +71,4 @@ with oracledb.connect(user=u,password=p,params=args) as c:
     check(run(audit_error)==-3)
     # Read-only assertion: shared table default remains the pre-existing 0.
     cur=c.cursor();cur.execute("select data_default from user_tab_columns where table_name='T_FINISHED_FLIGHTS' and column_name='ISACCEPTED'");check(cur.fetchone()[0].strip()=='0')
-    print('PASS:',checks,'Oracle checks; original compiled, runtime tests used mutation-free copies only. No deployment or real inserts.')
+    print('PASS:',checks,'Oracle checks; standalone spec/procedure checked and locally compiled, logic unchanged; runtime used mutation-free copies only. No package deployment or real inserts.')

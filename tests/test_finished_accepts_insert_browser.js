@@ -41,7 +41,7 @@ function click(){el('insert').click();}
 function saved(id='9001'){return {Code:'00',ListValue:id};}
 try{
 reset();let row=fill(f7());ok(row&&row.getAttribute('data-isInsert')==='true','real F7 creates draft row');click();
-ok(qaRequests.length===1&&qaRequests[0].url.endsWith('api/ApiExtension/ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=InsertFinishedFlightAccepted'),'F7 routes to scalar endpoint, not double-execute ExcuteTable');
+ok(qaRequests.length===1&&qaRequests[0].url.endsWith('api/ApiExtension/ExcutePostReturnInt?packageName=FINISHED_ACCEPT_PKG&storeName=InsertFinishedFlightAccepted'),'F7 routes to standalone package/scalar endpoint, not A_TEST_SEARCH or ExcuteTable');
 ok(qaRequests[0].method==='PUT'&&qaRequests[0].contentType.includes('application/json'),'generic API JSON contract');
 ok(Object.keys(qaRequests[0].payload).length===21&&Object.values(qaRequests[0].payload).every(x=>typeof x==='string'),'all 21 parameters are strings, no JSON null');
 ok(qaRequests[0].payload.P_FLIGHTDATE==='2026-11-23'&&qaRequests[0].payload.P_ETD==='0010','date normalized, time zeros kept');

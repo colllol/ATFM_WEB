@@ -1747,7 +1747,7 @@
                     var outcome = { unknown: true, message: 'Không nhận được phản hồi API.' };
                     try {
                         $.ajax({ async: false, method: 'PUT',
-                            url: base.replace(/\/?$/, '/') + 'api/ApiExtension/ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=InsertFinishedFlightAccepted',
+                            url: base.replace(/\/?$/, '/') + 'api/ApiExtension/ExcutePostReturnInt?packageName=FINISHED_ACCEPT_PKG&storeName=InsertFinishedFlightAccepted',
                             contentType: 'application/json; charset=utf-8', dataType: 'json', data: JSON.stringify(plan.payload)
                         }).done(function (response) { outcome = readFinishedAcceptedInsertResult(response); })
                           .fail(function () { outcome = { unknown: true, message: 'Mất phản hồi khi thêm chuyến bay.' }; });

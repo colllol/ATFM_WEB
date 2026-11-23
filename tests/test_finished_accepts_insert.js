@@ -31,5 +31,7 @@ eq(insert.includes('api/FinishedFlights/Insert'),false);eq(insert.includes('chec
 eq(insert.includes('storeName=InsertFinishedFlightAccepted'),true);
 eq(insert.includes('api/ApiExtension/ExcutePostReturnInt?'),true);
 eq(insert.includes('api/ApiExtension/ExcuteTable?'),false);
+eq(insert.includes('packageName=FINISHED_ACCEPT_PKG&storeName=InsertFinishedFlightAccepted'),true);
+eq(insert.includes('packageName=A_TEST_SEARCH'),false);
 const normal=fs.readFileSync('prjApplication/FinishFlights/ListFinishedFlights.aspx','utf8');eq(normal.includes('api/FinishedFlights/Insert'),true);eq(normal.includes('storeName=InsertFinishedFlightAccepted'),false);
 console.log('PASS:',checks,'approved insert payload, response and page isolation assertions. No real API requests.');
