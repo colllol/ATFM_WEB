@@ -1880,11 +1880,80 @@
             if (succeeded > 0) btnSearch_OnClick();
         }
 
+        // BEGIN scoped finished accepted Update validation (JavaScript only).
+        function parseFinishedAcceptedUpdateDate(value) {
+            var match = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(String(value == null ? '' : value).trim());
+            if (!match) return null;
+            var day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
+            var parsed = new Date(0);
+            parsed.setUTCFullYear(year, month - 1, day);
+            if (year < 1 || parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return null;
+            var pad = function (n) { return ('0' + n).slice(-2); };
+            return { display: pad(day) + '-' + pad(month) + '-' + match[3], api: match[3] + '/' + pad(month) + '/' + pad(day) };
+        }
+
+        function getFinishedAcceptedChangedInputs(row) {
+            return Array.prototype.filter.call(row.querySelectorAll('[data-control="_updateAll"][data-oldValue]'), function (input) {
+                var oldValue = String(input.getAttribute('data-oldValue') || '');
+                var value = String(input.value == null ? '' : input.value);
+                if (/^txtFLIGHTDATE\d*$/.test(input.id)) {
+                    var oldDate = parseFinishedAcceptedUpdateDate(oldValue), newDate = parseFinishedAcceptedUpdateDate(value);
+                    if (oldDate && newDate) return oldDate.api !== newDate.api;
+                }
+                return oldValue.toUpperCase() !== value.toUpperCase();
+            });
+        }
+
+        function getFinishedAcceptedUpdateInputError(input) {
+            var value = String(input.value == null ? '' : input.value);
+            if (/^txtFLIGHTDATE\d*$/.test(input.id) && !parseFinishedAcceptedUpdateDate(value))
+                return 'Ngày không hợp lệ; nhập dd-mm-yyyy hoặc dd/mm/yyyy, ví dụ 20-11-2026.';
+            var min = Number(input.getAttribute('data-minlenght'));
+            if (min > 0 && value.trim().length < min) return 'Cần ít nhất ' + min + ' ký tự, không được để trống.';
+            var max = Number(input.getAttribute('maxlength'));
+            if (max > 0 && value.length > max) return 'Tối đa ' + max + ' ký tự.';
+            if (input.getAttribute('data-number') === 'true' && /[^0-9+]/.test(value)) return 'Chỉ nhập chữ số và dấu +.';
+            return '';
+        }
+
+        function validateFinishedAcceptedUpdateRows(rows) {
+            var errors = [], changedRows = [], dates = [];
+            var names = { txtFLIGHTNBR: 'CALLSIGN', txtREGISTRATION: 'REGIS', txtREALCRAFT: 'R_CRAFT', txtPERMCRAFT: 'F_CRAFT',
+                txtOPER_ID: 'OPER', txtPERMTYPE: 'P_TYPE', txtFROM_AIRP: 'FROM', txtTO_AIRP: 'TO', txtFPLVIA: 'FPL_VIA' };
+            Array.prototype.forEach.call(rows, function (row) {
+                var inputs = getFinishedAcceptedChangedInputs(row);
+                if (!inputs.length) return;
+                changedRows.push(row);
+                var callInput = row.querySelector('[id^="txtFLIGHTNBR"]');
+                var callSign = callInput ? String(callInput.value || callInput.getAttribute('data-oldValue') || '(trống)').trim() : '(trống)';
+                if (!/^[1-9]\d*$/.test(row.id || '')) {
+                    errors.push({ input: inputs[0], message: 'CALLSIGN ' + callSign + ': ID chuyến bay không hợp lệ; tải lại danh sách.' });
+                    return;
+                }
+                inputs.forEach(function (input) {
+                    var error = getFinishedAcceptedUpdateInputError(input);
+                    var prefix = input.id.replace(/\d+$/, ''), field = names[prefix] || prefix.replace(/^txt/, '');
+                    input.style.border = error ? '1px solid red' : '';
+                    if (error) errors.push({ input: input, message: 'CALLSIGN ' + callSign + ' (ID=' + row.id + ') — ' + field + ': ' + error });
+                    else if (/^txtFLIGHTDATE\d*$/.test(input.id)) dates.push(input);
+                });
+            });
+            // Preflight all changed rows before sending the first request.
+            if (!errors.length) dates.forEach(function (input) { input.value = parseFinishedAcceptedUpdateDate(input.value).display; });
+            return { rows: changedRows, errors: errors };
+        }
+        // END scoped finished accepted Update validation.
+
         function btnUpdateList_Onclick() {
-            var $lis = $('tr[data-isUpdate="true"]');
+            var validation = validateFinishedAcceptedUpdateRows($('#tblSource tbody tr[data-isUpdate="true"]').toArray());
+            if (validation.errors.length) {
+                validation.errors[0].input.focus();
+                alert('Chưa cập nhật dữ liệu. Vui lòng kiểm tra:\n' + validation.errors.slice(0, 10).map(function (error) { return error.message; }).join('\n')
+                    + (validation.errors.length > 10 ? '\nCòn ' + (validation.errors.length - 10) + ' lỗi khác.' : ''));
+                return;
+            }
+            var $lis = $(validation.rows);
             if ($lis.length == 0) { alert('No update.'); return; };
-            var d = checkValidCustomMinlenght('_updateAll');
-            if (!d) return;
             var c = 0;
             $.each($lis, function (a, b) {
                 var _obj = {};
