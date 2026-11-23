@@ -1,0 +1,55 @@
+THÊM MỚI TRÊN LISTFINISHEDFLIGHTACCEPTS: ISACCEPTED = 1
+
+Phạm vi người dùng xác nhận: mọi chuyến thêm mới từ màn hình Accepts được coi là đã duyệt.
+Chỉ áp dụng từ lúc triển khai. Không tự chuyển các bản ghi ISACCEPTED=0 đã thêm trước đó.
+Không đổi default 0 của bảng, FINISH_FLIGHTS_PKG.oInsert, API Insert chung hay trang chưa duyệt.
+
+1. CẬP NHẬT PACKAGE TRƯỚC
+Sao lưu SPEC/BODY A_TEST_SEARCH hiện tại.
+Thêm declaration: 20261123_A_TEST_SEARCH_InsertFinishedFlightAccepted_declaration.sql vào SPEC.
+Thêm body: 20261123_A_TEST_SEARCH_InsertFinishedFlightAccepted_body.sql vào BODY.
+Đây là các đoạn bổ sung; không CREATE OR REPLACE package chỉ với các đoạn này làm mất procedure khác.
+Compile SPEC rồi BODY, kiểm tra USER_ERRORS. DDL có implicit commit, dùng phiên không có DML chưa xử lý.
+Kiểm tra trigger T_FINISHED_FLIGHTS_TRG cấp FLIGHT_ID bằng sequence vẫn ENABLED.
+Không cần thêm cột/bảng/index/sequence/trigger. T_ACTIONHISTORY dùng trigger cấp ID hiện có.
+
+2. COPY MỘT FILE WEB
+prjApplication/FinishFlights/ListFinishedFlightAccepts.aspx
+Copy toàn bộ file (bao gồm các helper mới và helper ngày), không chỉ thay tên URL.
+Ctrl+F5. Không sửa C#/model/designer/csproj, không build hoặc copy DLL.
+Hai nhánh btnInsertList_Onclick (F7/thêm dòng) và btnInsertFlight_Onclick đều dùng store mới.
+Không có fallback sang Insert cũ; thiếu package/API sẽ báo lỗi, không cố thêm trạng thái 0.
+
+3. API
+PUT api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=InsertFinishedFlightAccepted
+Content-Type: application/json; charset=utf-8. API base lấy từ Master/cấu hình trang.
+Các tham số IN đều là chuỗi, không gửi JSON null; ô số trống gửi "" và SQL chuyển thành NULL.
+P_FLIGHTDATE dạng YYYY-MM-DD; các trường còn lại P_FLIGHTNBR, P_OPER_ID, P_PERMTYPE,
+P_PURPOSE, P_REGISTRATION, P_FROM_AIRP, P_TO_AIRP, P_ETD, P_ETA, P_ATD, P_ATA, P_VIA,
+P_FPL_VIA, P_REAL_CRAFT_TYPE, P_CRAFT_ID, P_REMARK, P_VALIDHOURS, P_FLIGHT_TYPE, P_PERMNBR, P_LASTUSER.
+Không có tham số P_ISACCEPTED: SQL gán literal 1 ngay trong INSERT.
+Trả 1 dòng STATUS/FLIGHT_ID/ISACCEPTED/MESSAGE. Chỉ xác nhận thành công khi Code=00,
+STATUS=SAVED, FLIGHT_ID dương và ISACCEPTED=1. ID trả dạng chuỗi để tránh mất chính xác.
+INVALID: lỗi dữ liệu trước DML; ERROR: đã rollback phần insert/audit. Không tính là thành công.
+Code=-99/HTTP lỗi/mất phản hồi không đủ chứng minh thất bại: giao diện đánh dấu chưa xác định,
+không tự gửi lại dòng đó. Kiểm tra danh sách/ID/audit rồi tải lại trước khi thử lại.
+
+4. GIAO DỊCH VÀ KIỂM THỬ
+Mỗi dòng: kiểm tra -> INSERT ISACCEPTED=1 -> RETURNING ID/trạng thái -> kiểm tra trạng thái
+-> audit T_ACTIONHISTORY -> tạo cursor -> COMMIT. Lỗi rollback tới savepoint của dòng.
+Mapping nghiệp vụ giữ như oInsert cũ: MTOW=0; không tự bù giờ/ngày hay thêm PERM_ID/FLIGHT_PK.
+Giữ nguyên nội dung route/remark; các trường mã được UPPER giống oInsert hiện tại.
+API/generic endpoint phải được bảo vệ quyền thêm/duyệt bởi cơ chế xác thực/phân quyền hiện có.
+P_LASTUSER từ giao diện chỉ phục vụ audit, không thay thế xác thực hay chứng minh quyền duyệt.
+Kiểm tra toàn bộ dòng mới trước gửi, không kiểm các dòng cũ thiếu dữ liệu trên bảng.
+Gửi tuần tự theo cách đồng bộ cũ; dòng đã xác nhận được bỏ cờ draft, ngăn bấm lại thêm trùng.
+Lỗi dừng nhóm còn lại, giữ các draft chưa gửi; những dòng đã commit trước đó vẫn được giữ.
+Dòng đã lưu hoặc chưa xác định kết quả tạm chỉ đọc, bỏ chọn/khóa checkbox tới khi tải lại,
+tránh Update/Update ADV dùng ID tạm của dòng F7. Các draft lỗi đã rollback vẫn sửa/gửi lại được.
+Không có ràng buộc chống trùng nghiệp vụ mới; không tự gộp các chuyến có cùng callsign/ngày/chặng.
+Không tự gửi lại khi mất phản hồi, không đổi default chung thành 1 và không chạy UPDATE hàng loạt.
+
+Chạy tests/test_finished_accepts_insert.js và test_finished_accepts_insert_browser.js trên fixture.
+tests/test_finished_accepts_insert_sql.py chỉ compile SQL thật; mọi nhánh ghi khi chạy thử
+đã được thay bằng mô phỏng trong bộ nhớ, không thực thi INSERT/COMMIT thật.
+Bản giao này chưa deploy package và chưa thêm/chấp nhận chuyến bay thật.

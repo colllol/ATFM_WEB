@@ -1668,10 +1668,119 @@
     </script>
 
     <script>
+        // BEGIN approved insert: only this Accepts page; no legacy Insert fallback.
+        var finishedAcceptedInsertBusy = false;
+        function getFinishedAcceptedInsertPayload(source) {
+            var value = function (name) { return String(source[name] == null ? '' : source[name]); };
+            var rawDate = value('FLIGHTDATE').trim();
+            var iso = /^(\d{4})[-/](\d{2})[-/](\d{2})$/.exec(rawDate);
+            var parsed = parseFinishedAcceptedUpdateDate(iso ? iso[3] + '-' + iso[2] + '-' + iso[1] : rawDate);
+            if (!parsed) throw new Error('FLIGHTDATE: ngày không hợp lệ.');
+            var payload = { P_FLIGHTDATE: parsed.api.replace(/\//g, '-') };
+            var limits = { FLIGHTNBR: 20, OPER_ID: 3, PERMTYPE: 3, PURPOSE: 5, REGISTRATION: 20,
+                FROM_AIRP: 4, TO_AIRP: 4, ETD: 10, ETA: 10, ATD: 10, ATA: 10,
+                VIA: 500, FPL_VIA: 500, REAL_CRAFT_TYPE: 16, REMARK: 1000, FLIGHT_TYPE: 5, PERMNBR: 30, LASTUSER: 10 };
+            Object.keys(limits).forEach(function (name) {
+                var text = value(name);
+                if (text.length > limits[name]) throw new Error(name + ': tối đa ' + limits[name] + ' ký tự.');
+                payload['P_' + name] = text;
+            });
+            [['FLIGHTNBR', 2], ['PURPOSE', 1], ['FROM_AIRP', 2], ['TO_AIRP', 2], ['ETD', 4]].forEach(function (rule) {
+                if (value(rule[0]).trim().length < rule[1]) throw new Error(rule[0] + ': cần ít nhất ' + rule[1] + ' ký tự.');
+            });
+            ['CRAFT_ID', 'VALIDHOURS'].forEach(function (name) {
+                var text = value(name).trim();
+                if (text && !/^-?[0-9]{1,38}$/.test(text)) throw new Error(name + ': cần số nguyên.');
+                if (name === 'VALIDHOURS' && text && Math.abs(Number(text)) > 99) throw new Error('VALIDHOURS: tối đa 2 chữ số.');
+                payload['P_' + name] = text;
+            });
+            return payload;
+        }
+        function readFinishedAcceptedInsertResult(response) {
+            if (!response || ['00', '0'].indexOf(String(response.Code)) < 0 || !Array.isArray(response.ListValue) || response.ListValue.length !== 1)
+                return { unknown: true, message: response && response.Message || 'API không trả kết quả thêm mới.' };
+            var row = response.ListValue[0];
+            if (row && ['INVALID', 'ERROR'].indexOf(row.STATUS) >= 0)
+                return { unknown: false, message: row.MESSAGE || 'Không thêm được chuyến bay; đã rollback.' };
+            if (row && row.STATUS === 'SAVED' && /^[1-9]\d*$/.test(String(row.FLIGHT_ID || '')) && String(row.ISACCEPTED) === '1'
+                && (typeof row.FLIGHT_ID !== 'number' || Number.isSafeInteger(row.FLIGHT_ID)))
+                return { ok: true, id: String(row.FLIGHT_ID) };
+            return { unknown: true, message: 'Chưa xác nhận được ID mới và ISACCEPTED=1.' };
+        }
+        function freezeFinishedAcceptedInsertRow(row) {
+            // A saved/unknown draft must not enter Update/Update ADV with its temporary row ID.
+            $(row).attr('data-isUpdate', 'false').removeClass('success');
+            $(row).find('input').each(function () {
+                if (this.type === 'checkbox') { this.checked = false; this.disabled = true; }
+                else this.readOnly = true;
+            });
+        }
+        function saveFinishedAcceptedInsertItems(items, clearHeader) {
+            if (finishedAcceptedInsertBusy) return false;
+            var plans = [], errors = [];
+            items.forEach(function (item) {
+                if (item.row.getAttribute('data-accepted-insert-unknown') === 'true') {
+                    errors.push('Có dòng chưa xác định kết quả. Tải lại/kiểm tra danh sách trước khi gửi lại.'); return;
+                }
+                try {
+                    if (item.row.getAttribute('data-isInsert') === 'true') {
+                        var inputs = item.row.querySelectorAll('[data-control="_updateAll"]');
+                        for (var i = 0; i < inputs.length; i++) {
+                            var error = getFinishedAcceptedUpdateInputError(inputs[i]);
+                            if (error) { inputs[i].style.border = '1px solid red'; throw new Error(inputs[i].id.replace(/\d+$/, '').replace(/^txt/, '') + ': ' + error); }
+                        }
+                    }
+                    plans.push({ item: item, payload: getFinishedAcceptedInsertPayload(item.data) });
+                } catch (error) { errors.push('CALLSIGN ' + (item.data.FLIGHTNBR || '(trống)') + ': ' + error.message); }
+            });
+            if (errors.length) { alert('Chưa thêm dữ liệu.\n' + errors.slice(0, 10).join('\n')); return false; }
+            if (!plans.length) { alert('No Insert.'); return false; }
+            var base = window.reportApiBase || (typeof urlApi !== 'undefined' ? urlApi : '');
+            if (!base) { alert('Thiếu địa chỉ API.'); return false; }
+            finishedAcceptedInsertBusy = true;
+            var succeeded = 0, notice = '';
+            try {
+                $.each(plans, function (_, plan) {
+                    var outcome = { unknown: true, message: 'Không nhận được phản hồi API.' };
+                    try {
+                        $.ajax({ async: false, method: 'PUT',
+                            url: base.replace(/\/?$/, '/') + 'api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=InsertFinishedFlightAccepted',
+                            contentType: 'application/json; charset=utf-8', dataType: 'json', data: JSON.stringify(plan.payload)
+                        }).done(function (response) { outcome = readFinishedAcceptedInsertResult(response); })
+                          .fail(function () { outcome = { unknown: true, message: 'Mất phản hồi khi thêm chuyến bay.' }; });
+                    } catch (error) { outcome = { unknown: true, message: error.message }; }
+                    if (outcome.ok) {
+                        succeeded++;
+                        $(plan.item.row).attr('data-isInsert', 'false').attr('isInsertFlight', 'false')
+                            .attr('data-new-finished-id', outcome.id).attr('title', 'Đã thêm ID=' + outcome.id + ', ISACCEPTED=1');
+                        freezeFinishedAcceptedInsertRow(plan.item.row);
+                    } else {
+                        notice = 'CALLSIGN ' + (plan.item.data.FLIGHTNBR || '(trống)') + ': ' + outcome.message;
+                        if (outcome.unknown) {
+                            plan.item.row.setAttribute('data-accepted-insert-unknown', 'true');
+                            plan.item.row.setAttribute('title', 'Chưa xác định kết quả. Kiểm tra/tải lại danh sách trước khi thao tác tiếp.');
+                            freezeFinishedAcceptedInsertRow(plan.item.row);
+                            notice += ' Chưa xác định đã commit hay chưa; không tự gửi lại. Kiểm tra danh sách trước khi thử lại.';
+                        }
+                        return false;
+                    }
+                });
+            } finally { finishedAcceptedInsertBusy = false; }
+            alert('Đã thêm ' + succeeded + '/' + plans.length + ' chuyến bay với ISACCEPTED=1.'
+                + (notice ? '\n' + notice + '\nCác dòng chưa gửi vẫn được giữ trên bảng.' : ''));
+            if (succeeded === plans.length) {
+                if (clearHeader) btnClearValue_OnClick();
+                btnSearch_OnClick();
+            }
+            return false;
+        }
+        // END approved insert.
+
         function btnInsertFlight_Onclick() {
-            var $lis = $('tr[isInsertFlight="true"]');
+            if (finishedAcceptedInsertBusy) return false;
+            var $lis = $('#tblSource tbody tr[isInsertFlight="true"]');
             if ($lis.length == 0) { alert('No Insert.'); return; };
-            var c = 0;
+            var items = [];
             $.each($lis, function (a, b) {
                 var _obj = {};
                 _obj['FLIGHT_ID'] = '0';
@@ -1699,30 +1808,18 @@
                 _obj['ATD'] = $('#txtATD').val();
                 _obj['LASTUSER'] = '<%= _user.UserName.ToString()%>';
 
-                var $request = $.ajax({
-                    async: false,
-                    method: "PUT",
-                    url: urlApi + "api/FinishedFlights/Insert",
-                    data: _obj,
-                }).always(function (data) {
-                    if (data.Code != -1) c++;
-                });
+                items.push({ row: b, data: _obj });
             });
-            if (c > 0) {
-                alert('Insert sussess: ' + c + '/' + $lis.length);
-                btnClearValue_OnClick();
-                btnSearch_OnClick();
-            }
+            return saveFinishedAcceptedInsertItems(items, true);
 
 
         }
 
         function btnInsertList_Onclick() {
-            var $lis = $('tr[data-isInsert="true"]');
+            if (finishedAcceptedInsertBusy) return false;
+            var $lis = $('#tblSource tbody tr[data-isInsert="true"]');
             if ($lis.length == 0) { alert('No Insert.'); return; };
-            var d = checkValidCustomMinlenght('_updateAll');
-            if (!d) return;
-            var c = 0;
+            var items = [];
             $.each($lis, function (a, b) {
                 var _obj = {};
                 _obj['FLIGHT_ID'] = '0';               
@@ -1748,17 +1845,9 @@
                 _obj['PERMNBR'] = '';
                 _obj['FROM_AIRP'] = $($(b).find('[id^="txtFROM_AIRP"]')[0]).val();
 
-                var $request = $.ajax({
-                    async: false,
-                    method: "PUT",
-                    url: urlApi + "api/FinishedFlights/Insert",
-                    data: _obj,
-                }).always(function (data) {
-                    if (data.Code != -1) c++;
-                });
+                items.push({ row: b, data: _obj });
             });
-            alert('Insert sussess: ' + c + '/' + $lis.length);
-            btnSearch_OnClick();
+            return saveFinishedAcceptedInsertItems(items, false);
         }
 
         function getAdvancedUpdateSelectedRows() {
