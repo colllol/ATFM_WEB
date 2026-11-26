@@ -6,7 +6,8 @@ Không sửa DaylyFlight.aspx.cs, API hoặc DLL. Không sửa/compile A_TEST_SE
 
 Cách hoạt động:
 - JavaScript đổi riêng link moveDate('FLIGHT_ID') trong tbody #grdSource thành
-  moveDateByID('ID'), đổi biểu tượng mũi tên thành lịch, tooltip hiện ID nguồn.
+  moveDateByID('ID'), giữ biểu tượng mũi tên phải, tooltip Move Date (CallSign).
+  CallSign lấy từ tr[data-CallSign]; thiếu CallSign chỉ hiển thị Move Date, không hiện ID.
 - Ưu tiên ID từ tr[data-id]. Nếu không có thuộc tính này, lấy đối số số nguyên
   dương của btnDeleteBy_Onclick trong cùng dòng (Delete của DLL phải đang nhận ID).
   Không dùng đối số moveDate cũ, id HTML của tr, data-flight-id hoặc txt_FID.

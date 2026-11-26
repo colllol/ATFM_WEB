@@ -4392,15 +4392,16 @@
         function daylyPrepareMoveDateLink(link) {
             if (!daylyIsMoveDateLink(link) || !$(link).closest('#grdSource tbody').length) return;
             var rowId = daylyMoveDateLinkRowId(link);
+            var callSign = $.trim($(link).closest('tr').attr('data-CallSign') || '');
             link.setAttribute('data-dayly-move-by-id', '1');
             link.setAttribute('data-source-row-id', rowId);
             link.setAttribute('onclick', "return moveDateByID('" + rowId + "');");
-            link.setAttribute('title', 'Move Date (ID=' + (rowId || '?') + ')');
+            link.setAttribute('title', callSign ? 'Move Date (' + callSign + ')' : 'Move Date');
             link.setAttribute('data-original-title', link.getAttribute('title'));
-            var icon = link.querySelector('.glyphicon-arrow-right');
+            var icon = link.querySelector('.glyphicon-arrow-right, .glyphicon-calendar');
             if (icon) {
-                icon.classList.remove('glyphicon-arrow-right');
-                icon.classList.add('glyphicon-calendar');
+                icon.classList.remove('glyphicon-calendar');
+                icon.classList.add('glyphicon-arrow-right');
             }
         }
 

@@ -20,7 +20,7 @@ function btnSearch_Onclick(){if($('#letter-filter').val()!=='CNL')throw Error('f
 function btnClearInput(){clears++;daylyMoveFlightContext++;}
 $.fn.modal=function(){hidden++;return this;};
 addEventListener('error',e=>errors.push(e.message));
-function row(key,id,deleteId){return '<tr data-key="'+key+'" data-flight-id="999"'+(id===null?'':' data-id="'+id+'"')+'><td><a class="edit" onclick="void(0)"><i class="glyphicon glyphicon-check"></i></a><a class="delete" onclick="btnDeleteBy_Onclick(\''+deleteId+'\');"><i class="fa fa-trash-o"></i></a><a class="move" onclick="moveDate(\'999\');"><i class="glyphicon glyphicon-arrow-right"></i></a></td></tr>';}
+function row(key,id,deleteId){return '<tr data-key="'+key+'" data-CallSign="HVN'+(id||'7203')+'" data-flight-id="999"'+(id===null?'':' data-id="'+id+'"')+'><td><a class="edit" onclick="void(0)"><i class="glyphicon glyphicon-check"></i></a><a class="delete" onclick="btnDeleteBy_Onclick(\''+deleteId+'\');"><i class="fa fa-trash-o"></i></a><a class="move" onclick="moveDate(\'999\');"><i class="glyphicon glyphicon-arrow-right"></i></a></td></tr>';}
 $('#grdSource tbody').html(row('first','12001','12001')+row('mismatch','12002','999')+row('fallback',null,'12003')+row('invalid','','12004'));
 ${controls}
 ${grid}
@@ -30,8 +30,13 @@ function click(key){link(key).querySelector('i').click();}
 async function sent(key){click(key);await until(()=>!daylyMoveFlightBusy);}
 try{
 ok(link('first').getAttribute('onclick')==="return moveDateByID('12001');",'rewrites inline call to primary ID');
-ok(!!link('first').querySelector('.glyphicon-calendar'),'compact calendar replaces Move arrow');
-ok(link('first').title.includes('12001'),'tooltip identifies physical ID');
+ok(!!link('first').querySelector('.glyphicon-arrow-right')&&!link('first').querySelector('.glyphicon-calendar'),'Move icon remains a right arrow');
+ok(link('first').title==='Move Date (HVN12001)','tooltip shows CallSign rather than physical ID');
+ok(link('first').getAttribute('data-original-title')===link('first').title,'Bootstrap tooltip uses the same CallSign');
+link('fallback').closest('tr').removeAttribute('data-CallSign');daylyPrepareMoveDateLink(link('fallback'));
+ok(link('fallback').title==='Move Date','missing CallSign does not fall back to displaying ID');
+link('fallback').querySelector('i').className='glyphicon glyphicon-calendar';daylyPrepareMoveDateLink(link('fallback'));
+ok(!!link('fallback').querySelector('.glyphicon-arrow-right')&&!link('fallback').querySelector('.glyphicon-calendar'),'previous calendar is restored to arrow on rebind');
 ok(document.querySelector('tr[data-key="first"] a.delete').getAttribute('onclick').includes("'12001'"),'Delete is not rewritten');
 $('#btnMoveFinishFlight').attr('data-source-row-id','88888');
 click('first');click('first');fnFinishFlight();
@@ -52,6 +57,7 @@ click('race');ok(daylyMoveFlightBusy,'capture intercepts immediate click before 
 $('#grdSource tbody').append(row('scroll','12008','12008'));
 await until(()=>link('scroll').getAttribute('data-dayly-move-by-id')==='1');
 ok(link('scroll').getAttribute('onclick').includes("'12008'"),'infinite-scroll observer rewrites appended row');await sent('scroll');
+ok(link('scroll').title==='Move Date (HVN12008)'&&!!link('scroll').querySelector('.glyphicon-arrow-right'),'appended rows retain arrow and CallSign tooltip');
 $('#grdSource tbody').html(row('refresh','12009','12009'));
 await until(()=>link('refresh').getAttribute('data-dayly-move-by-id')==='1');await sent('refresh');
 ok(daylyMovedDateRowIds['12009'],'search/auto refresh tbody replacement supported');
