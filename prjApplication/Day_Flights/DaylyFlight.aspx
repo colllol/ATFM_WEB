@@ -2049,7 +2049,7 @@
                             <i class="ace-icon fa fa-arrow-right"></i>
                             Move Finished
                         </button>
-                        <button id="btnMoveFinishFlight" type="button" onclick="fnMoveFinishFlight();" class="btn btn-sm btn-primary">
+                        <button id="btnMoveFinishFlight" type="button" onclick="fnMoveFinisFlight();" class="btn btn-sm btn-primary">
                             <i class="ace-icon fa fa-arrow-right"></i>
                             Move Date
                         </button>
@@ -3452,7 +3452,7 @@
                     : moved ? 'Flight has already been moved.' : 'Move selected flight');
         }
 
-        function fnMoveFinishFlight() {
+        function fnMoveFinisFlight() {
             if (daylyMoveFlightBusy) return false;
             var $button = $('#btnMoveFinishFlight');
             var rowId = daylyPositiveRowId($button.attr('data-source-row-id'));
@@ -3516,6 +3516,11 @@
                 setFinishFlightButtonState($('#btnFinishFlight').attr('data-is-moved') === '1');
             });
             return false;
+        }
+
+        // Compatibility with the previous Move Date function name.
+        function fnMoveFinishFlight() {
+            return fnMoveFinisFlight();
         }
 
         function fnFinishFlight() {

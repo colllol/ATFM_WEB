@@ -7,8 +7,9 @@ const clear=section('        function btnClearInput()','    </script>');
 const popup=section('        function viewPopupInfoExtensionInsert(ele)','        function btnUpdateStatusLetter(id)');
 let checks=0;function check(v,m){assert(v,m);checks++;}
 check((page.match(/id="btnMoveFinishFlight"/g)||[]).length===1,'exactly one Move Date button');
-check(page.includes('onclick="fnMoveFinishFlight();"'),'button wired to new function');
-const move=section('        function fnMoveFinishFlight()','        function fnFinishFlight()');
+check(page.includes('onclick="fnMoveFinisFlight();"'),'button wired to requested function name');
+const move=section('        function fnMoveFinisFlight()','        function fnFinishFlight()');
+check(/function fnMoveFinishFlight\(\)\s*\{\s*return fnMoveFinisFlight\(\);\s*\}/.test(move),'previous function name remains a compatibility alias');
 check(move.includes('ExcutePostReturnInt?packageName=PKG_DaylyFlight_New&storeName=MOVEDATE_GOINGON_ByID'),'standalone package/scalar one-execution endpoint');
 check(!move.includes('A_TEST_SEARCH'),'new Move Date does not call old package');
 check(!move.includes('txt_FID')&&!move.includes('FLIGHT_ID'),'no fallback to shared FLIGHT_ID');
