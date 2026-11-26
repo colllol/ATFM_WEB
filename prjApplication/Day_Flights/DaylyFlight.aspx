@@ -2660,9 +2660,56 @@
             document.body.removeChild(link);
             window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 2000);
         }
+        var daylyExcelExportPreparing = false;
         function btnExport_Onclick() {
-             GetArgWithPostBack(JSON.stringify(getValueSearchDaylyFlight()) + phanCachArg
-    + 'btnExport_Onclick', 'btnExport_Onclick');
+            if (daylyExcelExportPreparing) return false;
+            var selectedFlightDate = getSelectedFinishedFlightDate();
+            if (!selectedFlightDate) {
+                alert('Flight date is invalid. Required format: DD-MM-YYYY.');
+                return false;
+            }
+            var exportArgument = JSON.stringify(getValueSearchDaylyFlight()) + phanCachArg
+                + 'btnExport_Onclick';
+            if (!confirm('Xử lý chuyến bay hoàn thành ngày ' + selectedFlightDate + ' trước khi xuất Excel?')) return false;
+
+            daylyExcelExportPreparing = true;
+            showFinishedExportLoading();
+            window.setTimeout(function () {
+                var url = urlApi + "api/ApiExtension/ExcuteReturnInt?packageName=MAKE_FINISHED&storeName=make_finished_flights_news4day";
+                $.ajax({
+                    method: 'PUT',
+                    url: url,
+                    contentType: 'application/json; charset=utf-8',
+                    dataType: 'json',
+                    data: JSON.stringify({ P_STRING: '<%= _user.UserName%>', P_DATE: selectedFlightDate })
+                }).done(function (data) {
+                    var validCode = data && (String(data.Code) === '00' || String(data.Code) === '0');
+                    var result = data && data.ListValue;
+                    if ($.isArray(result)) result = result.length === 1 ? result[0] : null;
+                    if (!validCode || (result !== 1 && result !== '1')) {
+                        console.error('[DAYLY_EXCEL] MAKE_FINISHED error:', data);
+                        var detail = getFinishedExportError(data);
+                        alert('Export Excel error!\nMAKE_FINISHED result: ' + getFinishedExportResultCode(data)
+                            + (detail ? '\n' + detail : ''));
+                        return;
+                    }
+                    try {
+                        GetArgWithPostBack(exportArgument, 'btnExport_Onclick');
+                    } catch (error) {
+                        console.error('[DAYLY_EXCEL] Excel callback error:', error);
+                        alert('Đã xử lý chuyến bay nhưng không tạo được Excel. Kiểm tra lỗi trước khi thử lại.');
+                    }
+                }).fail(function (xhr) {
+                    console.error('[DAYLY_EXCEL] MAKE_FINISHED HTTP error:', xhr.status);
+                    var detail = getFinishedExportError(xhr.responseJSON);
+                    alert('Không nhận được kết quả xử lý; chưa xuất Excel. Kiểm tra trạng thái trước khi thử lại.'
+                        + (detail ? '\n' + detail : '\nHTTP ' + xhr.status));
+                }).always(function () {
+                    daylyExcelExportPreparing = false;
+                    hideFinishedExportLoading();
+                });
+            }, 50);
+            return false;
         }
        
         
