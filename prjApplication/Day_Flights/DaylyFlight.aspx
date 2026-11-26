@@ -2049,6 +2049,10 @@
                             <i class="ace-icon fa fa-arrow-right"></i>
                             Move Finished
                         </button>
+                        <button id="btnMoveFinishFlight" type="button" onclick="fnMoveFinishFlight();" class="btn btn-sm btn-primary">
+                            <i class="ace-icon fa fa-arrow-right"></i>
+                            Move Date
+                        </button>
                     </div>
                 </div>
             </div>
@@ -3413,6 +3417,8 @@
         var daylyMoveFlightBusy = false;
         var daylyMoveFlightContext = 0;
         var daylyMovedRowIds = {};
+        var daylyMovedDateRowIds = {};
+        var daylyMoveDateUnknownRowIds = {};
 
         function daylyPositiveRowId(value) {
             var id = $.trim(String(value == null ? '' : value));
@@ -3444,6 +3450,72 @@
                 .attr('title', daylyMoveFlightBusy ? 'Move request is running.'
                     : !rowId ? 'Flight data is not ready.'
                     : moved ? 'Flight has already been moved.' : 'Move selected flight');
+        }
+
+        function fnMoveFinishFlight() {
+            if (daylyMoveFlightBusy) return false;
+            var $button = $('#btnMoveFinishFlight');
+            var rowId = daylyPositiveRowId($button.attr('data-source-row-id'));
+            if (!rowId) {
+                alert('Không xác định được ID dòng chuyến bay. Hãy mở lại popup từ danh sách.');
+                return false;
+            }
+            if (daylyMoveDateUnknownRowIds[rowId]) {
+                alert('Chưa xác định kết quả Move Date trước đó. Kiểm tra chuyến ngày kế tiếp trước khi thử lại; không tự gửi lại.');
+                return false;
+            }
+            if (daylyMovedDateRowIds[rowId]) {
+                alert('Đã xử lý Move Date cho ID=' + rowId + '. Hãy tải lại danh sách.');
+                return false;
+            }
+            if (!confirm('Tạo chuyến C/SO cho ngày kế tiếp từ ID=' + rowId
+                + '? Move Date dùng dữ liệu đã lưu, không lưu các chỉnh sửa chưa Update trong popup.')) return false;
+            var popupContext = daylyMoveFlightContext;
+            var updateWasDisabled = $('#btnUpdateInfoChange').prop('disabled');
+            daylyMoveFlightBusy = true;
+            $button.prop('disabled', true);
+            $('#btnUpdateInfoChange').prop('disabled', true);
+            setFinishFlightButtonState(false);
+            $.ajax({
+                method: 'PUT',
+                url: urlApi.replace(/\/?$/, '/') + 'api/ApiExtension/ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=MOVEDATE_GOINGON_ByID',
+                contentType: 'application/json; charset=utf-8', dataType: 'json',
+                data: JSON.stringify({ P_ID: rowId, P_USER: '<%= _user.UserName%>' })
+            }).done(function (data) {
+                var value = data && data.ListValue;
+                var validCode = data && (String(data.Code) === '00' || String(data.Code) === '0');
+                if (validCode && (value === 1 || value === '1' || value === 2 || value === '2')) {
+                    daylyMovedDateRowIds[rowId] = true;
+                    alert(value === 2 || value === '2'
+                        ? 'Chuyến C/SO ngày kế tiếp đã tồn tại; không tạo thêm. (ID nguồn=' + rowId + ')'
+                        : 'Move Date thành công! (ID nguồn=' + rowId + ')');
+                    if (popupContext === daylyMoveFlightContext) {
+                        $('#popFlightInfoInsert').modal('hide');
+                        btnClearInput();
+                        btnSearch_Onclick();
+                    }
+                } else if (validCode && (value === -2 || value === '-2' || value === -3 || value === '-3' || value === -4 || value === '-4')) {
+                    alert(value === -4 || value === '-4'
+                        ? 'Dòng chuyến bay đang được xử lý. Hãy đợi rồi thử lại.'
+                        : value === -2 || value === '-2'
+                            ? 'ID/dữ liệu chuyến bay không hợp lệ hoặc không còn tồn tại. Hãy mở lại popup.'
+                            : 'Move Date thất bại, đã rollback. Kiểm tra log A_TEST_SEARCH.MOVEDATE_GOINGON_ByID.');
+                } else {
+                    daylyMoveDateUnknownRowIds[rowId] = true;
+                    console.error('[MOVEDATE_GOINGON_ByID]', data);
+                    alert('Chưa xác định kết quả Move Date. Kiểm tra chuyến ngày kế tiếp trước khi thử lại; không tự gửi lại.');
+                }
+            }).fail(function (xhr) {
+                daylyMoveDateUnknownRowIds[rowId] = true;
+                console.error('[MOVEDATE_GOINGON_ByID] HTTP error', xhr.status);
+                alert('Mất phản hồi Move Date. Kiểm tra chuyến ngày kế tiếp trước khi thử lại; không tự gửi lại.');
+            }).always(function () {
+                daylyMoveFlightBusy = false;
+                $button.prop('disabled', false);
+                if (popupContext === daylyMoveFlightContext) $('#btnUpdateInfoChange').prop('disabled', updateWasDisabled);
+                setFinishFlightButtonState($('#btnFinishFlight').attr('data-is-moved') === '1');
+            });
+            return false;
         }
 
         function fnFinishFlight() {
@@ -3578,6 +3650,7 @@
         function btnClearInput() {
             daylyMoveFlightContext++;
             $('#btnFinishFlight').removeAttr('data-source-row-id data-letter-type data-display-letter-type').attr('data-is-moved', '0');
+            $('#btnMoveFinishFlight').removeAttr('data-source-row-id');
             setFinishFlightButtonState(false);
             dayFlightInsertContextVersion++;
             var _date = $('#ddlDateFlight option:selected').text() == '' ? new Date().format('dd-MM-yyyy') : $('#ddlDateFlight option:selected').text().replace(/\//gi, '-').replace(/^(\d{2})\-(\d{2})\-(\d{4})$/, '$1/$2/$3').replace('/','-').replace('/','-');
@@ -4229,6 +4302,7 @@
                     $('#txt_popREMARK').val(flight['REMARK']);
                     $('#btnFinishFlight').attr('data-source-row-id', sourceRowId)
                         .attr('data-letter-type', letterType).attr('data-display-letter-type', hasLetterOption ? letterType : '--');
+                    $('#btnMoveFinishFlight').attr('data-source-row-id', sourceRowId);
                     setFinishFlightButtonState($.trim(String(flight.MOVEFINISH || '0')) === '1');
                     $('#btnUpdateInfoChange').prop('disabled', false);
                 }).fail(function (xhr) {
