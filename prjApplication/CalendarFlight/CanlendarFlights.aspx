@@ -419,6 +419,13 @@ Register Assembly="prjComponents" Namespace="prjComponents" TagPrefix="cc1" %>
       box-shadow: inset 0 0 0 2px #58a7d7 !important;
       text-overflow: clip;
     }
+
+    /* Rieng noi dung cot REMARK; giu tieu de va cac cot khac can giua. */
+    #tblSource > tbody > tr > td:nth-child(19),
+    #tblSource > tbody input[id^="txtREMARK"] {
+      text-align: left !important;
+    }
+
     .atfm-responsive-table-layout > .table-responsive {
       border-radius: 0 !important;
     }
