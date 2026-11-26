@@ -1,72 +1,14 @@
-MOVE DATE THEO ID DÒNG - DAYLYFLIGHT.ASPX (2026-11-26)
+HƯỚNG DẪN CŨ - THAY BẰNG PACKAGE RIÊNG PKG_DaylyFlight_New (2026-11-26)
 
-1. NGHIỆP VỤ
-Nút Move Date trong popup Add / Update Flight Info gọi fnMoveFinishFlight().
-P_ID là T_DAY_FLIGHTS_GOINGON.ID, không phải txt_FID/FLIGHT_ID.
-Giữ nghiệp vụ MOVEDATE_GOINGON cũ:
-- Không xóa/chuyển ngày trực tiếp dòng gốc.
-- Chỉ cập nhật dòng gốc ID đã chọn: REMARK=C/SO:<ngày kế tiếp>, LASTUSER=P_USER.
-- Tạo đúng một dòng mới, FLIGHTDATE=ngày gốc+1, DATE_OLD=ngày gốc,
-  CODE=CS, ISSCHEDULE=2, REMARK=C/SO:<ngày gốc>.
-- Giữ FLIGHT_ID/FLIGHT_PK/PERM_ID và 42 trường theo mapping cũ.
-- ID mới do trigger hiện có cấp, lấy bằng RETURNING ID, không dùng MAX(ID)/CURRVAL.
-- EOBT/LETTER_TYPE/ISMESSAGEBIND/ATDDATE/ATADATE/EOBTDATE/MOVEFINISH không nằm trong
-  mapping 42 trường cũ nên dùng mặc định/null hiện có; không tự đổi định dạng giờ.
-- Cộng 1 ngày bằng DATE+1, đúng qua cuối tháng/năm và năm nhuận.
-- UPDATE/INSERT/audit cùng giao dịch; lỗi rollback, không giữ REMARK sửa dở.
+Theo yêu cầu mới, không tiếp tục thêm/compile MOVEDATE_GOINGON_ByID trong A_TEST_SEARCH.
+Dùng các file:
+1. 20261126_PKG_DaylyFlight_New_spec.sql
+2. 20261126_PKG_DaylyFlight_New_body.sql
+3. 20261126_PKG_DaylyFlight_New_DEPLOY.txt
 
-2. TRIỂN KHAI SQL (CHƯA THỰC HIỆN TRÊN MÁY CHỦ)
-Sao lưu SPEC/BODY A_TEST_SEARCH hiện tại, chọn đúng database máy chủ đang chạy.
-Thêm declaration: 20261126_A_TEST_SEARCH_MOVEDATE_GOINGON_ByID_declaration.sql.
-Thêm implementation: 20261126_A_TEST_SEARCH_MOVEDATE_GOINGON_ByID_body.sql.
-Đây là các đoạn bổ sung vào package, không CREATE OR REPLACE toàn bộ A_TEST_SEARCH
-chỉ với các đoạn này. Không sửa MOVEDATE_GOINGON cũ hoặc caller moveDate(id) cũ.
-Compile SPEC rồi BODY trong thời gian bảo trì phù hợp. Nếu package đang được web
-sử dụng có thể chờ library cache pin; không bấm Compile nhiều lần/không tự kill phiên web.
-Không tự dừng pool hoặc triển khai SQL qua bản giao này.
-Kiểm tra ALL_ERRORS/ALL_ARGUMENTS cho ATFM.A_TEST_SEARCH.MOVEDATE_GOINGON_BYID;
-phải có P_ID NUMBER IN, P_USER VARCHAR2 IN, P_OUT NUMBER OUT, không overload khác.
-Giữ trigger T_DAY_FLIGHTS_GOINGON_TRG cấp ID, trigger cấp ID T_ACTIONHISTORY hiện có.
-Không thêm quyền DBA, bảng hoặc sequence. P_USER ghi LASTUSER (tối đa 10 byte hiện có),
-chỉ phục vụ audit; API vẫn phải bảo vệ quyền thao tác bằng phân quyền hiện có.
-
-3. TRIỂN KHAI WEB
-Copy toàn bộ prjApplication/Day_Flights/DaylyFlight.aspx, Ctrl+F5.
-Nút btnMoveFinishFlight đã có trong bản đang làm việc, không thêm trùng ID/button.
-Popup xóa ID cũ khi mở/tạo mới. Chỉ gắn ID từ dòng trả về đã xác minh ID và FLIGHT_ID;
-không fallback sang FLIGHT_ID nếu thiếu ID. API dùng dữ liệu đã lưu, không lưu thay
-đổi chưa Update trong popup; có xác nhận trước gửi.
-PUT api/ApiExtension/ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=MOVEDATE_GOINGON_ByID
-JSON: {"P_ID":"<ID dòng được chọn>","P_USER":"<người dùng hiện tại>"}.
-Không dùng ExcuteTable cho procedure ghi dữ liệu; endpoint scalar thực thi một lần.
-Không build/copy DLL, không sửa C#/designer/model/API.
-Procedure mới có cache-key mới theo storeName nên không phải recycle API chỉ vì tham số mới.
-
-4. KẾT QUẢ VÀ CHỐNG LẶP
-P_OUT=1: đã tạo và commit; 2: chuyến C/SO tương ứng ngày kế tiếp đã có, không tạo thêm.
-Kiểm tra trùng gồm DATE_OLD/FLIGHTDATE+1/CODE=CS/ISSCHEDULE=2 và FLIGHT_ID,
-FLIGHT_PK/PERM_ID/PERMNBR/PERMTYPE/FLIGHT_TYPE/callsign/regis/from/to/ETD/ETA null-safe.
-Đây là kiểm tra dòng đích tương ứng, không phải một khóa UNIQUE cho tất cả chuyến bay.
-Hai ID nguồn giống hoàn toàn các trường trên có thể cùng khớp một dòng đích đã có;
-không sửa dòng nguồn hoặc xóa/gộp dòng đích trong trường hợp trả 2.
-FOR UPDATE NOWAIT khóa đúng ID nguồn, tuần tự hóa các lần bấm cùng ID giữa nhiều phiên;
-không tạo uniqueness toàn cục cho hai ID khác nhau gửi đồng thời.
-P_OUT=-2: thiếu ID/ngày/FLIGHT_ID hoặc user không hợp lệ, không ghi.
-P_OUT=-4: dòng nguồn đang bị khóa, không ghi, có thể thử lại sau.
-P_OUT=-3: thao tác lỗi, đã rollback; xem PROCESS_PKG.ADD_ERROR_LOG với ID/FLIGHT_ID/STEP.
-Code=00/0 chưa đủ: JavaScript chỉ thành công nếu ListValue là số/chuỗi 1 hoặc 2.
--1/0/Code=-99/HTTP lỗi/mất phản hồi: UNKNOWN, không gửi lại mù vì có thể đã commit.
-Khoá bấm đang xử lý được dùng chung với Move Finished, tránh hai lệnh ghi song song từ popup.
-Disable tạm Move Date và Update trong lúc xử lý để tránh ghi đè cùng popup;
-không bật disable của nút Move Finished. Luồng Finish vẫn bị chặn bởi cờ busy dùng chung.
-Sau thành công đóng/xóa popup và tải lại danh sách bằng hàm tìm hiện có, giữ bộ lọc.
-Nếu đã mở popup khác lúc đang gửi, phản hồi cũ không đóng/tải lại/ghi đè popup mới.
-
-5. KIỂM THỬ
-test_movedate_goingon_by_id.js: chọn đúng ID, không fallback FLIGHT_ID, xác nhận,
-double-click, kết quả lỗi/UNKNOWN, popup cũ, luồng Finish không đổi.
-test_movedate_goingon_by_id_sql.py: compile declaration/body cục bộ (không gọi thật),
-SQL fixture SQLite kiểm tra dòng nguồn/đích, mapping42, trùng FLIGHT_ID, lặp, rollback.
-test_movedate_goingon_by_id_http.js: popup code và jQuery/XHR thật gọi fixture localhost,
-đếm đúng 3 PUT cho 3 ID nguồn, không gửi lặp, không dùng endpoint trả bảng.
-Không gọi procedure Move Date thật hoặc thêm/xóa/cập nhật chuyến bay trên Oracle.
+Copy toàn bộ prjApplication/Day_Flights/DaylyFlight.aspx và Ctrl+F5.
+URL: api/ApiExtension/ExcutePostReturnInt?packageName=PKG_DaylyFlight_New&storeName=MOVEDATE_GOINGON_ByID
+P_ID vẫn là ID dòng T_DAY_FLIGHTS_GOINGON, không phải FLIGHT_ID.
+Giữ nguyên nghiệp vụ C/SO, chống bấm lặp, rollback và mã trả về.
+Không build DLL, không sửa/compile/drop package cũ hoặc tự xóa procedure cũ.
+Đợt bàn giao này chưa triển khai Oracle hoặc Move Date thật.

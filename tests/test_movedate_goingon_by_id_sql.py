@@ -3,11 +3,17 @@ import datetime as dt
 import re
 import sqlite3
 import sys
+import textwrap
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-base=ROOT/'Database/Oracle/20261126_A_TEST_SEARCH_MOVEDATE_GOINGON_ByID_'
-body=Path(str(base)+'body.sql').read_text(encoding='utf-8-sig')
-spec=Path(str(base)+'declaration.sql').read_text(encoding='utf-8-sig')
+base=ROOT/'Database/Oracle/20261126_PKG_DaylyFlight_New_'
+package_body=Path(str(base)+'body.sql').read_text(encoding='utf-8-sig')
+package_spec=Path(str(base)+'spec.sql').read_text(encoding='utf-8-sig')
+def extract(s):
+    a=re.search(r'(?m)^[ \t]*PROCEDURE MOVEDATE_GOINGON_ByID\b',s).start()
+    return textwrap.dedent(s[a:s.rindex('END PKG_DaylyFlight_New;')]).strip()
+body=extract(package_body)
+spec=extract(package_spec)
 code=re.sub(r'--[^\n]*','',body)
 checks=0
 def check(v,m):
@@ -15,6 +21,14 @@ def check(v,m):
     assert v,m
     checks+=1
 signature=code[:code.index('\nIS')].strip()
+check(bool(re.search(r'CREATE OR REPLACE PACKAGE ATFM\.PKG_DaylyFlight_New\s+AUTHID DEFINER\s+AS',package_spec)),'new standalone public spec')
+check(bool(re.search(r'CREATE OR REPLACE PACKAGE BODY ATFM\.PKG_DaylyFlight_New\s+AS',package_body)),'new standalone body')
+check(package_spec.rstrip().endswith('END PKG_DaylyFlight_New;\n/') and package_body.rstrip().endswith('END PKG_DaylyFlight_New;\n/'),'complete SQLPlus/DBeaver scripts')
+check('A_TEST_SEARCH' not in re.sub(r'--[^\n]*','',package_spec+package_body),'no old-package dependency')
+legacy=(ROOT/'Database/Oracle/20261126_A_TEST_SEARCH_MOVEDATE_GOINGON_ByID_body.sql').read_text(encoding='utf-8-sig')
+legacy=legacy[legacy.index('PROCEDURE MOVEDATE_GOINGON_ByID'):].strip()
+check(body==legacy.replace('A_TEST_SEARCH.MOVEDATE_GOINGON_ByID','PKG_DaylyFlight_New.MOVEDATE_GOINGON_ByID'),'business implementation unchanged except log prefix')
+check(len('PKG_DaylyFlight_New')<=30 and len('MOVEDATE_GOINGON_ByID')<=30,'Oracle 12.1 name length compatibility')
 check(signature==re.sub(r'--[^\n]*','',spec).strip().rstrip(';'),'spec matches implementation')
 read=re.search(r'SELECT G\.\* INTO V_SOURCE.*?FOR UPDATE NOWAIT;',code,re.S)[0]
 target=re.search(r'SELECT COUNT\(\*\) INTO V_COUNT.*?;',code,re.S)[0]

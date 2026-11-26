@@ -50,7 +50,7 @@ const server=http.createServer((req,res)=>{
    res.setHeader('Content-Type','application/json');res.end(JSON.stringify({Code:'00',ListValue:['900','901','902','903'].map(ID=>({ID,FLIGHT_ID:17450850,LETTER_TYPE:ID==='900'?'CNL':'FPL',FLIGHTNBR:'FL'+ID,FLIGHTDATE:'2026-11-26',ETD:'2350',ETA:'0125'}))}));}catch(e){res.statusCode=500;res.end('FAIL');fail(e);}return;
   }
   let body='';req.on('data',c=>body+=c);req.on('end',()=>{try{
-   assert.equal(req.method,'PUT');assert.equal(req.url,'/fixture/api/ApiExtension/ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=MOVEDATE_GOINGON_ByID');
+   assert.equal(req.method,'PUT');assert.equal(req.url,'/fixture/api/ApiExtension/ExcutePostReturnInt?packageName=PKG_DaylyFlight_New&storeName=MOVEDATE_GOINGON_ByID');
    const p=JSON.parse(body);assert.deepEqual(Object.keys(p).sort(),['P_ID','P_USER']);assert.equal(p.P_USER,'QA_USER');assert(['901','902','903'].includes(p.P_ID));writes.push(p.P_ID);
    setTimeout(()=>{if(p.P_ID==='903'){res.statusCode=500;res.end('fixture failure');}else{res.setHeader('Content-Type','application/json');res.end(JSON.stringify({Code:'00',ListValue:p.P_ID==='902'?'2':'1'}));}},50);
   }catch(e){res.statusCode=500;res.end('FAIL');fail(e);}});return;

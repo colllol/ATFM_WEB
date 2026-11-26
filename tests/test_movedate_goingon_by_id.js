@@ -9,7 +9,8 @@ let checks=0;function check(v,m){assert(v,m);checks++;}
 check((page.match(/id="btnMoveFinishFlight"/g)||[]).length===1,'exactly one Move Date button');
 check(page.includes('onclick="fnMoveFinishFlight();"'),'button wired to new function');
 const move=section('        function fnMoveFinishFlight()','        function fnFinishFlight()');
-check(move.includes('ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=MOVEDATE_GOINGON_ByID'),'scalar one-execution endpoint');
+check(move.includes('ExcutePostReturnInt?packageName=PKG_DaylyFlight_New&storeName=MOVEDATE_GOINGON_ByID'),'standalone package/scalar one-execution endpoint');
+check(!move.includes('A_TEST_SEARCH'),'new Move Date does not call old package');
 check(!move.includes('txt_FID')&&!move.includes('FLIGHT_ID'),'no fallback to shared FLIGHT_ID');
 function deferred(){const f={done:[],fail:[],always:[]},r={};Object.keys(f).forEach(k=>r[k]=fn=>(f[k].push(fn),r));r.resolve=v=>{f.done.forEach(fn=>fn(v));f.always.forEach(fn=>fn(v));};r.reject=code=>{f.fail.forEach(fn=>fn({status:code}));f.always.forEach(fn=>fn());};return r;}
 function setup(){

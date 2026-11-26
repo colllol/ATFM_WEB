@@ -3478,7 +3478,7 @@
             setFinishFlightButtonState(false);
             $.ajax({
                 method: 'PUT',
-                url: urlApi.replace(/\/?$/, '/') + 'api/ApiExtension/ExcutePostReturnInt?packageName=A_TEST_SEARCH&storeName=MOVEDATE_GOINGON_ByID',
+                url: urlApi.replace(/\/?$/, '/') + 'api/ApiExtension/ExcutePostReturnInt?packageName=PKG_DaylyFlight_New&storeName=MOVEDATE_GOINGON_ByID',
                 contentType: 'application/json; charset=utf-8', dataType: 'json',
                 data: JSON.stringify({ P_ID: rowId, P_USER: '<%= _user.UserName%>' })
             }).done(function (data) {
@@ -3499,7 +3499,7 @@
                         ? 'Dòng chuyến bay đang được xử lý. Hãy đợi rồi thử lại.'
                         : value === -2 || value === '-2'
                             ? 'ID/dữ liệu chuyến bay không hợp lệ hoặc không còn tồn tại. Hãy mở lại popup.'
-                            : 'Move Date thất bại, đã rollback. Kiểm tra log A_TEST_SEARCH.MOVEDATE_GOINGON_ByID.');
+                            : 'Move Date thất bại, đã rollback. Kiểm tra log PKG_DaylyFlight_New.MOVEDATE_GOINGON_ByID.');
                 } else {
                     daylyMoveDateUnknownRowIds[rowId] = true;
                     console.error('[MOVEDATE_GOINGON_ByID]', data);
