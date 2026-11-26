@@ -6,8 +6,10 @@ import re
 import sqlite3
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-sql = (ROOT / 'Database/Oracle/20261121_DAY_WORKING_REMOVE_FINISHED_FLIGHS_DEL_NEW_safe.sql').read_text(encoding='utf-8')
+sql = (ROOT / 'Database/Oracle/20261126_DAY_WORKING_REMOVE_FINISHED_FLIGHS_DEL_NEW_movefinish0.sql').read_text(encoding='utf-8')
 code = re.sub(r'--[^\n]*', '', sql).upper()
+previous_sql = (ROOT / 'Database/Oracle/20261121_DAY_WORKING_REMOVE_FINISHED_FLIGHS_DEL_NEW_safe.sql').read_text(encoding='utf-8')
+previous_code = re.sub(r'--[^\n]*', '', previous_sql).upper()
 source = re.search(r'CURSOR C_SOURCE IS\s*(SELECT.*?FOR UPDATE OF G.MOVEFINISH NOWAIT);', code, re.S)[1]
 target = re.search(r'SELECT F.ROWID AS TARGET_ROWID.*?V_TARGET_DATE \+ 1', code, re.S)[0]
 insert = re.search(r'INSERT INTO T_FINISHED_FLIGHTS\b.*?;', code, re.S)[0]
@@ -32,20 +34,22 @@ check(len(target_cols) == 27, 'Existing insert column mapping retained')
 check('LOCK TABLE T_FINISHED_FLIGHTS IN SHARE ROW EXCLUSIVE MODE NOWAIT' in code, 'Concurrent target writers serialized without indefinite wait')
 check(code.index('SAVEPOINT FINISHED_NEW_MAIN_BEGIN') < code.index('LOCK TABLE') < code.index('OPEN C_SOURCE'), 'Rollback boundary before lock acquisition')
 check('FOR UPDATE OF G.MOVEFINISH NOWAIT' in source, 'Only selected source rows locked')
-check('AND G.MOVEFINISH = 0' not in source, 'Already flagged rows can be reconciled on retry')
+check('AND G.MOVEFINISH = 0' in source, 'Only MOVEFINISH=0 rows are eligible, never reconcile already transferred rows')
 check('DUPLICATE ELIGIBLE SOURCE' in code and 'DUPLICATE FINISHED TARGET' in code, 'Ambiguous groups fail explicitly')
 check(code.index('DUPLICATE FINISHED TARGET') < code.index(insert), 'Preflight duplicates before any inserts')
 check('WHERE G.ID = V_SOURCE.ID' in update and 'AND EXISTS' in update, 'Flag by primary key only after confirmed target')
 check('F.ROWID = V_TARGET_ROWID' in verify and 'F.ROWID = V_TARGET_ROWID' in update, 'Target verification uses direct rowid access')
 for field in ['FLIGHT_ID', 'FLIGHTDATE', 'FLIGHTNBR', 'FROM_AIRP', 'TO_AIRP']:
     check('F.' + field in verify and 'F.' + field in update, 'Full target identity includes ' + field)
-check('NVL(V_SOURCE.MOVEFINISH, 0) <> 1' in code, 'No redundant source update for already-flagged rows')
+check('IF V_SOURCE.MOVEFINISH = 0 THEN' in code and 'AND G.MOVEFINISH = 0' in update, 'Source flag changes only from exactly 0 to 1')
 check('NOT EXISTS' in update and 'FROM T_FLIGHTCANCEL B' in update, 'Cancellation rechecked before flag update')
 check('ROLLBACK TO FINISHED_NEW_MAIN_BEGIN' in code and 'SQL%ROWCOUNT <> 1' in code, 'Failed move rolls back insert and flag together')
 check(not re.search(r'\bCOMMIT\b', re.sub(r"'(?:''|[^'])*'", "''", code)), 'Caller retains commit ownership')
 check("TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE)) - 62" in code, 'UTC retention cutoff retained exactly')
 check(re.sub(r'\s+', ' ', cleanup).strip() == 'DELETE FROM T_DAY_FLIGHTS_GOINGON G WHERE G.FLIGHTDATE <= V_RETENTION_CUTOFF;', '62-day cleanup predicate unchanged, including unmoved rows')
 check('IF V_ERROR1 = 0 THEN' in code and 'SAVEPOINT FINISHED_NEW_CLEANUP_BEGIN' in code and 'RETURN V_ERROR1 * 10 + V_ERROR2' in code, 'Cleanup ordering/return codes preserved')
+expected_code = previous_code.replace('AND G.ISMESSAGEBIND IN (0, 1, 2)\n          AND G.FLIGHT_ID', 'AND G.ISMESSAGEBIND IN (0, 1, 2)\n          AND G.MOVEFINISH = 0\n          AND G.FLIGHT_ID').replace('IF NVL(V_SOURCE.MOVEFINISH, 0) <> 1 THEN', 'IF V_SOURCE.MOVEFINISH = 0 THEN').replace('WHERE G.ID = V_SOURCE.ID\n                   AND G.FLIGHT_ID', 'WHERE G.ID = V_SOURCE.ID\n                   AND G.MOVEFINISH = 0\n                   AND G.FLIGHT_ID')
+check(re.sub(r'\s+', ' ', code).strip() == re.sub(r'\s+', ' ', expected_code).strip(), 'Only three MOVEFINISH guards change executable SQL; all other logic matches previous safe version')
 
 DAY = datetime.date(2026, 11, 20).toordinal()
 CUTOFF = datetime.date(2026, 11, 21).toordinal() - 62
@@ -173,9 +177,23 @@ check(f.run() == 10 and f.count() == 2 and f.flag() == 0, 'Duplicate target is r
 f = Fixture(); f.seed(); f.destination(FLIGHT_ID=999); f.destination(FLIGHT_ID=999)
 check(f.run() == 0 and f.count() == 3, 'Unrelated target duplicates do not corrupt or block selected flight')
 f = Fixture(); f.seed(MOVEFINISH=1)
-check(f.run() == 0 and f.count() == 1 and f.flag() == 1, 'Missing target reconciled even if legacy source already flagged')
+check(f.run() == 0 and f.count() == 0 and f.flag() == 1, 'Already transferred source never recreates a missing or changed target')
 f = Fixture(); f.seed(MOVEFINISH=None)
-check(f.run() == 0 and f.count() == 1 and f.flag() == 1, 'NULL legacy flag becomes 1 after confirmed archive')
+check(f.run() == 0 and f.count() == 0 and f.flag() is None, 'NULL flag is not silently treated as 0')
+f = Fixture(); f.seed(MOVEFINISH=2)
+check(f.run() == 0 and f.count() == 0 and f.flag() == 2, 'Other source flag values are not eligible')
+for column, value in [('FLIGHTNBR', 'HVN_CHANGED'), ('FLIGHTDATE', DAY+1), ('FROM_AIRP', 'VVCR'), ('TO_AIRP', 'VVDN'), ('FLIGHT_ID', 999)]:
+    f = Fixture(); f.seed()
+    check(f.run() == 0 and f.count() == 1 and f.flag() == 1, 'Initial archive succeeds before accepted edit: ' + column)
+    f.db.execute('UPDATE T_FINISHED_FLIGHTS SET ISACCEPTED=1,LASTUSER=?,ETD=?,REMARK=?,' + column + '=?', ('EDITOR', 'MANUAL', 'ACCEPTED EDIT', value))
+    accepted_before = tuple(f.db.execute('SELECT * FROM T_FINISHED_FLIGHTS').fetchone())
+    check(f.run() == 0 and f.count() == 1 and f.flag() == 1, 'Re-export does not duplicate accepted flight after identity edit: ' + column)
+    check(tuple(f.db.execute('SELECT * FROM T_FINISHED_FLIGHTS').fetchone()) == accepted_before, 'Accepted/manual target remains byte-for-byte unchanged: ' + column)
+f = Fixture(); f.seed(MOVEFINISH=1); f.seed(2, MOVEFINISH=0, TO_AIRP='VVDN')
+f.destination(ISACCEPTED=1, FLIGHTNBR='EDITED')
+check(f.run() == 0 and f.count() == 2 and f.flag(1) == 1 and f.flag(2) == 1, 'Mixed day skips edited accepted flight but still transfers new eligible row')
+f = Fixture(); f.seed(MOVEFINISH=1); f.destination(); f.destination(ISACCEPTED=1)
+check(f.run() == 0 and f.count() == 2 and f.flag() == 1, 'Historical target duplicates for an already transferred source are not reprocessed')
 f = Fixture(); f.seed(FLIGHTNBR=None)
 check(f.run() == 10 and f.count() == 0 and f.flag() == 0, 'Missing callsign cannot silently mark a flight')
 f = Fixture(); f.seed(); f.seed(2, TO_AIRP='VVDN')
