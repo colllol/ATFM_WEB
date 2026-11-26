@@ -59,6 +59,6 @@ const server=http.createServer((req,res)=>{
  res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);
 });
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const child=cp.spawn('C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',['--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--user-data-dir='+path.join(os.tmpdir(),'dayly-movedate-'+Date.now()),'--window-size='+(mobile?'500,1200':'1400,1200'),'http://127.0.0.1:'+server.address().port],{windowsHide:true,stdio:'ignore'});
+ const child=cp.spawn(process.env.BROWSER_EXECUTABLE||'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',['--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--disable-extensions','--user-data-dir='+path.join(os.tmpdir(),'dayly-movedate-'+Date.now()),'--window-size='+(mobile?'500,1200':'1400,1200'),'http://127.0.0.1:'+server.address().port],{windowsHide:true,stdio:'ignore'});
  let timer;child.once('error',fail);try{await Promise.race([done,new Promise((_,j)=>timer=setTimeout(()=>j(Error('browser timeout')),35000))]);assert.deepEqual(result.errors,[]);assert.deepEqual(writes,['901','902','903']);assert.equal(reads.length,4);console.log('PASS:',result.checks,'real-browser popup checks, 3 scalar HTTP PUTs with exact row IDs; no production API/Oracle DML.');}finally{clearTimeout(timer);child.kill();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

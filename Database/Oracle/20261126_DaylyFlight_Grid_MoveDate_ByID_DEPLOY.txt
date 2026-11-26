@@ -1,0 +1,40 @@
+DAYLYFLIGHT.ASPX - MOVE DATE TRÊN TỪNG DÒNG BẰNG ID, KHÔNG BUILD DLL (2026-11-26)
+
+File triển khai: prjApplication/Day_Flights/DaylyFlight.aspx
+Giữ bản ASPX vừa lấy từ máy chủ và các phần chỉnh sửa popup Move Date trước đó.
+Không sửa DaylyFlight.aspx.cs, API hoặc DLL. Không sửa/compile A_TEST_SEARCH.
+
+Cách hoạt động:
+- JavaScript đổi riêng link moveDate('FLIGHT_ID') trong tbody #grdSource thành
+  moveDateByID('ID'), đổi biểu tượng mũi tên thành lịch, tooltip hiện ID nguồn.
+- Ưu tiên ID từ tr[data-id]. Nếu không có thuộc tính này, lấy đối số số nguyên
+  dương của btnDeleteBy_Onclick trong cùng dòng (Delete của DLL phải đang nhận ID).
+  Không dùng đối số moveDate cũ, id HTML của tr, data-flight-id hoặc txt_FID.
+- ID rỗng/sai hoặc có nhiều Delete ID khác nhau thì chặn, không đoán ID.
+  Nếu DLL cũ dùng FLIGHT_ID cho cả tr[data-id] và Delete thì cần sửa nguồn ID trước;
+  không thể suy ra chính xác ID chỉ từ một FLIGHT_ID có nhiều dòng.
+- Capture click chặn onclick cũ trước khi nó chạy. MutationObserver chuyển cả
+  các dòng được Search/auto refresh/thêm khi cuộn, không cần rebuild C# render.
+- Giữ nguyên Delete/Edit và các link bên ngoài bảng chính.
+- moveDateByID(id) và fnMoveFinisFlight() dùng chung helper daylyMoveDateByRowId:
+  PUT api/ApiExtension/ExcutePostReturnInt?packageName=PKG_DaylyFlight_New&storeName=MOVEDATE_GOINGON_ByID
+  JSON {"P_ID":"ID nguồn","P_USER":"user hiện tại"}.
+- Giữ khóa chống gửi lặp dùng chung với Move Finished, kiểm tra Code/ListValue và
+  không tự gửi lại nếu mất phản hồi/chưa xác định kết quả. Không dùng ExcuteTable.
+- Thành công trên danh sách: gọi lại Search theo bộ lọc hiện tại; không đóng/clear
+  popup khác. Thành công từ popup: giữ hành vi đóng/clear và tải lại như trước.
+  Phản hồi trễ không reset popup mới. Chỉ dùng dữ liệu đã lưu, không tự lưu ô đang sửa.
+- Hàm moveDate(id) cũ vẫn để tương thích, nhưng link Move của bảng chính không gọi nó.
+
+Triển khai:
+1. Kiểm tra PKG_DaylyFlight_New và body đã VALID, procedure MOVEDATE_GOINGON_ByID
+   đã có đúng P_ID NUMBER, P_USER VARCHAR2, P_OUT OUT NUMBER. Nếu đã triển khai ở bước
+   trước thì không chạy lại SQL. Nếu chưa có, dùng 20261126_PKG_DaylyFlight_New_*.
+2. Sao lưu ASPX đang chạy, copy đè TOÀN BỘ DaylyFlight.aspx đã sửa, Ctrl+F5.
+   Không chỉ copy một hàm: helper, bản đồ kết quả, capture click và observer đi cùng.
+3. F12 kiểm tra link trong Elements gọi moveDateByID('ID'). Sau xác nhận chỉ có một
+   PUT tới package mới, P_ID trùng ID của dòng, không phải FLIGHT_ID.
+4. Kiểm tra thêm một dòng sau khi cuộn/tải lại và kiểm tra Delete không đổi.
+
+Đã kiểm thử fixture trình duyệt/HTTP localhost và hồi quy popup/Move Finished;
+không gọi API thật, không chuyển ngày chuyến bay thật, chưa copy lên máy chủ.

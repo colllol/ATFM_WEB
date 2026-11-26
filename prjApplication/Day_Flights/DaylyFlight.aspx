@@ -3453,11 +3453,19 @@
         }
 
         function fnMoveFinisFlight() {
+            return daylyMoveDateByRowId($('#btnMoveFinishFlight').attr('data-source-row-id'), true);
+        }
+
+        function moveDateByID(id) {
+            return daylyMoveDateByRowId(id, false);
+        }
+
+        function daylyMoveDateByRowId(id, fromPopup) {
             if (daylyMoveFlightBusy) return false;
             var $button = $('#btnMoveFinishFlight');
-            var rowId = daylyPositiveRowId($button.attr('data-source-row-id'));
+            var rowId = daylyPositiveRowId(id);
             if (!rowId) {
-                alert('Không xác định được ID dòng chuyến bay. Hãy mở lại popup từ danh sách.');
+                alert('Không xác định được ID dòng chuyến bay. Hãy tải lại danh sách hoặc mở lại popup.');
                 return false;
             }
             if (daylyMoveDateUnknownRowIds[rowId]) {
@@ -3469,7 +3477,8 @@
                 return false;
             }
             if (!confirm('Tạo chuyến C/SO cho ngày kế tiếp từ ID=' + rowId
-                + '? Move Date dùng dữ liệu đã lưu, không lưu các chỉnh sửa chưa Update trong popup.')) return false;
+                + (fromPopup ? '? Move Date dùng dữ liệu đã lưu, không lưu các chỉnh sửa chưa Update trong popup.'
+                    : '? Move Date dùng dữ liệu đã lưu, không lưu các chỉnh sửa chưa Update trên danh sách.'))) return false;
             var popupContext = daylyMoveFlightContext;
             var updateWasDisabled = $('#btnUpdateInfoChange').prop('disabled');
             daylyMoveFlightBusy = true;
@@ -3490,8 +3499,10 @@
                         ? 'Chuyến C/SO ngày kế tiếp đã tồn tại; không tạo thêm. (ID nguồn=' + rowId + ')'
                         : 'Move Date thành công! (ID nguồn=' + rowId + ')');
                     if (popupContext === daylyMoveFlightContext) {
-                        $('#popFlightInfoInsert').modal('hide');
-                        btnClearInput();
+                        if (fromPopup) {
+                            $('#popFlightInfoInsert').modal('hide');
+                            btnClearInput();
+                        }
                         btnSearch_Onclick();
                     }
                 } else if (validCode && (value === -2 || value === '-2' || value === -3 || value === '-3' || value === -4 || value === '-4')) {
@@ -4353,6 +4364,81 @@
            
         }
     </script>
+    <!-- BEGIN DAYLY MOVE DATE BY ROW ID -->
+    <script>
+        // Adapt links emitted by the existing DLL; never reuse moveDate's old argument.
+        function daylyMoveDateLinkRowId(link) {
+            var row = $(link).closest('tr')[0];
+            if (!row) return '';
+            var rowId = row.getAttribute('data-id');
+            if (rowId !== null) return daylyPositiveRowId(rowId);
+
+            // Older row markup may only expose the primary ID in the Delete action.
+            var actions = row.querySelectorAll('a[onclick]'), selectedId = '';
+            for (var i = 0; i < actions.length; i++) {
+                var match = /^\s*(?:return\s+)?btnDeleteBy_Onclick\s*\(\s*(['"]?)([1-9]\d*)\1\s*\)\s*;?\s*$/.exec(actions[i].getAttribute('onclick'));
+                if (!match) continue;
+                if (selectedId && selectedId !== match[2]) return '';
+                selectedId = match[2];
+            }
+            return selectedId;
+        }
+
+        function daylyIsMoveDateLink(link) {
+            return link && (link.getAttribute('data-dayly-move-by-id') === '1'
+                || /^\s*(?:return\s+)?moveDate\s*\(\s*(['"]?)[1-9]\d*\1\s*\)\s*;?\s*$/.test(link.getAttribute('onclick') || ''));
+        }
+
+        function daylyPrepareMoveDateLink(link) {
+            if (!daylyIsMoveDateLink(link) || !$(link).closest('#grdSource tbody').length) return;
+            var rowId = daylyMoveDateLinkRowId(link);
+            link.setAttribute('data-dayly-move-by-id', '1');
+            link.setAttribute('data-source-row-id', rowId);
+            link.setAttribute('onclick', "return moveDateByID('" + rowId + "');");
+            link.setAttribute('title', 'Move Date (ID=' + (rowId || '?') + ')');
+            link.setAttribute('data-original-title', link.getAttribute('title'));
+            var icon = link.querySelector('.glyphicon-arrow-right');
+            if (icon) {
+                icon.classList.remove('glyphicon-arrow-right');
+                icon.classList.add('glyphicon-calendar');
+            }
+        }
+
+        function daylyPrepareMoveDateLinks(root) {
+            if (!root || root.nodeType !== 1) return;
+            if (root.tagName === 'A') daylyPrepareMoveDateLink(root);
+            var links = root.querySelectorAll('a[onclick], a[data-dayly-move-by-id]');
+            for (var i = 0; i < links.length; i++) daylyPrepareMoveDateLink(links[i]);
+        }
+
+        $(function () {
+            if (window.daylyMoveDateGridBound) return;
+            window.daylyMoveDateGridBound = true;
+            var table = document.getElementById('grdSource');
+            if (table) daylyPrepareMoveDateLinks(table);
+            // Capture before the old inline onclick, including a row clicked before the observer runs.
+            document.addEventListener('click', function (event) {
+                var link = $(event.target).closest('a')[0];
+                if (!daylyIsMoveDateLink(link) || !$(link).closest('#grdSource tbody').length) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                daylyPrepareMoveDateLink(link);
+                moveDateByID(daylyMoveDateLinkRowId(link));
+            }, true);
+            // Search, auto refresh and infinite scroll replace/append rows without rebuilding the DLL.
+            var root = document.getElementById('table-container') || table;
+            if (root && window.MutationObserver) {
+                new MutationObserver(function (changes) {
+                    for (var i = 0; i < changes.length; i++) {
+                        for (var j = 0; j < changes[i].addedNodes.length; j++) {
+                            daylyPrepareMoveDateLinks(changes[i].addedNodes[j]);
+                        }
+                    }
+                }).observe(root, { childList: true, subtree: true });
+            }
+        });
+    </script>
+    <!-- END DAYLY MOVE DATE BY ROW ID -->
     <script>
         function textColorChange() {
             $('#grdSource .cssTextColChange').each(function () {
