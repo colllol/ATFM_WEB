@@ -52,6 +52,16 @@ reset('alternate');row=f7();row.setAttribute('data-isInsert','false');row.setAtt
 Object.entries({...values,txtCRAFT_TYPE:'',txtCRAFT_ID:''}).forEach(([k,v])=>{let n=document.getElementById(k);if(!n){n=document.createElement('input');n.id=k;document.getElementById('header').appendChild(n);}n.value=v;if(k==='txtCRAFT_ID')n.setAttribute('data-craftid','12');});
 btnInsertFlight_Onclick();btnInsertFlight_Onclick();
 ok(row.getAttribute('data-new-finished-id')==='990005'&&clears===1&&searches===1,'alternate insert also uses scalar response and no repeat');
+reset('plus-copy');row=f7();row.id='505';row.setAttribute('data-isInsert','false');
+const screenshotValues={txtFLIGHTNBR:'8416',txtFLIGHTDATE:'14-11-2026',txtETD:'142315',txtETA:'140125+',txtATD:'142340',txtATA:'150145'};
+Object.entries(screenshotValues).forEach(([k,v])=>row.querySelector('[id^="'+k+'"]').value=v);
+rowId=row.id;window.onkeydown({which:118,keyCode:118});const copied=row.nextElementSibling;
+ok(copied.querySelector('[id^="txtETA"]').value==='140125+','real F7 clone preserves screenshot ETA before preflight');
+icon(copied);icon(copied);
+ok(copied.getAttribute('data-new-finished-id')==='990006'&&searches===1,'ETA DDHHMM+ accepted once over real HTTP');
+ok(row.querySelector('[id^="txtETA"]').value==='140125+'&&!row.hasAttribute('data-new-finished-id'),'source record remains unchanged');
+reset('too-long');row=f7();row.querySelector('[id^="txtETA"]').value='12345678901';icon(row);
+ok(searches===0&&notices.some(x=>x.includes('ETA: Tối đa 10 ký tự.')),'11-character time blocked before real HTTP, not silently truncated');
 ok(errors.length===0,'no runtime errors');
 await fetch('/results',{method:'POST',body:JSON.stringify({checks,errors})});
 }catch(e){await fetch('/results',{method:'POST',body:JSON.stringify({checks,errors:errors.concat(String(e.stack||e))})});}
@@ -65,8 +75,12 @@ const server=http.createServer((req,res)=>{
     assert.equal(req.url,endpoint,'must never call ExcuteTable or old Insert');assert.equal(req.method,'PUT');
     assert.match(req.headers['content-type'],/^application\/json/);
     const payload=JSON.parse(data);assert.equal(Object.keys(payload).length,21);assert(Object.values(payload).every(x=>typeof x==='string'));
-    assert.equal(payload.P_ETD,'0010');assert.equal(payload.P_FLIGHTDATE,'2026-11-23');
-    const name=req.headers['x-qa-case'];requests.push({name,payload});
+    const name=req.headers['x-qa-case'];
+    if(name==='plus-copy'){
+     assert.equal(payload.P_FLIGHTNBR,'8416');assert.equal(payload.P_FLIGHTDATE,'2026-11-14');
+     assert.equal(payload.P_ETD,'142315');assert.equal(payload.P_ETA,'140125+');assert.equal(payload.P_ATD,'142340');assert.equal(payload.P_ATA,'150145');
+    }else{assert.equal(payload.P_ETD,'0010');assert.equal(payload.P_FLIGHTDATE,'2026-11-23');}
+    requests.push({name,payload});
     let value=name==='unknown'?'-1':name==='rollback'?'-3':name==='old-cursor'?[{STATUS:'SAVED',FLIGHT_ID:'999',ISACCEPTED:1}]:String(++nextId);
     res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify({Code:'00',ListValue:value}));
    }catch(e){res.statusCode=500;res.end('Fixture assertion failed');fail(e);}
@@ -81,8 +95,8 @@ const server=http.createServer((req,res)=>{
  try{
   await Promise.race([done,new Promise((_,j)=>timer=setTimeout(()=>j(Error('HTTP fixture timed out')),35000))]);
   assert.deepEqual(result.errors,[]);
-  assert.deepEqual(requests.reduce((a,r)=>(a[r.name]=(a[r.name]||0)+1,a),{}),{one:1,two:2,unknown:1,'old-cursor':1,rollback:1,fixed:1,alternate:1});
-  assert.equal(nextId-990000,5,'five fixture inserts total, no duplicate request');
-  console.log('PASS:',result.checks,'browser checks; 8 real HTTP PUTs across 7 scenarios, 5 fixture records, no production API/Oracle DML.');
+  assert.deepEqual(requests.reduce((a,r)=>(a[r.name]=(a[r.name]||0)+1,a),{}),{one:1,two:2,unknown:1,'old-cursor':1,rollback:1,fixed:1,alternate:1,'plus-copy':1});
+  assert.equal(nextId-990000,6,'six fixture inserts total including DDHHMM+ copy, no duplicate request');
+  console.log('PASS:',result.checks,'browser checks; 9 real HTTP PUTs, 6 fixture records incl. F7 ETA=140125+, no production API/Oracle DML.');
  }finally{clearTimeout(timer);child.kill();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

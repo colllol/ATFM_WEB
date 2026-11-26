@@ -52,6 +52,16 @@ ok(searches===1&&qaAlerts.at(-1).includes('ISACCEPTED=1'),'accepted list reloade
 reset();let original=fill(f7());original.id='501';original.setAttribute('data-isInsert','false');row=copy();get(row,'txtFLIGHTNBR').value='HVN1820';click();
 ok(qaRequests.length===1&&qaRequests[0].payload.P_FLIGHTNBR==='HVN1820','real F7 copy inserts only new draft');
 ok(qaRequests[0].payload.P_CRAFT_ID==='12','F7 copied craft ID retained');ok(!original.hasAttribute('data-new-finished-id'),'copied source row not changed/accepted again');
+reset();original=fill(f7(),{txtFLIGHTNBR:'8416',txtETD:'142315',txtETA:'140125+',txtATD:'142340',txtATA:'150145'});original.id='503';original.setAttribute('data-isInsert','false');row=copy();
+ok(/abc$/.test(get(row,'txtETA').id)&&get(row,'txtETA').value==='140125+','screenshot regression: F7 clone retains ETA suffix and 7-char value');
+ok(['txtETD','txtETA','txtATD','txtATA'].every(key=>get(row,key).maxLength===10),'all F7 time inputs use procedure-compatible 10-char limit');click();
+ok(qaRequests.length===1&&qaRequests[0].payload.P_ETA==='140125+'&&qaRequests[0].payload.P_FLIGHTNBR==='8416','copied ETA DDHHMM+ passes preflight and sends unchanged exactly once');
+ok(get(original,'txtETA').value==='140125+'&&!original.hasAttribute('data-new-finished-id'),'source flight untouched');
+for(const name of ['ETD','ETA','ATD','ATA']){
+reset();row=fill(f7(),{['txt'+name]:'140125+'});click();ok(qaRequests.length===1&&qaRequests[0].payload['P_'+name]==='140125+',name+' trailing plus not truncated or removed');
+}
+reset();original=fill(f7());original.id='504';original.setAttribute('data-isInsert','false');row=copy();get(row,'txtETA').value='12345678901';click();
+ok(qaRequests.length===0&&qaAlerts.at(-1).includes('ETA: Tối đa 10 ký tự.')&&!qaAlerts.at(-1).includes('abc:'),'over-limit copied value blocked with field name, not generated DOM ID');
 reset();original=f7();original.id='502';original.setAttribute('data-isInsert','false');row=fill(copy());click();ok(qaRequests.length===1,'unrelated old row with missing data does not block valid new row');
 reset();row=fill(f7(),{txtFLIGHTDATE:'31-11-2026'});click();ok(qaRequests.length===0&&qaAlerts.at(-1).includes('FLIGHTDATE'),'invalid draft date blocked before API');
 reset();row=fill(f7());let second=fill(copy(),{txtFLIGHTNBR:'HVN1820',txtETD:'123'});click();ok(qaRequests.length===0,'validate all new rows before first insert');

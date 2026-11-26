@@ -34,4 +34,13 @@ eq(insert.includes('api/ApiExtension/ExcuteTable?'),false);
 eq(insert.includes('packageName=FINISHED_ACCEPT_PKG&storeName=InsertFinishedFlightAccepted'),true);
 eq(insert.includes('packageName=A_TEST_SEARCH'),false);
 const normal=fs.readFileSync('prjApplication/FinishFlights/ListFinishedFlights.aspx','utf8');eq(normal.includes('api/FinishedFlights/Insert'),true);eq(normal.includes('storeName=InsertFinishedFlightAccepted'),false);
+// DB/procedure allow 10 chars; existing DDHHMM+ values must survive F7 preflight unchanged.
+const timeInputs=source.split(/\r?\n/).filter(line=>/id='txt(?:ETD|ETA|ATD|ATA)"/.test(line));
+eq(timeInputs.length,12); // Two persisted-row render branches and the F7 draft template.
+for(const line of timeInputs)eq(/maxlength='10'/.test(line),true);
+for(const name of ['ETD','ETA','ATD','ATA']){
+    for(const value of ['0010','140125','140125+'])eq(payload({...base,[name]:value})['P_'+name],value);
+    eq(payload({...base,[name]:'1234567890'})['P_'+name],'1234567890'); // Length boundary only, not new time parsing.
+    bad(()=>payload({...base,[name]:'12345678901'}));
+}
 console.log('PASS:',checks,'approved insert payload, response and page isolation assertions. No real API requests.');

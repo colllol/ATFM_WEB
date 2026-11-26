@@ -97,3 +97,13 @@ endpoint=ExcutePostReturnInt, ListValue là ID mới.
 Khi người vận hành thực sự thêm một dòng, kiểm tra T_FINISHED_FLIGHTS theo ID đó, ISACCEPTED=1.
 Không dùng ExcuteTable để test procedure ghi dữ liệu.
 Bản giao này chưa chạy CREATE PACKAGE trên máy chủ, chưa gọi INSERT thật hoặc ngắt phiên nào.
+
+6. SỬA GIỚI HẠN Ô GIỜ F7 (2026-11-26)
+Nếu FINISHED_ACCEPT_PKG ở trên đã triển khai: chỉ copy lại toàn bộ
+prjApplication/FinishFlights/ListFinishedFlightAccepts.aspx rồi Ctrl+F5, tạo lại dòng F7.
+Không cần chạy lại SPEC/BODY, đổi API hoặc build DLL cho bản sửa giao diện này.
+Các ô ETD/ETA/ATD/ATA trên danh sách và mẫu F7 đổi maxlength từ 6 thành 10,
+đồng bộ giới hạn cột/procedure đã có. Chuỗi sáu số kèm dấu + (ví dụ 140125+)
+được giữ nguyên khi sao chép, kiểm tra và gửi API; không cắt/bỏ + hoặc tự cộng ngày.
+Chuỗi dài hơn 10 vẫn bị chặn; lỗi hiển thị ETA thay vì tên DOM nội bộ ETA56abc.
+Không tự thay đổi dữ liệu chuyến bay đã lưu.

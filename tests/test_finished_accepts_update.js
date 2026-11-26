@@ -40,6 +40,11 @@ eq(error(field('txtETD','123','1234',{'data-minlenght':4})).includes('ít nhất
 eq(error(field('txtETD','1234567','1234',{maxlength:6})).includes('Tối đa 6'),true);
 eq(error(field('txtATD','20A000','200000',{'data-number':'true'})).includes('chữ số'),true);
 eq(error(field('txtATD','200000+','200000',{'data-number':'true'})),'');
+for(const prefix of ['txtETD','txtETA','txtATD','txtATA']){
+    eq(error(field(prefix,'140125+','140125',{maxlength:10})), '');
+    v=validate([row(1,[call(),field(prefix,'140125+','140125',{maxlength:10})])]);eq(v.errors.length,0);
+    eq(error(field(prefix,'12345678901','140125',{maxlength:10})).includes('Tối đa 10'),true);
+}
 for(const [prefix,label] of [['txtFROM_AIRP','FROM'],['txtTO_AIRP','TO'],['txtFLIGHTNBR','CALLSIGN'],['txtOPER_ID','OPER']]){
     v=validate([row(1,[call(),field(prefix,'','AB',{'data-minlenght':2})])]);eq(v.errors[0].message.includes(' — '+label+':'),true);
 }
