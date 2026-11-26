@@ -731,6 +731,27 @@
         }
         /* END unified dayly grid layout */
 
+        /* BEGIN dayly route/remark widths */
+        #table-container #grdSource col.dayly-route-column,
+        #table-container #grdSource thead tr.Spec > td:nth-child(12),
+        #table-container #grdSource thead tr:last-child > th:nth-child(14),
+        #table-container #grdSource tbody > tr > td:nth-child(14) {
+            box-sizing: border-box;
+            width: 80px !important;
+            min-width: 80px !important;
+            max-width: 80px !important;
+        }
+
+        #table-container #grdSource thead tr.Spec > td:nth-child(17),
+        #table-container #grdSource thead tr:last-child > th:nth-child(19),
+        #table-container #grdSource tbody > tr > td:nth-child(19) {
+            box-sizing: border-box;
+            width: 180px !important;
+            min-width: 180px !important;
+            max-width: 180px !important;
+        }
+        /* END dayly route/remark widths */
+
         tr {
             cursor: pointer;
             transition: all .12s ease-in-out;

@@ -24,9 +24,10 @@ const arg=process.argv.find(x=>x.startsWith('--server-baseline='));
 if(arg){
  const baseline=fs.readFileSync(arg.slice('--server-baseline='.length),'utf8').replace(/\r\n/g,'\n');
  const restored=source.replace(button,'').replace(vars,'').replace(functions,'').replace(clear,'').replace(attach,'')
-  .replace(/    <!-- BEGIN DAYLY MOVE DATE BY ROW ID -->\n[\s\S]*?    <!-- END DAYLY MOVE DATE BY ROW ID -->\n/,'');
+  .replace(/    <!-- BEGIN DAYLY MOVE DATE BY ROW ID -->\n[\s\S]*?    <!-- END DAYLY MOVE DATE BY ROW ID -->\n/,'')
+  .replace(/\n        \/\* BEGIN dayly route\/remark widths \*\/\n[\s\S]*?        \/\* END dayly route\/remark widths \*\/\n/,'');
  const hash=s=>crypto.createHash('sha256').update(s,'utf8').digest('hex');
- check(hash(restored)===hash(baseline),'removing only five Move Date additions reproduces the server file exactly');
- console.log('PASS: server baseline preserved exactly outside Move Date additions. Normalized SHA256='+hash(baseline));
+ check(hash(restored)===hash(baseline),'removing the registered Move Date and route/remark CSS additions reproduces the server file exactly');
+ console.log('PASS: server baseline preserved exactly outside registered UI additions. Normalized SHA256='+hash(baseline));
 }
 console.log('PASS:',checks,'server refresh/handler/PK retention checks;',scriptCount,'inline scripts parsed. No API/DB writes.');
