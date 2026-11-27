@@ -1,0 +1,112 @@
+LOG_EXPORT: JAVASCRIPT + SYS_PKG.sp_getAllExport_New (27-11-2026)
+
+1. Phạm vi
+- Chỉ sửa prjApplication/Common/Log_Export.aspx. Không sửa .aspx.cs,
+  .designer.cs, API, DLL hay cấu trúc T_LOG.
+- Bỏ nút Delete và mọi lời gọi xóa trong giao diện mới.
+  Procedure xóa cũ trong SYS_PKG không bị drop; thay đổi này không thay thế
+  việc phân quyền các endpoint phía API.
+- Tìm kiếm NAME + SQLCODE + ERR (Nội dung), kết hợp AND, chứa chuỗi,
+  không phân biệt hoa thường. Ký tự % và _ được tìm như ký tự thường.
+- Oracle lọc/phân trang; giao diện chọn 25/50/100/200 dòng, mặc định 50.
+- Export toàn bộ kết quả của bộ lọc đã áp dụng thành một file .xls, không ZIP.
+  Nếu vừa gõ bộ lọc mới, cần nhấn Tìm kiếm trước khi Export.
+
+2. Triển khai Oracle trước
+- Sao lưu SPEC/BODY SYS_PKG hiện tại trên đúng database máy chủ đang dùng.
+- Thêm nội dung 20261127_SYS_PKG_sp_getAllExport_New_declaration.sql vào
+  SPEC ATFM.SYS_PKG, trước END SYS_PKG; chỉ khai báo một lần.
+- Thêm nội dung 20261127_SYS_PKG_sp_getAllExport_New_body.sql vào
+  BODY ATFM.SYS_PKG, trước END SYS_PKG; giữ nguyên sp_getAllExport cũ.
+- Hai file là đoạn khai báo/định nghĩa procedure, không phải CREATE PACKAGE
+  độc lập. SYS_PKG hiện tại đã khai báo TYPE T_CURSOR IS REF CURSOR.
+- Không ghi đè toàn bộ package bằng một file chỉ chứa procedure mới.
+- Chọn thời điểm bảo trì phù hợp vì compile package đang được sử dụng có
+  thể chờ library cache lock/pin. Không tự kill session hoặc restart IIS.
+- Sau khi compile, kiểm tra bằng tài khoản chủ schema:
+
+  SELECT object_name, object_type, status
+  FROM user_objects
+  WHERE object_name = 'SYS_PKG';
+
+  SELECT type, line, position, text
+  FROM user_errors
+  WHERE name = 'SYS_PKG'
+  ORDER BY type, sequence;
+
+  SELECT argument_name, position, data_type, in_out
+  FROM user_arguments
+  WHERE package_name = 'SYS_PKG'
+    AND object_name = 'SP_GETALLEXPORT_NEW'
+  ORDER BY sequence;
+
+3. Giao diện, không cần build DLL
+- Copy đè TOÀN BỘ file prjApplication/Common/Log_Export.aspx tới cùng thư
+  mục Common trên máy chủ; không chỉ copy hàm JavaScript.
+- Giữ AutoEventWireup="false" và EnableViewState="false" ở đầu file.
+  AutoEventWireup=false ngăn Page_Load/LoadData cũ tải toàn bộ T_LOG và
+  tham chiếu DataGrid cũ đã bỏ. OnLoad override ở PageBaseCallBack vẫn chạy
+  kiểm tra quyền menu, master page vẫn giữ nguyên.
+- Không thay .aspx.cs/.designer.cs/bin. ASP.NET tự biên dịch markup ASPX
+  như các lần thay giao diện thông thường; không phải build lại project DLL.
+- API base lấy ApplicationPath.API trong cấu hình hiện có, không hardcode
+  địa chỉ hoặc nhúng APIKey. Mở URL có Menu_ID như menu hiện tại và Ctrl+F5.
+- Để rollback: khôi phục ASPX cũ đầy đủ. Có thể để procedure mới trong
+  SYS_PKG vì không sửa procedure cũ và không được gọi từ trang cũ.
+
+4. Kiểm tra request trong F12 / Postman
+Method: PUT
+URL: <ApplicationPath.API>/api/ApiExtension/ExcuteTable?packageName=SYS_PKG&storeName=sp_getAllExport_New
+Content-Type: application/json; charset=utf-8
+Body raw JSON, luôn gửi đủ 6 tham số IN:
+
+{"P_MODE":"LIST","P_NAME":"","P_SQLCODE":"","P_CONTENT":"EXCLUDED_REMOVED=1","P_PAGE_INDEX":1,"P_PAGE_SIZE":50}
+
+Export dùng cùng các bộ lọc, P_MODE="EXPORT", P_PAGE_INDEX=1.
+Không truyền P_OUT_CURSOR; API tự tạo tham số OUT theo metadata Oracle.
+Không gửi JSON null cho các tham số tìm kiếm; dùng chuỗi rỗng.
+HTTP 200 chưa đủ: cần Code="00"/"0", ListValue là danh sách cursor.
+Code=-99: kiểm tra log API và lỗi Oracle cụ thể, không sửa phỏng đoán store.
+
+Cursor có ROW_KIND, RESULT_STATUS, TOTAL_COUNT, PAGE_INDEX, PAGE_SIZE,
+NAME, SQLCODE, ERR, LOG_ROWID, RNUM. ROW_KIND=DATA cho từng bản ghi;
+không có kết quả trả 1 dòng META với TOTAL_COUNT=0. Trang vượt giới hạn
+được đưa về trang cuối. Thứ tự RNUM của trang 2 bắt đầu theo PAGE_SIZE+1.
+COUNT và các dòng thuộc cùng một câu SQL/snapshot trong từng request.
+
+5. Excel và giới hạn tải
+- Xuất một bảng HTML UTF-8 có BOM, đuôi .xls, Excel đọc được như luồng
+  xuất kiểu cũ. Đây không phải định dạng XLSX/BIFF nhị phân; một số bản
+  Excel có thể hỏi xác nhận phần mở rộng/định dạng. Không yêu cầu thư viện mới.
+- Mỗi log là một hàng; xuống dòng trong ERR nằm trong cùng ô. Giữ mã dạng
+  text; escape HTML và chặn chuỗi đầu ô bị hiểu như công thức.
+- Tối đa 20.000 dòng/file, đồng bộ giữa biến exportMax trong ASPX và
+  v_export_max trong procedure. Nếu vượt, chỉ cảnh báo cần lọc thêm;
+  không cắt ngầm 20.000 dòng đầu, không tạo file thiếu.
+- Không tự động refresh, không lấy toàn bộ dữ liệu để phân trang ở client.
+  Tuy nhiên COUNT và tìm chứa INSTR/UPPER vẫn có thể quét T_LOG lớn;
+  phân trang giảm dữ liệu truyền, không bảo đảm loại bỏ chi phí quét Oracle.
+- T_LOG hiện chỉ có NAME/SQLCODE/ERR, đều VARCHAR2(4000). Không có timestamp
+  riêng để xác định log mới nhất. Thứ tự là NAME, SQLCODE, ROWID (tie-breaker),
+  không phải theo thời gian hay theo mức độ nghiêm trọng.
+- Nếu T_LOG thay đổi giữa hai lần chuyển trang thì tổng/trang có thể đổi.
+  Không giữ snapshot giao dịch xuyên qua nhiều request hoặc lúc Export.
+
+6. Xác minh đã làm tại workspace
+- SQL trên dữ liệu giả: bộ lọc AND, NULL, ký tự %, _, dấu nháy, nội dung
+  nhiều dòng, trang cuối/trang vượt, bản ghi giống nội dung, giới hạn Export.
+- Anonymous Oracle compile-only: khai báo procedure local và BEGIN NULL;
+  không gọi procedure, không CREATE/REPLACE package hoặc sửa T_LOG thật.
+- Chrome headless desktop/màn hình hẹp: phân trang, Enter không postback,
+  giữ bộ lọc, chống phản hồi cũ ghi đè, lỗi API/HTTP, Export 123 dòng trong
+  một file khi trang hiện 25 dòng, escape HTML/formula, không có Delete.
+- Fixture WebForms trên .NET Framework: khi tắt automatic wiring,
+  Page_Load cũ không chạy nhưng override OnLoad của base vẫn chạy.
+- Chưa triển khai package hoặc copy trang lên máy chủ trong đợt này.
+
+Lệnh kiểm tra:
+  python tests/test_log_export_api.py
+  python tests/test_log_export_api.py --oracle-compile
+  node tests/test_log_export_browser.js
+  node tests/test_log_export_browser.js --mobile
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/test_log_export_lifecycle.ps1
