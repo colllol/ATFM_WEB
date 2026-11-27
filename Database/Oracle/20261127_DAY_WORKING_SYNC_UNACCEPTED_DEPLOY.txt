@@ -1,0 +1,65 @@
+ĐỒNG BỘ LẠI CHUYẾN FINISHED CHƯA DUYỆT (2026-11-27)
+
+File mới:
+20261127_DAY_WORKING_REMOVE_FINISHED_FLIGHS_DEL_NEW_sync_unaccepted.sql
+Thay toàn bộ FUNCTION REMOVE_FINISHED_FLIGHS_DEL_NEW trong PACKAGE BODY ATFM.DAY_WORKING.
+Không CREATE FUNCTION độc lập, không thay toàn bộ package bằng nội dung một function.
+Đây là phiên bản tiếp theo của bản MOVEFINISH=0 ngày 26/11; không chạy cả hai bản.
+
+Người dùng đã chọn: giữ khóa ghép chuyến, chỉ sửa các trường dữ liệu còn lại.
+Khóa: FLIGHT_ID + ngày FLIGHTDATE + CALLSIGN/FLIGHTNBR + FROM_AIRP + TO_AIRP.
+
+Quy tắc:
+1. Nguồn MOVEFINISH=0, chưa có đích khớp: INSERT mới, ISACCEPTED=0 tường minh;
+   xác minh đúng bản đích rồi mới đánh dấu nguồn 0->1.
+2. Nguồn MOVEFINISH=0, đã có đúng một đích:
+   - ISACCEPTED=0: đồng bộ lại dữ liệu nếu khác; xác minh và đánh dấu nguồn 1.
+   - ISACCEPTED=1/NULL/khác0: không UPDATE; chỉ xác nhận đã có đích và đánh dấu nguồn.
+3. Nguồn MOVEFINISH=1: chỉ chọn nếu có đích ISACCEPTED=0 khớp đủ khóa;
+   UPDATE đúng ROWID và ISACCEPTED=0, chỉ khi ít nhất một trường thực sự khác.
+   Giữ nguồn bằng 1, không reset; tuyệt đối không INSERT lại trong nhánh này.
+4. Đích đã duyệt ISACCEPTED=1: không cập nhật, không reset duyệt, không insert lại
+   khi MOVEFINISH nguồn đã1, kể cả bản đã duyệt được sửa khóa định danh.
+5. Đích bị xóa hoặc đổi khóa khi nguồn đã1: bỏ qua, không đoán bằng FLIGHT_ID đơn lẻ,
+   không tạo lại. Muốn đồng bộ đổi CALLSIGN/ngày/FROM/TO phải bổ sung liên kết nguồn
+   bất biến riêng; chưa có trong phạm vi người dùng chọn.
+6. Giữ điều kiện đủ hoàn thành, ISMESSAGEBIND và loại CNL/REMARK chứa CNL/T_FLIGHTCANCEL.
+   Nguồn đã1 nhưng sửa làm thiếu ATD/ATA cần thiết không tự làm mất chuyến Finished.
+
+22 trường đồng bộ (giữ mapping INSERT cũ):
+FLIGHT_PK, PERM_ID, PERMNBR, OPER_ID, PERMTYPE, FLIGHT_TYPE, PURPOSE,
+CRAFT_ID, MTOW, VALIDHOURS, DATE_OLD, REGISTRATION, ETD, ETA, ATD, ATA,
+VIA, FPL_VIA, CRAFT_TYPE, REMARK, REAL_CRAFT_TYPE, ISMESSAGEBIND.
+ETD/ETA qua ADD_DAY_TO_TIME; VIA và FPL_VIA lấy ROUTE_TT; hai trường craft lấy CRAFT_TYPE;
+ISMESSAGEBIND=1 cho chuyến đủ hoàn thành. Không đổi mapping trong lần sửa này.
+Không sửa 5 trường khóa, ISACCEPTED, LASTUSER/LASTMODIFY, STT, CHECKED_ROUTE.
+Nguồn là dữ liệu chuẩn cho 22 trường của bản chưa duyệt: sửa trực tiếp tại Finished
+nhưng vẫn ISACCEPTED=0 có thể bị ghi đè khi export lần sau nếu khóa còn khớp.
+Lịch sử UPDATE dùng trigger hiện có nếu đã bật; không tạo/sửa trigger trong script này.
+
+An toàn:
+- Giữ khóa bảng đích SHARE ROW EXCLUSIVE NOWAIT và khóa dòng nguồn NOWAIT.
+- Kiểm tra trùng nguồn/đích trước ghi; không dùng MIN/ROWNUM để chọn tùy ý.
+- UPDATE kiểm tra ISACCEPTED=0 ngay trong WHERE, DECODE null-safe chống no-op.
+- Kiểm tra khóa đích trước và sau UPDATE để phát hiện trigger làm đổi khóa.
+- INSERT/UPDATE/cờ nguồn cùng giao dịch; lỗi trả10 và rollback tới savepoint.
+- Function không COMMIT; make_finished_flights_news4day chịu trách nhiệm COMMIT/ROLLBACK.
+- Giữ cleanup nguồn quá62ngày và mã lỗi cleanup2 như trước; không DELETE bảng Finished.
+- Giữ riêng bản SQL ngày26/11 để tham chiếu/rollback theo kế hoạch, không tự chạy lại.
+
+Phối hợp CNL -> ARR:
+Giữ nguyên REMOVE_CANCELED_FLIGHTS_NEW có khối SYNC RESTORED FLIGHTS người dùng đã gửi.
+Hàm hủy chạy trước, chỉ xóa bản hủy ISACCEPTED=0 và reset nguồn0 khi đúng một khóa nguồn
+đổi khỏi CNL. Hàm hoàn thành mới sẽ INSERT/đồng bộ tiếp nếu đủ điều kiện rồi đánh dấu1.
+Không thay hàm hủy bằng bản cũ chưa có khối khôi phục. Không tự xử lý bản hủy đã duyệt.
+
+Triển khai:
+- Sao lưu PACKAGE BODY DAY_WORKING thực tế trên đúng database; đối chiếu các tùy chỉnh.
+- Thay đúng một function bằng file mới, giữ spec/MAKE_FINISHED/FLIGHTS_SUMMARIZE_NEW.
+- Compile trong cửa sổ bảo trì; kiểm tra PACKAGE BODY VALID và ALL_ERRORS.
+- Không cần sửa JavaScript, API hoặc build DLL. Excel vẫn một file.
+- Nếu bản trên máy chủ khác bản trong repo, phải đối chiếu trước, không ghi đè tùy chỉnh.
+- Không tự reset cờ/backfill/xóa bản trùng, không cập nhật hàng loạt bản đã duyệt.
+
+Kiểm thử: SQL fixture transaction cô lập và anonymous local function compile-only;
+không gọi function thật, không CREATE/REPLACE package trên DB hoặc DML dữ liệu chuyến bay.
