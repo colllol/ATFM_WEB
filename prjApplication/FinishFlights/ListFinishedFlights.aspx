@@ -656,6 +656,8 @@
         var isSearch = false;
         var rowId = 0;
         var pageSize = parseInt(ddlPageSize.value);
+        var finishedAcceptedBusy = false, finishedUpdateBusy = false, finishedReviewReadCount = 0;
+        var finishedReviewRefreshing = false, finishedReviewOperation = null, finishedReviewSequence = 0;
         $('#tblSource').paging({ pageSize: pageSize });
         function Render2Table(data) {
 
@@ -867,9 +869,13 @@
         function returnEmpty(val) {
             return val == null ? "" : val;
         }
-        function LoadDataGrid() {
+        function LoadDataGrid(reviewRefresh) {
+            if (finishedReviewLocked() && !(reviewRefresh === true && finishedReviewRefreshing)) {
+                $('#tblSource').attr({ 'data-pageIndex': finishedReviewOperation.page, 'data-total': finishedReviewOperation.total }); return false;
+            }
             var $request = $.ajax({
                 method: "PUT",
+                timeout: 30000,
                 url: urlApi + "api/ApiExtension/ExcuteTable?packageName=FINISHED_STATUS_PKG&storeName=GET_FINISHED_FLIGHTS",
                 contentType: "application/json; charset=utf-8",
                 data: JSON.stringify(GetFinishedStatusSearchRequest(false)),
@@ -909,12 +915,17 @@
                 $('#tblSource tbody').append(strAppend);
                 $("#totalsfinished").html("Tổng số : <b>" + data.ListValue[0]['SUMRECORD'] + "</b>");
             });
+            var reviewRequest = $request;
+            finishedReviewReadCount++; syncFinishedReviewButtons();
+            reviewRequest.always(function () { finishedReviewReadCount = Math.max(0, finishedReviewReadCount - 1); syncFinishedReviewButtons(); });
             $request.onreadystatechange = null;
             $request.abort = null;
             $request = null;
+            return reviewRequest;
         }
 
         function LoadDataGrid_Finished_QNDI() {
+            if (finishedReviewLocked()) return false;
 
            
             var $request = $.ajax({
@@ -960,6 +971,7 @@
         }
 
         function LoadDataGrid_Finished_QTVE() {
+            if (finishedReviewLocked()) return false;
             var $request = $.ajax({
                 method: "PUT",
                 url: urlApi + "api/FinishedFlights/GET_FINISHED_FLIGHTS_QTVE_MOVE",
@@ -1003,6 +1015,7 @@
         }
 
         function LoadDataGrid_Finished_CHOT_SL() {
+            if (finishedReviewLocked()) return false;
             var $request = $.ajax({
                 method: "PUT",
                 url: urlApi + "api/FinishedFlights/GET_FINISHED_FLIGHTS_CHOTSL_MOVE",
@@ -1046,9 +1059,13 @@
         }
 
 
-        function LoadDataGrid_Finished_NotComplate() {
+        function LoadDataGrid_Finished_NotComplate(reviewRefresh) {
+            if (finishedReviewLocked() && !(reviewRefresh === true && finishedReviewRefreshing)) {
+                $('#tblSource').attr({ 'data-pageIndex': finishedReviewOperation.page, 'data-total': finishedReviewOperation.total }); return false;
+            }
             var $request = $.ajax({
                 method: "PUT",
+                timeout: 30000,
                 url: urlApi + "api/ApiExtension/ExcuteTable?packageName=CANCELED_STATUS_PKG&storeName=GET_CANCELED_FLIGHTS",
                 contentType: "application/json; charset=utf-8",
                 dataType: "json",
@@ -1089,9 +1106,13 @@
                 $('#tblSource tbody').append(strAppend);
                 $("#totalsfinished").html("Tổng số : <b>" + data.ListValue[0]['SUMRECORD'] + "</b>");
             });
+            var reviewRequest = $request;
+            finishedReviewReadCount++; syncFinishedReviewButtons();
+            reviewRequest.always(function () { finishedReviewReadCount = Math.max(0, finishedReviewReadCount - 1); syncFinishedReviewButtons(); });
             $request.onreadystatechange = null;
             $request.abort = null;
             $request = null;
+            return reviewRequest;
         }
 
 
@@ -1420,6 +1441,7 @@
         }
 
         function btnInsertList_Onclick() {
+            if (finishedReviewLocked() || finishedReviewReadCount > 0) return false;
             var $lis = $('tr[data-isInsert="true"]');
             if ($lis.length == 0) { alert('No Insert.'); return; };
             var d = checkValidCustomMinlenght('_updateAll');
@@ -1463,192 +1485,341 @@
             btnSearch_OnClick();
         }
 
-        function btnUpdateList_Onclick() {
-            var $lis = $('tr[data-isUpdate="true"]');
-            if ($lis.length == 0) { alert('No update.'); return; };
-            var d = checkValidCustomMinlenght('_updateAll');
-            if (!d) return;
-            var c = 0;
-            $.each($lis, function (a, b) {
-                var _obj = {};
-                _obj['FLIGHT_ID'] = $(b).prop('id');
-                _obj['FLIGHTDATE'] = $($(b).find('[id^="txtFLIGHTDATE"]')[0]).val().replace(/^(\d{2})\-(\d{2})\-(\d{4})$/, '$3/$2/$1');
-                _obj['FLIGHTNBR'] = $($(b).find('[id^="txtFLIGHTNBR"]')[0]).val();
-                _obj['PERMTYPE'] = $($(b).find('[id^="txtPERMTYPE"]')[0]).val();
-                _obj['PURPOSE'] = $($(b).find('[id^="txtPURPOSE"]')[0]).val();
-                _obj['TO_AIRP'] = $($(b).find('[id^="txtTO_AIRP"]')[0]).val();
-                _obj['LASTUSER'] = '<%= _user.UserName.ToString()%>';
-                _obj['REGISTRATION'] = $($(b).find('[id^="txtREGISTRATION"]')[0]).val();
-                _obj['REMARK'] = $($(b).find('[id^="txtREMARK"]')[0]).val();
-                _obj['VALIDHOURS'] = '';
-                _obj['FLIGHT_TYPE'] = '';
-                _obj['CRAFT_ID'] = $($(b).find('[id^="txtPERMCRAFT"]')[0]).attr('data-craftid');
-                _obj['REAL_CRAFT_TYPE'] = $($(b).find('[id^="txtREALCRAFT"]')[0]).val();
-                _obj['ATA'] = $($(b).find('[id^="txtATA"]')[0]).val();
-                _obj['VIA'] = $($(b).find('[id^="txtVIA"]')[0]).val();
-                _obj['FPL_VIA'] = $($(b).find('[id^="txtFPLVIA"]')[0]).val();
-                _obj['OPER_ID'] = $($(b).find('[id^="txtOPER_ID"]')[0]).val();
-                _obj['ATD'] = $($(b).find('[id^="txtATD"]')[0]).val();
-                _obj['ETA'] = $($(b).find('[id^="txtETA"]')[0]).val();
-                _obj['ETD'] = $($(b).find('[id^="txtETD"]')[0]).val();
-                _obj['PERMNBR'] = '';
-                _obj['FROM_AIRP'] = $($(b).find('[id^="txtFROM_AIRP"]')[0]).val();
-                var $request = $.ajax({
-                    async: false,
-                    method: "PUT",
-                    url: urlApi + "api/FinishedFlights/Update",
-                    data: _obj,
-                }).always(function (data) {
-                    if (data.Code != -1) c++;
-                });
-            });
-            alert('Update sussess: ' + c + '/' + $lis.length);
-            //btnSearch_OnClick();
+        // BEGIN finished review actions: independent locks, confirmed saves and action history.
+        function finishedReviewLocked() { return finishedAcceptedBusy || finishedUpdateBusy; }
+        function syncFinishedReviewButtons() {
+            var busy = finishedReviewLocked() || finishedReviewReadCount > 0;
+            $('#btnAccepted,#btnAcceptedCancel').prop('disabled', busy);
+            $('#btnUpdateList').prop('disabled', busy || !$('#chkKhb').prop('checked'));
         }
-
-        function getVisibleFinishedFlightIds() {
-            var ids = [];
-            var seen = {};
-
-            $('#tblSource tbody tr[id]').each(function () {
-                var id = String(this.id || '');
-                if (/^\d+$/.test(id) && !seen[id]) {
-                    seen[id] = true;
-                    ids.push(id);
-                }
+        function startFinishedReviewOperation(kind, listType, ids) {
+            var op = { kind: kind, listType: listType, ids: ids.slice(), saved: [], errors: [], unknown: [], unsent: [],
+                affected: 0, logLines: [], locks: [], page: $('#tblSource').attr('data-pageIndex') || '1', total: $('#tblSource').attr('data-total') || '0',
+                tag: 'FIN-' + Date.now() + '-' + (++finishedReviewSequence) };
+            finishedReviewOperation = op;
+            if (kind === 'UPDATE') finishedUpdateBusy = true; else finishedAcceptedBusy = true;
+            $('#abcxyz :input,#tblSource :input,#chkKhb,#chkKhbDelete,#chkQndi,#chkQtve,#chkChot').each(function () {
+                op.locks.push({ element: this, disabled: this.disabled }); this.disabled = true;
             });
-
-            return ids;
-        }
-
-        function splitFinishedFlightIds(ids) {
-            var batches = [];
-            var current = [];
-            var currentLength = 0;
-
-            $.each(ids, function (_, id) {
-                var addedLength = id.length + (current.length > 0 ? 1 : 0);
-                if (current.length > 0 && currentLength + addedLength > 3500) {
-                    batches.push(current);
-                    current = [];
-                    currentLength = 0;
-                    addedLength = id.length;
-                }
-
-                current.push(id);
-                currentLength += addedLength;
-            });
-
-            if (current.length > 0) batches.push(current);
-            return batches;
-        }
-
-        function acceptFinishedFlightBatch(batches, batchIndex, affectedTotal, listType) {
-            var isCancel = listType === 'cancel';
-            var buttonSelector = isCancel ? '#btnAcceptedCancel' : '#btnAccepted';
-            var packageName = isCancel ? 'CANCELED_STATUS_PKG' : 'FINISHED_STATUS_PKG';
-            var storeName = isCancel
-                ? 'ACCEPT_CANCELED_FLIGHTS'
-                : 'ACCEPT_FINISHED_FLIGHTS';
-
-            if (batchIndex >= batches.length) {
-                alert('Đã Accepted ' + affectedTotal
-                    + (isCancel ? ' chuyến bay hủy.' : ' chuyến bay.'));
-                $('#tblSource').attr('data-pageIndex', 1);
-                isSearch = true;
-                if (isCancel) {
-                    LoadDataGrid_Finished_NotComplate();
-                } else {
-                    LoadDataGrid();
-                }
-                return;
+            op.pager = document.getElementById('divPaging');
+            if (op.pager) {
+                op.pagerPointer = op.pager.style.pointerEvents; op.pagerAria = op.pager.getAttribute('aria-disabled');
+                op.pager.style.pointerEvents = 'none'; op.pager.setAttribute('aria-disabled', 'true');
             }
+            $('#tblSource').attr('aria-busy', 'true');
+            syncFinishedReviewButtons();
+            return op;
+        }
+        function endFinishedReviewOperation(op) {
+            if (finishedReviewOperation !== op) return;
+            op.locks.forEach(function (item) { item.element.disabled = item.disabled; });
+            if (op.pager) {
+                op.pager.style.pointerEvents = op.pagerPointer;
+                if (op.pagerAria === null) op.pager.removeAttribute('aria-disabled'); else op.pager.setAttribute('aria-disabled', op.pagerAria);
+            }
+            finishedAcceptedBusy = false; finishedUpdateBusy = false; finishedReviewRefreshing = false;
+            finishedReviewOperation = null;
+            $('#tblSource').attr('aria-busy', 'false');
+            syncFinishedReviewButtons();
+        }
+        function finishedReviewReturnNumber(data) {
+            if (!data || !/^(00|0)$/.test(String(data.Code))) return null;
+            var result = data.ListValue;
+            if (Array.isArray(result)) result = result.length === 1 ? result[0] : null;
+            if (!/^\d+$/.test(String(result))) return null;
+            var number = Number(result);
+            return isFinite(number) && number <= 9007199254740991 ? number : null;
+        }
+        function splitFinishedReviewLogNotes(notes) {
+            var parts = [], part = '', bytes = 0;
+            Array.from(notes).forEach(function (ch) {
+                var cp = ch.codePointAt(0), size = cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
+                if (bytes + size > 3000) { parts.push(part); part = ''; bytes = 0; }
+                part += ch; bytes += size;
+            });
+            if (part) parts.push(part);
+            return parts;
+        }
+        function writeFinishedReviewAction(op, callback) {
+            var status = op.unknown.length ? 'UNKNOWN' : op.errors.length || op.unsent.length ? 'PARTIAL' : 'SUCCESS';
+            var notes = 'OP=' + op.tag + '; PAGE=ListFinishedFlights.aspx; RESULT=' + status
+                + '; REQUESTED=' + op.ids.length + (op.kind === 'UPDATE' ? '; API_SUCCESS_ITEMS=' : '; CONFIRMED_ROWS=') + op.affected
+                + '\nREQUESTED_IDS=' + op.ids.join(',') + '\nCONFIRMED_IDS=' + op.saved.join(',')
+                + '\nERRORS=' + op.errors.join(' | ') + '\nUNKNOWN_IDS=' + op.unknown.join(',')
+                + '\nNOT_SENT_IDS=' + op.unsent.join(',') + '\n' + op.logLines.join('\n');
+            // The legacy history grid renders NOTES as HTML; keep new free-text audit entries inert.
+            var safeNotes = notes.replace(/[&<]/g, function (ch) { return ch === '&' ? '&amp;' : '&lt;'; });
+            var parts = splitFinishedReviewLogNotes(safeNotes), index = 0;
+            var menu = /[?&]Menu_ID=(\d+)(?:&|$)/i.exec(window.location.search);
+            function next() {
+                if (index >= parts.length) { callback(''); return; }
+                var payload = {
+                    UserID: Number('<%= _user.UserID %>') || 0,
+                    FullName: '<%= System.Web.HttpUtility.JavaScriptStringEncode(_user.UserName.ToString()) %>',
+                    HostIP: '<%= System.Web.HttpUtility.JavaScriptStringEncode(Request.UserHostAddress ?? string.Empty) %>',
+                    DateModify: new Date().toISOString(),
+                    ActionsCode: op.kind + (op.listType === 'cancel' ? ' CANCELED' : ' FINISHED') + ' FLIGHTS UI',
+                    News_ID: op.ids.length === 1 ? Number(op.ids[0]) : 0,
+                    Notes: 'OP=' + op.tag + '; PART=' + (index + 1) + '/' + parts.length + '\n' + parts[index],
+                    Menu_ID: menu ? Number(menu[1]) : 0
+                };
+                try {
+                    $.ajax({ method: 'POST', url: urlApi + 'api/ActionHistory/CreateActionHistory',
+                        contentType: 'application/json; charset=utf-8', dataType: 'json', timeout: 15000,
+                        data: JSON.stringify(payload)
+                    }).done(function (data) {
+                        if (!data || !/^[1-9]\d*$/.test(String(data.Code))) {
+                            callback('Không xác nhận được log T_ACTIONHISTORY (phần ' + (index + 1) + '/' + parts.length + ').'); return;
+                        }
+                        index++; next();
+                    }).fail(function () { callback('Không ghi/xác nhận được log T_ACTIONHISTORY; không tự gửi lại.'); });
+                } catch (error) { callback('Không gửi được log T_ACTIONHISTORY: ' + error.message); }
+            }
+            next();
+        }
+        function completeFinishedReview(op) {
+            if (finishedReviewOperation !== op) return;
+            writeFinishedReviewAction(op, function (logWarning) {
+                var message = op.kind === 'UPDATE'
+                    ? 'Đã lưu ' + op.saved.length + '/' + op.ids.length + ' chuyến bay.'
+                    : 'Đã Accepted ' + op.affected + ' dòng (' + (op.listType === 'cancel' ? 'Cancel' : 'Hoàn thành') + ').';
+                if (op.errors.length) message += '\nLỗi: ' + op.errors.slice(0, 8).join('\n');
+                if (op.unknown.length) message += '\nChưa xác định kết quả ID: ' + op.unknown.join(',') + '. Hãy kiểm tra/tải lại trước khi thử lại; không tự gửi lại.';
+                if (op.unsent.length) message += '\nChưa gửi ' + op.unsent.length + ' chuyến bay còn lại.';
+                if (logWarning) message += '\n' + logWarning + ' Dữ liệu đã xác nhận lưu/Accepted không bị hoàn tác.';
+                if (op.kind === 'UPDATE') { endFinishedReviewOperation(op); alert(message); return; }
+                finishedReviewRefreshing = true;
+                $('#tblSource').attr('data-pageIndex', 1); isSearch = true;
+                var xhr;
+                try { xhr = op.listType === 'cancel' ? LoadDataGrid_Finished_NotComplate(true) : LoadDataGrid(true); }
+                catch (error) { message += '\nKhông tải lại được danh sách: ' + error.message; }
+                if (!xhr || typeof xhr.always !== 'function') {
+                    endFinishedReviewOperation(op); alert(message + '\nCần tải lại danh sách.'); return;
+                }
+                xhr.done(function (data) {
+                    if (!data || !/^(00|0)$/.test(String(data.Code)) || !Array.isArray(data.ListValue))
+                        message += '\nChưa tải lại được danh sách; bấm Search để kiểm tra.';
+                }).fail(function () { message += '\nTải lại danh sách lỗi; bấm Search để kiểm tra.'; })
+                    .always(function () { endFinishedReviewOperation(op); alert(message); });
+            });
+        }
 
-            $.ajax({
-                method: 'PUT',
-                url: urlApi + 'api/ApiExtension/ExcuteReturnInt?packageName='
-                    + packageName + '&storeName=' + storeName,
-                contentType: 'application/json; charset=utf-8',
-                dataType: 'json',
-                data: JSON.stringify({
-                    P_FLIGHT_IDS: batches[batchIndex].join(','),
-                    P_USER: '<%= System.Web.HttpUtility.JavaScriptStringEncode(_user.UserName.ToString()) %>'
-                })
-            }).done(function (data) {
-                var affected = data && data.Code === '00'
-                    ? parseInt(data.ListValue, 10)
-                    : -1;
+        function parseFinishedReviewUpdateDate(value) {
+            var match = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(String(value == null ? '' : value).trim());
+            if (!match) return null;
+            var day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
+            var parsed = new Date(0);
+            parsed.setUTCFullYear(year, month - 1, day);
+            if (year < 1 || parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return null;
+            var pad = function (n) { return ('0' + n).slice(-2); };
+            return { display: pad(day) + '-' + pad(month) + '-' + match[3], api: match[3] + '/' + pad(month) + '/' + pad(day) };
+        }
 
-                if (isNaN(affected) || affected < 0) {
-                    $(buttonSelector).prop('disabled', false);
-                    alert('Accepted không thành công. Đã cập nhật '
-                        + affectedTotal + ' chuyến bay trước khi gặp lỗi.');
+        function getFinishedReviewChangedInputs(row) {
+            return Array.prototype.filter.call(row.querySelectorAll('[data-control="_updateAll"][data-oldValue]'), function (input) {
+                var oldValue = String(input.getAttribute('data-oldValue') || '');
+                var value = String(input.value == null ? '' : input.value);
+                if (/^txtFLIGHTDATE\d*$/.test(input.id)) {
+                    var oldDate = parseFinishedReviewUpdateDate(oldValue), newDate = parseFinishedReviewUpdateDate(value);
+                    if (oldDate && newDate) return oldDate.api !== newDate.api;
+                }
+                return oldValue.toUpperCase() !== value.toUpperCase();
+            });
+        }
+
+        function getFinishedReviewUpdateInputError(input) {
+            var value = String(input.value == null ? '' : input.value);
+            if (/^txtFLIGHTDATE\d*$/.test(input.id) && !parseFinishedReviewUpdateDate(value))
+                return 'Ngày không hợp lệ; nhập dd-mm-yyyy hoặc dd/mm/yyyy, ví dụ 20-11-2026.';
+            var min = Number(input.getAttribute('data-minlenght'));
+            if (min > 0 && value.trim().length < min) return 'Cần ít nhất ' + min + ' ký tự, không được để trống.';
+            var max = Number(input.getAttribute('maxlength'));
+            if (max > 0 && value.length > max) return 'Tối đa ' + max + ' ký tự.';
+            if (input.getAttribute('data-number') === 'true' && /[^0-9+]/.test(value)) return 'Chỉ nhập chữ số và dấu +.';
+            return '';
+        }
+
+        function validateFinishedReviewUpdateRows(rows) {
+            var errors = [], changedRows = [], dates = [];
+            var names = {
+                txtFLIGHTNBR: 'CALLSIGN', txtREGISTRATION: 'REGIS', txtREALCRAFT: 'R_CRAFT', txtPERMCRAFT: 'F_CRAFT',
+                txtOPER_ID: 'OPER', txtPERMTYPE: 'P_TYPE', txtFROM_AIRP: 'FROM', txtTO_AIRP: 'TO', txtFPLVIA: 'FPL_VIA'
+            };
+            Array.prototype.forEach.call(rows, function (row) {
+                var inputs = getFinishedReviewChangedInputs(row);
+                if (!inputs.length) return;
+                changedRows.push(row);
+                var callInput = row.querySelector('[id^="txtFLIGHTNBR"]');
+                var callSign = callInput ? String(callInput.value || callInput.getAttribute('data-oldValue') || '(trống)').trim() : '(trống)';
+                if (!/^[1-9]\d*$/.test(row.id || '')) {
+                    errors.push({ input: inputs[0], message: 'CALLSIGN ' + callSign + ': ID chuyến bay không hợp lệ; tải lại danh sách.' });
                     return;
                 }
-
-                acceptFinishedFlightBatch(
-                    batches,
-                    batchIndex + 1,
-                    affectedTotal + affected,
-                    listType
-                );
-            }).fail(function (xhr) {
-                console.error(
-                    '[ACCEPT '
-                        + (isCancel ? 'CANCELED' : 'FINISHED')
-                        + ' FLIGHTS] Request failed:',
-                    xhr.responseJSON || xhr.responseText
-                );
-                $(buttonSelector).prop('disabled', false);
-                alert('Không thể Accepted dữ liệu. Đã cập nhật '
-                    + affectedTotal + ' chuyến bay trước khi gặp lỗi.');
-            }).always(function () {
-                if (batchIndex === batches.length - 1) {
-                    $(buttonSelector).prop('disabled', false);
-                }
+                inputs.forEach(function (input) {
+                    var error = getFinishedReviewUpdateInputError(input);
+                    var prefix = input.id.replace(/\d+$/, ''), field = names[prefix] || prefix.replace(/^txt/, '');
+                    input.style.border = error ? '1px solid red' : '';
+                    if (error) errors.push({ input: input, message: 'CALLSIGN ' + callSign + ' (ID=' + row.id + ') — ' + field + ': ' + error });
+                    else if (/^txtFLIGHTDATE\d*$/.test(input.id)) dates.push(input);
+                });
             });
+            // Preflight all changed rows before sending the first request.
+            if (!errors.length) dates.forEach(function (input) { input.value = parseFinishedReviewUpdateDate(input.value).display; });
+            return { rows: changedRows, errors: errors };
         }
 
+        function getFinishedReviewUpdatePlan(row) {
+            var $row = $(row), field = function (name) { return String($row.find('[id^="txt' + name + '"]').first().val() || ''); };
+            var date = parseFinishedReviewUpdateDate(field('FLIGHTDATE'));
+            if (!date) throw new Error('ID=' + row.id + ': ngày bay không hợp lệ.');
+            var payload = { FLIGHT_ID: row.id, FLIGHTDATE: date.api, FLIGHTNBR: field('FLIGHTNBR'),
+                PERMTYPE: field('PERMTYPE'), PURPOSE: field('PURPOSE'), TO_AIRP: field('TO_AIRP'),
+                LASTUSER: '<%= System.Web.HttpUtility.JavaScriptStringEncode(_user.UserName.ToString()) %>',
+                REGISTRATION: field('REGISTRATION'), REMARK: field('REMARK'), VALIDHOURS: '', FLIGHT_TYPE: '',
+                CRAFT_ID: $row.find('[id^="txtPERMCRAFT"]').first().attr('data-craftid') || '',
+                REAL_CRAFT_TYPE: field('REALCRAFT'), ATA: field('ATA'), VIA: field('VIA'), FPL_VIA: field('FPLVIA'),
+                OPER_ID: field('OPER_ID'), ATD: field('ATD'), ETA: field('ETA'), ETD: field('ETD'), PERMNBR: '', FROM_AIRP: field('FROM_AIRP') };
+            var inputs = Array.prototype.map.call(row.querySelectorAll('[data-control="_updateAll"][data-oldValue]'), function (input) {
+                return { element: input, value: input.value };
+            });
+            var changes = getFinishedReviewChangedInputs(row).map(function (input) {
+                return input.id.replace(/\d+$/, '').replace(/^txt/, '') + ': ['
+                    + input.getAttribute('data-oldValue') + '] -> [' + input.value + ']';
+            });
+            return { row: row, id: row.id, payload: payload, inputs: inputs, changes: changes };
+        }
+        function markFinishedReviewSaved(plan) {
+            plan.inputs.forEach(function (item) { item.element.setAttribute('data-oldValue', item.value); });
+            var dirty = getFinishedReviewChangedInputs(plan.row).length > 0;
+            $(plan.row).attr('data-isUpdate', dirty ? 'true' : 'false').toggleClass('success', dirty).removeAttr('data-review-update-error');
+            $(plan.row).find('[id^="txtUSER"]').val(plan.payload.LASTUSER);
+        }
+        function saveFinishedReviewUpdates(plans, index, op) {
+            if (finishedReviewOperation !== op) return;
+            if (index >= plans.length) { completeFinishedReview(op); return; }
+            var plan = plans[index];
+            function unknown(reason) {
+                op.unknown.push(plan.id); op.unsent = plans.slice(index + 1).map(function (p) { return p.id; });
+                op.logLines.push('ID=' + plan.id + '; UNKNOWN=' + reason);
+                completeFinishedReview(op);
+            }
+            try {
+                $.ajax({ method: 'PUT', url: urlApi + 'api/FinishedFlights/Update',
+                    data: plan.payload, dataType: 'json', timeout: 30000
+                }).done(function (data) {
+                    // Existing Update API returns the procedure result in Code (oUpdate returns 1).
+                    if (data && /^(00|[1-9]\d*)$/.test(String(data.Code))
+                        && !(data.Value != null && /^-\d/.test(String(data.Value)))) {
+                        op.saved.push(plan.id); op.affected++; markFinishedReviewSaved(plan);
+                        op.logLines.push('ID=' + plan.id + '; SAVED; ' + plan.changes.join('; '));
+                    } else if (data && /^-\d+$/.test(String(data.Code))) {
+                        var reason = 'ID=' + plan.id + ': ' + (data.Message || 'API Code=' + data.Code);
+                        op.errors.push(reason); $(plan.row).attr('data-review-update-error', reason);
+                        op.logLines.push(reason);
+                    } else { unknown('Phản hồi API không hợp lệ'); return; }
+                    saveFinishedReviewUpdates(plans, index + 1, op);
+                }).fail(function (xhr, status) { unknown(status === 'timeout' ? 'timeout' : 'HTTP ' + xhr.status); });
+            } catch (error) { unknown(error.message); }
+        }
+        function btnUpdateList_Onclick() {
+            if (finishedReviewLocked() || finishedReviewReadCount > 0) return false;
+            if (!$('#chkKhb').prop('checked')) { alert('UPDATE chỉ áp dụng cho danh sách Hoàn thành.'); return false; }
+            var flagged = $('#tblSource tbody tr[data-isUpdate="true"]').toArray();
+            var validation = validateFinishedReviewUpdateRows(flagged);
+            if (validation.errors.length) {
+                validation.errors[0].input.focus();
+                alert('Chưa cập nhật dữ liệu:\n' + validation.errors.slice(0, 10).map(function (e) { return e.message; }).join('\n'));
+                return false;
+            }
+            flagged.forEach(function (row) {
+                if (!getFinishedReviewChangedInputs(row).length) $(row).attr('data-isUpdate', 'false').removeClass('success');
+            });
+            if (!validation.rows.length) { alert('Không có thay đổi cần lưu.'); return false; }
+            var plans, seen = Object.create(null);
+            try {
+                plans = validation.rows.map(function (row) {
+                    if (seen[row.id]) throw new Error('Trùng FLIGHT_ID=' + row.id + ' trong danh sách; cần kiểm tra trước khi cập nhật.');
+                    seen[row.id] = true; return getFinishedReviewUpdatePlan(row);
+                });
+            } catch (error) { alert(error.message); return false; }
+            var op = startFinishedReviewOperation('UPDATE', 'finished', plans.map(function (p) { return p.id; }));
+            saveFinishedReviewUpdates(plans, 0, op);
+            return false;
+        }
+        function getVisibleFinishedFlightIds() {
+            var ids = [], seen = Object.create(null);
+            $('#tblSource tbody tr[id]').each(function () {
+                var id = String(this.id || '');
+                if (/^[1-9]\d*$/.test(id) && !seen[id]) { seen[id] = true; ids.push(id); }
+            });
+            return ids;
+        }
+        function splitFinishedFlightIds(ids) {
+            var batches = [], current = [], length = 0;
+            ids.forEach(function (id) {
+                var added = id.length + (current.length ? 1 : 0);
+                if (current.length && length + added > 3500) { batches.push(current); current = []; length = 0; added = id.length; }
+                current.push(id); length += added;
+            });
+            if (current.length) batches.push(current);
+            return batches;
+        }
+        function acceptFinishedFlightBatch(batches, index, op) {
+            if (finishedReviewOperation !== op) return;
+            if (index >= batches.length) { completeFinishedReview(op); return; }
+            var batch = batches[index], cancel = op.listType === 'cancel';
+            var packageName = cancel ? 'CANCELED_STATUS_PKG' : 'FINISHED_STATUS_PKG';
+            var storeName = cancel ? 'ACCEPT_CANCELED_FLIGHTS' : 'ACCEPT_FINISHED_FLIGHTS';
+            function stop(reason, uncertain) {
+                if (uncertain) op.unknown = op.unknown.concat(batch);
+                else op.errors.push(reason);
+                op.unsent = [].concat.apply([], batches.slice(index + 1));
+                op.logLines.push('BATCH=' + (index + 1) + '; ' + reason);
+                completeFinishedReview(op);
+            }
+            try {
+                $.ajax({ method: 'PUT', url: urlApi + 'api/ApiExtension/ExcuteReturnInt?packageName=' + packageName + '&storeName=' + storeName,
+                    contentType: 'application/json; charset=utf-8', dataType: 'json', timeout: 30000,
+                    data: JSON.stringify({ P_FLIGHT_IDS: batch.join(','),
+                        P_USER: '<%= System.Web.HttpUtility.JavaScriptStringEncode(_user.UserName.ToString()) %>' })
+                }).done(function (data) {
+                    var affected = finishedReviewReturnNumber(data);
+                    if (affected === null) {
+                        stop('Accepted thất bại hoặc phản hồi không hợp lệ: ' + (data && data.Message || 'không có kết quả'), !(data && /^-\d+$/.test(String(data.ListValue))));
+                        return;
+                    }
+                    op.affected += affected;
+                    // IDs are submitted, not necessarily all changed: ISACCEPTED=0 is checked by the store.
+                    if (affected === batch.length) op.saved = op.saved.concat(batch);
+                    op.logLines.push('BATCH=' + (index + 1) + '; IDS=' + batch.join(',') + '; CONFIRMED_ROWS=' + affected);
+                    acceptFinishedFlightBatch(batches, index + 1, op);
+                }).fail(function (xhr, status) { stop(status === 'timeout' ? 'Accepted timeout' : 'Accepted HTTP ' + xhr.status, true); });
+            } catch (error) { stop(error.message, true); }
+        }
         function btnAcceptVisible_Onclick(listType) {
+            if (finishedReviewLocked() || finishedReviewReadCount > 0) return false;
+            if (listType !== 'finished' && listType !== 'cancel') return false;
             var isCancel = listType === 'cancel';
-            var isCorrectList = isCancel
-                ? $('#chkKhbDelete').prop('checked')
-                : $('#chkKhb').prop('checked');
-
-            if (!isCorrectList) {
-                alert('Chức năng Accepted chỉ áp dụng cho danh sách '
-                    + (isCancel ? 'Cancel.' : 'Hoàn thành.'));
-                return;
+            if (!(isCancel ? $('#chkKhbDelete').prop('checked') : $('#chkKhb').prop('checked'))) {
+                alert('Accepted chỉ áp dụng cho đúng danh sách Hoàn thành/Cancel đang xem.'); return false;
             }
-
-            if ($('#tblSource tbody tr[data-isUpdate="true"]').length > 0) {
-                alert('Vui lòng lưu các dòng đã sửa trước khi Accepted.');
-                return;
-            }
-
+            var dirty = $('#tblSource tbody tr[data-isUpdate="true"]').toArray().filter(function (row) {
+                if (getFinishedReviewChangedInputs(row).length) return true;
+                $(row).attr('data-isUpdate', 'false').removeClass('success'); return false;
+            });
+            if (dirty.length) { alert('Vui lòng bấm UPDATE lưu các dòng đã sửa trước khi Accepted.'); return false; }
+            if ($('#tblSource tbody tr[data-isInsert="true"]').length) { alert('Còn dòng mới chưa lưu; hãy lưu hoặc bỏ dòng trước khi Accepted.'); return false; }
             var ids = getVisibleFinishedFlightIds();
-            if (ids.length === 0) {
-                alert('Không có chuyến bay nào đang hiển thị để Accepted.');
-                return;
-            }
-
-            if (!confirm('Accepted ' + ids.length
-                + (isCancel ? ' chuyến bay hủy' : ' chuyến bay')
-                + ' đang hiển thị trong kết quả tìm kiếm?')) {
-                return;
-            }
-
-            var buttonSelector = isCancel ? '#btnAcceptedCancel' : '#btnAccepted';
-            $(buttonSelector).prop('disabled', true);
-            acceptFinishedFlightBatch(
-                splitFinishedFlightIds(ids),
-                0,
-                0,
-                listType
-            );
+            if (!ids.length) { alert('Không có chuyến bay đang hiển thị để Accepted.'); return false; }
+            if (!confirm('Accepted ' + ids.length + (isCancel ? ' chuyến bay hủy' : ' chuyến bay') + ' trên trang đang hiển thị (không theo checkbox)?')) return false;
+            var op = startFinishedReviewOperation('ACCEPT', listType, ids);
+            acceptFinishedFlightBatch(splitFinishedFlightIds(ids), 0, op);
+            return false;
         }
+        // END finished review actions.
 
         function btnMakeFinished_Onclick() {
+            if (finishedReviewLocked()) return false;
             var result = confirm("Do you want move data to finished fly?");
             if (result) {
                 var $request = $.ajax({
@@ -1666,6 +1837,7 @@
 
 
         function btnDeleteOnclick(id) {
+            if (finishedReviewLocked()) return false;
             var result = confirm("Do you want delete?");
             if (result) {
                 var $request = $.ajax({
@@ -1749,6 +1921,7 @@
         }
 
         function chkKhb_CheckedChanged() {
+            if (finishedReviewLocked()) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             $('#tblSource').attr('data-pageIndex', 1);
@@ -1756,6 +1929,7 @@
             btnSearch_Full();
         }
         function chkKhbDelete_CheckedChanged() {
+            if (finishedReviewLocked()) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             $('#tblSource').attr('data-pageIndex', 1);
@@ -1763,6 +1937,7 @@
             btnSearch_Full();
         }
         function chkQndi_CheckedChanged() {
+            if (finishedReviewLocked()) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             $('#tblSource').attr('data-pageIndex', 1);
@@ -1770,6 +1945,7 @@
             btnSearch_Full();
         }
         function chkQtve_CheckedChanged() {
+            if (finishedReviewLocked()) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             $('#tblSource').attr('data-pageIndex', 1);
@@ -1777,6 +1953,7 @@
             btnSearch_Full();
         }
         function chkChot_CheckedChanged() {
+            if (finishedReviewLocked()) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             $('#tblSource').attr('data-pageIndex', 1);
@@ -1788,14 +1965,15 @@
         }
 
         function btnSearch_Full() {
+            if (finishedReviewLocked()) { syncFinishedReviewButtons(); return false; }
             var khb = $('#chkKhb').prop('checked');
             var khb_delete = $('#chkKhbDelete').prop('checked');
             var khb_qndi = $('#chkQndi').prop('checked');
             var khb_qtve = $('#chkQtve').prop('checked');
             var khb_chot = $('#chkChot').prop('checked');
 
-            $('#btnAccepted').toggle(khb).prop('disabled', false);
-            $('#btnAcceptedCancel').toggle(khb_delete).prop('disabled', false);
+            $('#btnAccepted').toggle(khb).prop('disabled', finishedReviewReadCount > 0);
+            $('#btnAcceptedCancel').toggle(khb_delete).prop('disabled', finishedReviewReadCount > 0);
 
             if (khb) {$('#btnExport80').attr('disabled', 'disabled'); $('#btnInsertList').removeAttr('disabled'); $('#btnUpdateList').removeAttr('disabled'); $('#btnDeleteByChecked').removeAttr('disabled'); $('#btnExport').removeAttr('disabled'); $('#btnMove').attr('disabled', 'disabled'); $('#ddlTime').removeAttr('disabled'); $('#ddlSelect').removeAttr('disabled'); $('#ddlType').removeAttr('disabled'); $('#ddlFir').removeAttr('disabled'); btnSearch(); }
             if (khb_delete) { $('#btnExport80').removeAttr('disabled', 'disabled');$('#btnUpdateList').attr('disabled', 'disabled'); $('#btnDeleteByChecked').attr('disabled', 'disabled'); $('#btnInsertList').attr('disabled', 'disabled'); $('#ddlSelect').attr('disabled', 'disabled'); $('#ddlType').attr('disabled', 'disabled'); $('#ddlTime').attr('disabled', 'disabled'); $('#btnExport').attr('disabled', 'disabled'); $('#btnMove').removeAttr('disabled'); LoadDataGrid_Finished_NotComplate(); }
@@ -1804,6 +1982,7 @@
             if (khb_chot) { $('#btnExport80').attr('disabled', 'disabled');$('#btnUpdateList').attr('disabled', 'disabled'); $('#btnDeleteByChecked').attr('disabled', 'disabled'); $('#btnInsertList').attr('disabled', 'disabled'); $('#ddlSelect').attr('disabled', 'disabled'); $('#ddlType').attr('disabled', 'disabled'); $('#ddlTime').attr('disabled', 'disabled'); $('#btnExport').attr('disabled', 'disabled'); $('#btnMove').removeAttr('disabled'); LoadDataGrid_Finished_CHOT_SL(); }
         }
         function btnSearch() {
+            if (finishedReviewLocked()) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             isSearch = true;
@@ -1812,6 +1991,7 @@
         }
 
         function btnClearValue_OnClick() {
+            if (finishedReviewLocked()) return false;
             $('#txtFLIGHTNBR').val('');
             $('#txtREGISTRATION').val('');
             $('#txtFROM_AIRP').val('');
@@ -2056,6 +2236,7 @@
     <script>
         window.onkeydown = function (e) {
             var charCode = (e.which) ? e.which : e.keyCode;
+            if (finishedReviewLocked() && (charCode === 118 || charCode === 46)) { e.preventDefault(); return false; }
             var c = $('#tblSource tr').length;
             if (rowId == 0 && charCode == 46) {
                 return;
@@ -2253,6 +2434,7 @@
             $('#tblSource tbody td input[type="checkbox"]').prop('checked', $('#chkAll').prop('checked'));
         }
         function btnDeleteByChecked_Onclick() {
+            if (finishedReviewLocked()) return false;
             $('#tblSource tbody td input[type="checkbox"]:checked').each(function (a, b) {
                 var idDelete = $(b).prop('id').split('_')[1];
                 var $request = $.ajax({
