@@ -110,7 +110,7 @@
             var exportMax = 20000, sequence = 0, pending = null;
             var state = { filters: { name: '', code: '', content: '' }, page: 1, size: 50, total: 0, rows: [], loaded: false, loading: false, exporting: false };
             var apiBase = $.trim(root.getAttribute('data-api-base') || window.reportApiBase || '');
-            var apiPath = 'api/ApiExtension/ExcuteTable?packageName=SYS_PKG&storeName=sp_getAllExport_New';
+            var apiPath = 'api/ApiExtension/ExcuteTable?packageName=PKG_LOG&storeName=sp_getAllExport_New';
             function value(row, key) {
                 if (row && row[key] != null) return row[key];
                 var lower = key.toLowerCase();
@@ -130,7 +130,7 @@
                 if (!data || !/^(00|0)$/.test(String(data.Code))) throw new Error(data && data.Message ? data.Message : 'API không trả về kết quả thành công.');
                 var all = data.ListValue;
                 if (typeof all === 'string') all = JSON.parse(all);
-                if (!Array.isArray(all) || !all.length) throw new Error('Thiếu metadata từ SYS_PKG.sp_getAllExport_New.');
+                if (!Array.isArray(all) || !all.length) throw new Error('Thiếu metadata từ PKG_LOG.sp_getAllExport_New.');
                 var first = all[0], total = integer(value(first, 'TOTAL_COUNT')), page = integer(value(first, 'PAGE_INDEX'));
                 var receivedSize = integer(value(first, 'PAGE_SIZE')), status = text(value(first, 'RESULT_STATUS'));
                 if (!page || receivedSize !== size || ['OK', 'LIMIT'].indexOf(status) < 0) throw new Error('Sai metadata phản hồi.');
@@ -217,7 +217,7 @@
                         var result = parseResponse(data, 'LIST', state.size);
                         state.rows = result.rows; state.page = result.page; state.total = result.total; state.loaded = true;
                         render(result); setStatus('');
-                    } catch (error) { empty('Không thể tải dữ liệu.'); $('#logSummary').text('Chưa tải được dữ liệu.'); setStatus(error.message + ' Kiểm tra procedure SYS_PKG.sp_getAllExport_New.', true); }
+                    } catch (error) { empty('Không thể tải dữ liệu.'); $('#logSummary').text('Chưa tải được dữ liệu.'); setStatus(error.message + ' Kiểm tra procedure PKG_LOG.sp_getAllExport_New.', true); }
                 }).fail(function (failure, status) {
                     if (token !== sequence || status === 'abort') return;
                     empty('Không thể tải dữ liệu.'); $('#logSummary').text('Chưa tải được dữ liệu.');

@@ -6,7 +6,7 @@ import sqlite3
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-BODY = ROOT / 'Database/Oracle/20261127_SYS_PKG_sp_getAllExport_New_body.sql'
+BODY = ROOT / 'Database/Oracle/20261127_PKG_LOG_body.sql'
 body = BODY.read_text(encoding='utf-8-sig')
 page = (ROOT / 'prjApplication/Common/Log_Export.aspx').read_text(encoding='utf-8-sig')
 declaration = BODY.with_name(BODY.name.replace('_body', '_declaration')).read_text(encoding='utf-8-sig')
@@ -21,6 +21,14 @@ def check(condition, label):
 
 code = re.sub(r'--[^\n]*', '', body)
 check(not re.search(r'\b(INSERT|DELETE|UPDATE|COMMIT|ROLLBACK|EXECUTE\s+IMMEDIATE)\b', code, re.I), 'read only, static SQL')
+check(re.search(r'CREATE OR REPLACE PACKAGE ATFM\.PKG_LOG AUTHID DEFINER AS\s+TYPE T_CURSOR IS REF CURSOR;', declaration), 'standalone definer package spec with its own cursor type')
+check(re.search(r'CREATE OR REPLACE PACKAGE BODY ATFM\.PKG_LOG AS', code)
+      and re.search(r'END PKG_LOG;\s*/\s*$', code), 'standalone package body with SQL script terminator')
+procedure = re.search(r'PROCEDURE sp_getAllExport_New\b.*?END sp_getAllExport_New;', body, re.S)[0]
+original = (ROOT / 'Database/Oracle/20261127_SYS_PKG_sp_getAllExport_New_body.sql').read_text(encoding='utf-8-sig')
+original_procedure = re.search(r'PROCEDURE sp_getAllExport_New\b.*?END sp_getAllExport_New;', original, re.S)[0]
+check(re.sub(r'\s+', '', procedure) == re.sub(r'\s+', '', original_procedure), 'procedure logic unchanged from earlier SYS_PKG version')
+check('packageName=PKG_LOG&storeName=sp_getAllExport_New' in page and 'SYS_PKG' not in page, 'client only calls PKG_LOG')
 check(re.search(r'PROCEDURE.*?\)\s*;', declaration, re.S)[0].rstrip(';').split('PROCEDURE')[1].strip()
       == re.search(r'PROCEDURE.*?\)\s*IS', body, re.S)[0].rsplit('IS', 1)[0].split('PROCEDURE')[1].strip(), 'spec/body signature identical')
 check('AutoEventWireup="false"' in page and 'EnableViewState="false"' in page, 'legacy automatic load disabled without DLL')
@@ -89,6 +97,6 @@ if '--oracle-compile' in sys.argv:
     params.set(tcp_connect_timeout=4, retry_count=0)
     with oracledb.connect(user=user, password=password, params=params) as connection:
         connection.call_timeout = 15000
-        connection.cursor().execute('DECLARE TYPE T_CURSOR IS REF CURSOR;\n' + body + '\nBEGIN NULL; END;')
+        connection.cursor().execute('DECLARE TYPE T_CURSOR IS REF CURSOR;\n' + procedure + '\nBEGIN NULL; END;')
     check(True, 'Oracle local procedure compile only; no invocation or package DDL')
 print('PASS: %d Log Export SQL/static checks' % checks)

@@ -1,4 +1,4 @@
-LOG_EXPORT: JAVASCRIPT + SYS_PKG.sp_getAllExport_New (27-11-2026)
+LOG_EXPORT: JAVASCRIPT + PKG_LOG.sp_getAllExport_New (27-11-2026)
 
 1. Phạm vi
 - Chỉ sửa prjApplication/Common/Log_Export.aspx. Không sửa .aspx.cs,
@@ -13,30 +13,35 @@ LOG_EXPORT: JAVASCRIPT + SYS_PKG.sp_getAllExport_New (27-11-2026)
   Nếu vừa gõ bộ lọc mới, cần nhấn Tìm kiếm trước khi Export.
 
 2. Triển khai Oracle trước
-- Sao lưu SPEC/BODY SYS_PKG hiện tại trên đúng database máy chủ đang dùng.
-- Thêm nội dung 20261127_SYS_PKG_sp_getAllExport_New_declaration.sql vào
-  SPEC ATFM.SYS_PKG, trước END SYS_PKG; chỉ khai báo một lần.
-- Thêm nội dung 20261127_SYS_PKG_sp_getAllExport_New_body.sql vào
-  BODY ATFM.SYS_PKG, trước END SYS_PKG; giữ nguyên sp_getAllExport cũ.
-- Hai file là đoạn khai báo/định nghĩa procedure, không phải CREATE PACKAGE
-  độc lập. SYS_PKG hiện tại đã khai báo TYPE T_CURSOR IS REF CURSOR.
-- Không ghi đè toàn bộ package bằng một file chỉ chứa procedure mới.
+- Dùng package riêng ATFM.PKG_LOG; KHÔNG cần sửa/compile lại SYS_PKG.
+- Hai file SYS_PKG_sp_getAllExport_New_declaration/body trước đây chỉ giữ
+  làm lịch sử; KHÔNG dùng chúng cho đợt triển khai PKG_LOG này.
+- Kiểm tra đúng database/schema máy chủ đang dùng. Nếu đã có PKG_LOG,
+  sao lưu và kiểm tra nội dung trước; không ghi đè package có chức năng khác.
+- Chạy toàn bộ file 20261127_PKG_LOG_declaration.sql trước, sau đó chạy
+  toàn bộ file 20261127_PKG_LOG_body.sql (chế độ Execute SQL Script).
+- Đây là hai script CREATE OR REPLACE PACKAGE / PACKAGE BODY độc lập,
+  đã có dấu / kết thúc; không chèn vào BODY của một package khác.
+- PKG_LOG tự khai báo T_CURSOR, AUTHID DEFINER và truy vấn ATFM.T_LOG;
+  không gọi hay phụ thuộc SYS_PKG. Logic lọc/phân trang/Export không đổi.
+- Nếu API kết nối bằng ATFM, không cần cấp thêm quyền. Nếu dùng tài khoản
+  khác, DBA kiểm tra quyền EXECUTE/synonym cho đúng tài khoản; không cấp PUBLIC.
 - Chọn thời điểm bảo trì phù hợp vì compile package đang được sử dụng có
   thể chờ library cache lock/pin. Không tự kill session hoặc restart IIS.
 - Sau khi compile, kiểm tra bằng tài khoản chủ schema:
 
   SELECT object_name, object_type, status
   FROM user_objects
-  WHERE object_name = 'SYS_PKG';
+  WHERE object_name = 'PKG_LOG';
 
   SELECT type, line, position, text
   FROM user_errors
-  WHERE name = 'SYS_PKG'
+  WHERE name = 'PKG_LOG'
   ORDER BY type, sequence;
 
   SELECT argument_name, position, data_type, in_out
   FROM user_arguments
-  WHERE package_name = 'SYS_PKG'
+  WHERE package_name = 'PKG_LOG'
     AND object_name = 'SP_GETALLEXPORT_NEW'
   ORDER BY sequence;
 
@@ -51,12 +56,12 @@ LOG_EXPORT: JAVASCRIPT + SYS_PKG.sp_getAllExport_New (27-11-2026)
   như các lần thay giao diện thông thường; không phải build lại project DLL.
 - API base lấy ApplicationPath.API trong cấu hình hiện có, không hardcode
   địa chỉ hoặc nhúng APIKey. Mở URL có Menu_ID như menu hiện tại và Ctrl+F5.
-- Để rollback: khôi phục ASPX cũ đầy đủ. Có thể để procedure mới trong
-  SYS_PKG vì không sửa procedure cũ và không được gọi từ trang cũ.
+- Để rollback: khôi phục ASPX cũ đầy đủ và bảo đảm package mà bản cũ gọi
+  đã tồn tại. Không cần drop PKG_LOG; không xóa procedure cũ khỏi SYS_PKG.
 
 4. Kiểm tra request trong F12 / Postman
 Method: PUT
-URL: <ApplicationPath.API>/api/ApiExtension/ExcuteTable?packageName=SYS_PKG&storeName=sp_getAllExport_New
+URL: <ApplicationPath.API>/api/ApiExtension/ExcuteTable?packageName=PKG_LOG&storeName=sp_getAllExport_New
 Content-Type: application/json; charset=utf-8
 Body raw JSON, luôn gửi đủ 6 tham số IN:
 

@@ -88,6 +88,8 @@ const server=http.createServer((req,res)=>{
   let s='';req.on('data',c=>s+=c);req.on('end',()=>{
    const p=JSON.parse(s);requests.push({method:req.method,url:req.url,p});
    assert.equal(req.method,'PUT');assert.equal(Object.keys(p).length,6);assert.ok(Object.values(p).every(v=>v!==null));
+   const target=new URL(req.url,'http://127.0.0.1');
+   assert.equal(target.searchParams.get('packageName'),'PKG_LOG');assert.equal(target.searchParams.get('storeName'),'sp_getAllExport_New');
    res.setHeader('Content-Type','application/json');
    if(p.P_NAME==='HTTP'){res.statusCode=500;res.end('{}');return;}
    const data=p.P_NAME==='FAIL'||(p.P_NAME==='EXPORTFAIL'&&p.P_MODE==='EXPORT')?{Code:'-99',Message:'fixture failure'}:response(p);
