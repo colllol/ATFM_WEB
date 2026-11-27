@@ -1,0 +1,130 @@
+XÓA ĐÚNG ROWID — LISTFINISHEDFLIGHTACCEPTS (27-11-2026)
+
+PHẠM VI
+- T_FINISHED_FLIGHTS không có cột ID riêng trong DB kiểm tra; FLIGHT_ID
+  có thể trùng. Không thêm/sửa khóa, không đánh lại FLIGHT_ID hoặc dọn trùng.
+- Procedure mới: FINISHED_ACCEPT_PKG.DeleteFinishedAcceptedByRowid.
+- Xóa đúng một ROWID với FLIGHT_ID đối chiếu và ISACCEPTED=1. Không xóa
+  T_DAY_FLIGHTS_GOINGON/T_CANCELED_FLIGHTS, không reset MOVEFINISH.
+- SHA256 snapshot gồm ROWID và toàn bộ cột hiển thị của bảng, bao gồm
+  ngày bay, CALLSIGN, FROM/TO, LASTMODIFY, cả các trường không thuộc khóa.
+  Dữ liệu hiện tại khác snapshot lúc tải: trả 0, không tự tìm/xóa dòng khác.
+- Khóa dòng FOR UPDATE NOWAIT, kiểm tra lại snapshot, DELETE phải đúng1,
+  ghi T_ACTIONHISTORY từ dữ liệu thật trước xóa, rồi COMMIT một lần.
+  Audit lỗi thì rollback việc xóa; không có audit thành công khi xóa thất bại.
+
+TRIỂN KHAI THEO THỨ TỰ — KHÔNG CẦN BUILD DLL
+1. Chọn đúng DB máy chủ (ví dụ db19), không dùng nhầm orcl/pdborcl máy dev.
+   Dùng kết nối triển khai riêng, không có DML đang chờ COMMIT.
+   Sao lưu SPEC/BODY của FINISHED_ACCEPT_PKG và FINISHED_STATUS_PKG.
+2. Đối chiếu package FINISHED_ACCEPT_PKG hiện tại. Hai file mới đầy đủ giữ
+   nguyên InsertFinishedFlightAccepted của bản 23/11 và thêm procedure xóa.
+   Nếu máy chủ có procedure khác chưa có trong các file này, MERGE phần
+   mới vào bản máy chủ; không ghi đè làm mất các procedure của bạn.
+   Chạy SPEC trước BODY:
+     Database/Oracle/20261127_FINISHED_ACCEPT_PKG_spec.sql
+     Database/Oracle/20261127_FINISHED_ACCEPT_PKG_body.sql
+3. Kết nối bằng ATFM, chạy toàn bộ file:
+     Database/Oracle/20261127_FINISHED_STATUS_PKG_delete_token_patch.sql
+   Script đọc BODY đang tồn tại và chỉ vá GET_FINISHED_FLIGHTS:
+   - Inner SELECT thêm ROWIDTOCHAR(t.ROWID) AS DELETE_ROW_ID.
+   - Outer SELECT thêm DELETE_ROW_VERSION, tính hash trên trang đã chọn.
+   - ROW_NUMBER thêm t.ROWID làm tie-breaker khi FLIGHT_ID bị trùng.
+   Hai cột token đặt sau các cột cũ, giữ ordinal của các trường đã có.
+   Chỉ tính snapshot cho P_ISACCEPTED=1 và PAGESIZE<100000. Bỏ hash ở
+   danh sách chưa duyệt và request Export100000 để tránh tính không cần thiết.
+   Giữ nguyên tất cả điều kiện lọc, tham số, các procedure khác; không ghi
+   đè package bằng bản GET cũ của máy phát triển.
+   Pattern khác mẫu dự kiến hoặc có kiểu cột chưa hỗ trợ thì dừng trước
+   DDL, yêu cầu kiểm tra source thật; không đoán vị trí để sửa.
+   Chạy lại khi đã đúng: không DDL. Nếu thêm/bớt cột được hỗ trợ, script
+   cập nhật lại expression snapshot để khớp procedure xóa.
+   DDL Oracle auto-commit, không rollback được thay đổi package. Nếu compile
+   có lỗi, xem USER_ERRORS và khôi phục BODY đã backup. Chọn thời điểm bảo
+   trì vì compile có thể chờ library cache; không tự kill session/restart IIS.
+4. Cả hai PACKAGE/BODY phải VALID. Kiểm tra dưới tài khoản ATFM:
+
+   SELECT object_name,object_type,status FROM user_objects
+   WHERE object_name IN ('FINISHED_ACCEPT_PKG','FINISHED_STATUS_PKG');
+
+   SELECT name,type,line,position,text FROM user_errors
+   WHERE name IN ('FINISHED_ACCEPT_PKG','FINISHED_STATUS_PKG')
+   ORDER BY name,type,sequence;
+
+   SELECT argument_name,data_type,in_out,position FROM user_arguments
+   WHERE package_name='FINISHED_ACCEPT_PKG'
+     AND object_name='DELETEFINISHEDACCEPTEDBYROWID' ORDER BY sequence;
+
+5. Copy đè TOÀN BỘ prjApplication/FinishFlights/ListFinishedFlightAccepts.aspx.
+   Đóng các tab cũ/Ctrl+F5. Không thay .cs/.designer.cs/bin/API DLL.
+   Nếu triển khai ASPX trước SQL, icon xóa thiếu token sẽ bị disabled;
+   tuyệt đối không fallback sang API xóa bằng FLIGHT_ID.
+
+API / GIAO DIỆN
+- PUT <API_BASE>/api/ApiExtension/ExcutePostReturnInt?packageName=FINISHED_ACCEPT_PKG&storeName=DeleteFinishedAcceptedByRowid
+  Content-Type: application/json; charset=utf-8.
+- Không gọi ExcuteTable cho procedure có DML. API scalar thực hiện một
+  ExecuteNonQuery và đọc OUT, giống luồng Insert đang dùng của package này.
+- Payload gồm đủ 7 IN, đều là chuỗi (không JSON null):
+  {"P_ROW_ID":"<DELETE_ROW_ID>","P_ROW_VERSION":"<DELETE_ROW_VERSION>",
+   "P_FLIGHT_ID":"30594415","P_USER":"admin","P_USER_ID":"7",
+   "P_HOSTIP":"<IP>","P_MENU_ID":"905"}
+- P_OUT OUT NUMBER được API tự tạo. Chỉ Code00/0 + ListValue đúng1 mới
+  xác nhận xóa. 0=không còn khớp/không tồn tại/không còn đã duyệt;
+  -2=tham số không hợp lệ; -3=lỗi DB/audit, đã rollback; -4=đang bị khóa.
+- HTTP/API lỗi, timeout, phản hồi lạ: kết quả chưa xác định (có thể DB đã
+  commit), không tự retry, không xóa dòng khỏi giao diện. Đánh dấu/freeze
+  dòng và yêu cầu Search trước khi thao tác lại.
+- Nút ở cả hai nhánh render truyền chính button; lấy $(button).closest('tr').
+  Không dùng $('#'+FLIGHT_ID) vì DOM ID hiện cũng có thể trùng. Giữ id cũ
+  cho các chức năng khác, không đổi ngầm mapping UPDATE/history.
+- Nút DELETE theo checkbox cũng đi qua cùng procedure mới từng ROWID.
+  Preflight toàn bộ trước gửi, confirm một lần, gửi tuần tự, khóa bấm lặp/
+  Search/bộ lọc/sửa/Insert/F7/phân trang. Dừng khi gặp lỗi đầu tiên và báo
+  đúng số đã xác nhận/chưa gửi. Những dòng đã COMMIT không rollback cùng
+  các dòng sau bị lỗi; mỗi dòng là một giao dịch riêng.
+- Còn dữ liệu đang sửa/F7 chưa lưu: không xóa. Sau UPDATE phải Search để
+  nhận snapshot mới. Thành công toàn bộ thì Search lại cùng bộ lọc.
+- Hàm btnDeleteOnclick nhận số FLIGHT_ID kiểu cũ chỉ báo cảnh báo, không xóa.
+  Các URL xóa cũ trong trang này đã bỏ; endpoint cũ trên API không bị drop.
+  Trang/tab cũ hoặc chức năng khác vẫn có thể gọi endpoint cũ: triển khai
+  đầy đủ, đóng tab cũ; việc chặn endpoint cũ toàn hệ thống cần đánh giá riêng.
+
+LOG VÀ GIỚI HẠN
+- T_ACTIONHISTORY: action DELETE ACCEPTED FLIGHT BY ROWID; UserID/username/
+  HostIP/Menu_ID; News_ID=FLIGHT_ID; NOTES ghi ROWID, VERSION, CALLSIGN,
+  ngày bay, FROM/TO, phép, OPER, REGIS, ETD/ETA/ATD/ATA, trạng thái cũ,
+  LASTMODIFY và DB user. Escape &/< cho grid lịch sử cũ bind HTML.
+- Không ghi lại đầy đủ tất cả cột để khôi phục, không phải chức năng Undo.
+- Fingerprint hash trên từng cột giữ kiểu dữ liệu, không format DATE/NUMBER
+  theo NLS. Không có SELECT thêm cho mỗi dòng danh sách; chỉ biểu thức hash
+  trên trang. Khi xóa: một lần đọc metadata, khóa đúng dòng và tính lại hash.
+- Chưa benchmark tải trên máy chủ thật. Theo dõi thời gian GET sau triển
+  khai; COUNT/bộ lọc cũ vẫn có thể quét dữ liệu lớn, không phải chi phí bằng0.
+- Hỗ trợ các kiểu scalar của bảng hiện tại, tối đa58 cột để chuỗi nối hash
+  dưới4000 ký tự. Có LOB/kiểu khác hoặc schema thay đổi: fail closed, cần
+  cập nhật script và tải lại. Không silently bỏ cột khỏi snapshot.
+- ROWID không phải khóa lâu dài: có thể đổi sau di chuyển/import hoặc được
+  tái sử dụng. Snapshot ngăn xóa khi dữ liệu khác; nếu ROWID được tái sử dụng
+  cho một dòng giống tuyệt đối mọi cột thì không thể phân biệt lần tạo chỉ
+  bằng snapshot. Không lưu token qua phiên hay phục hồi/import; luôn tải mới.
+  Muốn khóa ổn định tuyệt đối theo vòng đời: bổ sung ID duy nhất ở đợt riêng.
+- Token không thay phân quyền. API cần giữ xác thực/quyền xóa theo hệ thống;
+  metadata người thao tác theo cơ chế hiện tại, không bổ sung cơ chế auth mới.
+- Giữ nguyên API tìm kiếm/Export hiện có; Excel bỏ qua hai cột token mới.
+- Trang cần xóa phải dưới100000 dòng/trang; request Export100000 trả
+  DELETE_ROW_VERSION=NULL có chủ đích, không phải lỗi package.
+
+KIỂM THỬ (KHÔNG XÓA DỮ LIỆU THẬT)
+  python tests/test_finished_accepted_delete_sql.py
+  python tests/test_finished_accepted_delete_sql.py --oracle
+  node tests/test_finished_accepted_delete.js
+  node tests/test_finished_accepted_delete_browser.js
+  node tests/test_finished_accepted_delete_browser.js --mobile
+- Fixture SQLite kiểm tra DELETE/AUDIT/rollback/duplicate/stale.
+- Oracle chỉ compile procedure local, SELECT hash từ dữ liệu giả DUAL và
+  dry-run script bằng bản đã vô hiệu hóa EXECUTE IMMEDIATE DDL; compile
+  getter local nhưng không gọi. Không deploy package, không ghi audit thật.
+- Tài liệu Oracle:
+  https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/STANDARD_HASH.html
+  https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ROWID-Pseudocolumn.html

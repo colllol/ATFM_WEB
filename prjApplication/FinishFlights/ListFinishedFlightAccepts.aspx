@@ -749,6 +749,8 @@
         #tblSource .finished-flight-actions { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
         .finished-flight-history-button { border: 0; padding: 2px; background: transparent; color: #337ab7; font-size: 14px; line-height: 1; cursor: pointer; }
         .finished-flight-history-button:focus { outline: 2px solid #337ab7; outline-offset: 2px; }
+        .finished-flight-actions .finished-accepted-delete-button { border:0; background:transparent; color:#d44; padding:0; line-height:1; vertical-align:middle; }
+        .finished-flight-actions .finished-accepted-delete-button:disabled { opacity:.35; cursor:not-allowed; }
         #finishedFlightHistoryBackdrop { z-index: 2200; }
         .finished-flight-history-popup { width: min(1120px, 100%); }
         .finished-flight-history-popup .export-popup-body { max-height: calc(100vh - 180px); overflow: auto; }
@@ -945,7 +947,7 @@
                     //+ "<td><input type='text' data-control='_updateAll' data-minlenght='1' class='sInput' id='txtPERMNBR" + a + "' data-oldValue='" + b.PERMNBR + "' value='" + b.PERMNBR + "' onblur='checkIsUpdate(this)'/></td>"
                     + "<td style=\"white-space: nowrap;\">"
                     + "<div class=\"action-buttons finished-flight-actions\">"
-                    + "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + ");\"></i>"
+                    + renderFinishedAcceptedDeleteButton(b)
                     + renderFinishedFlightHistoryButton(b.FLIGHT_ID)
                     + "</div>"
                     + "</td>"
@@ -979,7 +981,7 @@
                     //+ "<td><input type='text' data-control='_updateAll' data-minlenght='1' class='sInput' id='txtPERMNBR" + a + "' data-oldValue='" + b.PERMNBR + "' value='" + b.PERMNBR + "' onblur='checkIsUpdate(this)'/></td>"
                     + "<td style=\"white-space: nowrap;\">"
                     + "<div class=\"action-buttons finished-flight-actions\">"
-                    + "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteOnclick(" + b.FLIGHT_ID + ");\"></i>"
+                    + renderFinishedAcceptedDeleteButton(b)
                     + renderFinishedFlightHistoryButton(b.FLIGHT_ID)
                     + "</div>"
                     + "</td>"
@@ -1148,6 +1150,9 @@
         }
 
         function LoadDataGrid(compareCounts) {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) {
+                $('#tblSource').attr({ 'data-pageIndex': finishedAcceptedDeleteOperation.page, 'data-total': finishedAcceptedDeleteOperation.total }); return false;
+            }
             var sequence = ++finishedSearchSequence;
             var criteria = GetFinishedAcceptedSearchRequest(false);
             console.log(criteria);
@@ -1213,6 +1218,7 @@
         }
 
         function LoadDataGrid_Finished_QNDI() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
 
            
             var $request = $.ajax({
@@ -1258,6 +1264,7 @@
         }
 
         function LoadDataGrid_Finished_QTVE() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             var $request = $.ajax({
                 method: "PUT",
                 url: urlApi + "api/FinishedFlights/GET_FINISHED_FLIGHTS_QTVE_MOVE",
@@ -1301,6 +1308,7 @@
         }
 
         function LoadDataGrid_Finished_CHOT_SL() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             var $request = $.ajax({
                 method: "PUT",
                 url: urlApi + "api/FinishedFlights/GET_FINISHED_FLIGHTS_CHOTSL_MOVE",
@@ -1345,6 +1353,7 @@
 
 
         function LoadDataGrid_Finished_NotComplate() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             var $request = $.ajax({
                 method: "PUT",
                 url: urlApi + "api/ApiExtension/ExcuteTable?packageName=CANCELED_STATUS_PKG&storeName=GET_CANCELED_FLIGHTS",
@@ -1719,6 +1728,7 @@
             });
         }
         function saveFinishedAcceptedInsertItems(items, clearHeader) {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             if (finishedAcceptedInsertBusy) return false;
             var plans = [], errors = [];
             items.forEach(function (item) {
@@ -2037,6 +2047,7 @@
         // END scoped finished accepted Update validation.
 
         function btnUpdateList_Onclick() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             var validation = validateFinishedAcceptedUpdateRows($('#tblSource tbody tr[data-isUpdate="true"]').toArray());
             if (validation.errors.length) {
                 validation.errors[0].input.focus();
@@ -2101,22 +2112,146 @@
         }
 
 
-        function btnDeleteOnclick(id) {
-            var result = confirm("Do you want delete?");
-            if (result) {
-                var $request = $.ajax({
-                    async: false,
-                    method: "DELETE",
-                    url: urlApi + "api/FinishedFlights/Delete/" + id,
-                }).always(function (data) {
-                    if (data.Code != -1) {
-                        $('#' + id).remove();
-                        alert('Delete sussess!');
-                        btnSearch_OnClick();
-                    } else alert('Delete error!');
-                });
-            }
+        // BEGIN accepted row delete: physical ROWID + immutable server snapshot.
+        var finishedAcceptedDeleteBusy = false;
+        var finishedAcceptedDeleteOperation = null;
+        function renderFinishedAcceptedDeleteButton(record) {
+            var rowid = String(record.DELETE_ROW_ID || ''), version = String(record.DELETE_ROW_VERSION || '');
+            var flightId = String(record.FLIGHT_ID == null ? '' : record.FLIGHT_ID);
+            var valid = /^[A-Za-z0-9+/]{18}$/.test(rowid) && /^[A-Fa-f0-9]{64}$/.test(version) && /^[1-9]\d{0,37}$/.test(flightId);
+            var encode = finishedFlightHistoryEncode;
+            return '<button type="button" class="finished-accepted-delete-button"'
+                + (valid ? '' : ' disabled="disabled"')
+                + ' data-delete-row-id="' + encode(rowid) + '" data-delete-version="' + encode(version)
+                + '" data-delete-flight-id="' + encode(flightId) + '" data-delete-callsign="' + encode(record.FLIGHTNBR || '')
+                + '" title="' + encode(valid ? 'Delete (' + (record.FLIGHTNBR || flightId) + ')' : 'Thiếu token xóa: cập nhật API danh sách, chọn dưới 100.000 dòng/trang rồi tải lại.')
+                + '" aria-label="Xóa đúng bản ghi này" onclick="return deleteFinishedAcceptedRow(this)">'
+                + '<i class="ace-icon fa fa-trash-o bigger-130" aria-hidden="true"></i></button>';
         }
+        function readFinishedAcceptedDeleteResult(response) {
+            if (!response || !/^(00|0)$/.test(String(response.Code))) return { unknown: true, message: 'API không xác nhận kết quả.' };
+            var result = response.ListValue;
+            if (Array.isArray(result)) result = result.length === 1 ? result[0] : null;
+            if (!/^(1|0|-2|-3|-4)$/.test(String(result))) return { unknown: true, message: 'Phản hồi xóa không hợp lệ.' };
+            var code = Number(result);
+            if (code === 1) return { ok: true };
+            return { ok: false, message: code === 0 ? 'Bản ghi không còn khớp, đã thay đổi hoặc không còn ở trạng thái đã duyệt. Bấm Search để tải lại.'
+                : code === -2 ? 'Thông tin xóa không hợp lệ; chưa xóa dữ liệu.'
+                : code === -4 ? 'Bản ghi đang được phiên khác xử lý; chưa xóa dữ liệu.'
+                : 'Không xóa được hoặc không ghi được T_ACTIONHISTORY; giao dịch xóa đã rollback.' };
+        }
+        function finishedAcceptedDeletePlan(button) {
+            var row = $(button).closest('tr')[0], table = document.getElementById('tblSource');
+            if (!row || !table || !table.tBodies[0] || !table.tBodies[0].contains(row))
+                throw new Error('Dòng không còn trong danh sách; hãy tải lại.');
+            if (row.getAttribute('data-accepted-delete-unknown') === 'true')
+                throw new Error('Dòng này chưa xác định kết quả xóa. Bấm Search để kiểm tra trước khi thao tác lại.');
+            if (row.getAttribute('data-isInsert') === 'true') throw new Error('Dòng mới chưa lưu không có mã bản ghi để xóa.');
+            if (row.getAttribute('data-isUpdate') === 'true'
+                || (typeof getFinishedAcceptedChangedInputs === 'function' && getFinishedAcceptedChangedInputs(row).length))
+                throw new Error('Có dữ liệu sửa chưa được tải lại. Hãy lưu rồi bấm Search để lấy phiên bản mới trước khi xóa.');
+            var $button = $(button), rid = String($button.attr('data-delete-row-id') || '');
+            var version = String($button.attr('data-delete-version') || ''), fid = String($button.attr('data-delete-flight-id') || '');
+            if (!/^[A-Za-z0-9+/]{18}$/.test(rid) || !/^[A-Fa-f0-9]{64}$/.test(version) || !/^[1-9]\d{0,37}$/.test(fid))
+                throw new Error('Thiếu ROWID/phiên bản dữ liệu. Cập nhật GET_FINISHED_FLIGHTS và tải lại; không xóa thay bằng FLIGHT_ID.');
+            var menu = /[?&]Menu_ID=(\d+)(?:&|$)/i.exec(window.location.search);
+            return { row: row, button: button, callsign: String($button.attr('data-delete-callsign') || fid), payload: {
+                P_ROW_ID: rid, P_ROW_VERSION: version, P_FLIGHT_ID: fid,
+                P_USER: '<%= System.Web.HttpUtility.JavaScriptStringEncode(_user.UserName.ToString()) %>',
+                P_USER_ID: '<%= _user.UserID %>',
+                P_HOSTIP: '<%= System.Web.HttpUtility.JavaScriptStringEncode(Request.UserHostAddress ?? string.Empty) %>',
+                P_MENU_ID: menu ? menu[1] : '0'
+            }};
+        }
+        function finishFinishedAcceptedDelete(op, warning) {
+            if (finishedAcceptedDeleteOperation !== op) return;
+            op.locks.forEach(function (item) { item.element.disabled = item.disabled; });
+            if (op.pager) op.pager.style.pointerEvents = op.pagerPointer;
+            op.plans.forEach(function (plan) {
+                if (plan.row.getAttribute('data-accepted-delete-unknown') === 'true') {
+                    $(plan.row).find(':input').each(function () {
+                        if (this.type === 'checkbox' || this.tagName === 'BUTTON') this.disabled = true;
+                        else this.readOnly = true;
+                    });
+                }
+            });
+            finishedAcceptedDeleteBusy = false; finishedAcceptedDeleteOperation = null;
+            $('#tblSource').attr('aria-busy', 'false');
+            var message = 'Đã xác nhận xóa ' + op.deleted + '/' + op.plans.length + ' bản ghi (kèm log T_ACTIONHISTORY).';
+            if (warning) message += '\n' + warning;
+            if (op.index < op.plans.length - 1) message += '\nChưa gửi ' + (op.plans.length - op.index - 1) + ' bản ghi còn lại.';
+            alert(message);
+            // Refresh only after a completely acknowledged operation. Unknown outcomes require explicit Search.
+            if (!warning && op.deleted === op.plans.length) btnSearch_OnClick();
+        }
+        function sendFinishedAcceptedDelete(op) {
+            if (finishedAcceptedDeleteOperation !== op) return;
+            if (op.index >= op.plans.length) { finishFinishedAcceptedDelete(op, ''); return; }
+            var plan = op.plans[op.index];
+            function unknown(message) {
+                plan.row.setAttribute('data-accepted-delete-unknown', 'true');
+                plan.row.setAttribute('title', 'Chưa xác định kết quả xóa. Bấm Search để kiểm tra; không tự gửi lại.');
+                finishFinishedAcceptedDelete(op, message + ' Chưa xác định đã commit hay chưa. Không tự gửi lại; bấm Search để kiểm tra.');
+            }
+            try {
+                $.ajax({ async: true, method: 'PUT',
+                    url: op.base + 'api/ApiExtension/ExcutePostReturnInt?packageName=FINISHED_ACCEPT_PKG&storeName=DeleteFinishedAcceptedByRowid',
+                    contentType: 'application/json; charset=utf-8', dataType: 'json', timeout: 30000,
+                    data: JSON.stringify(plan.payload)
+                }).done(function (data) {
+                    var result = readFinishedAcceptedDeleteResult(data);
+                    if (result.ok) {
+                        // Never select by #FLIGHT_ID: several DOM rows may have that same id.
+                        $(plan.row).remove(); op.deleted++; op.index++;
+                        var total = String($('#tblSource').attr('data-total') || '');
+                        if (/^\d+$/.test(total) && Number(total) <= 9007199254740991) {
+                            op.total = String(Math.max(0, Number(total) - 1));
+                            $('#tblSource').attr('data-total', op.total);
+                            $('#totalsfinished').text('Tổng số : ' + op.total);
+                        }
+                        sendFinishedAcceptedDelete(op);
+                    } else if (result.unknown) unknown(result.message);
+                    else finishFinishedAcceptedDelete(op, 'CALLSIGN ' + plan.callsign + ': ' + result.message);
+                }).fail(function (xhr, status) { unknown(status === 'timeout' ? 'Xóa quá thời gian.' : 'Lỗi kết nối HTTP ' + xhr.status + '.'); });
+            } catch (error) { unknown(error.message); }
+        }
+        function deleteFinishedAcceptedRows(buttons) {
+            if (finishedAcceptedDeleteBusy || (typeof finishedAcceptedInsertBusy !== 'undefined' && finishedAcceptedInsertBusy)) return false;
+            if (!$('#chkKhb').prop('checked')) { alert('Chỉ xóa bản ghi trong danh sách Hoàn thành đã duyệt.'); return false; }
+            var plans = [], seen = Object.create(null), base = window.reportApiBase || (typeof urlApi !== 'undefined' ? urlApi : '');
+            if (!base) { alert('Thiếu địa chỉ API.'); return false; }
+            try {
+                buttons.forEach(function (button) {
+                    var plan = finishedAcceptedDeletePlan(button);
+                    if (seen[plan.payload.P_ROW_ID]) throw new Error('Trùng ROWID trong danh sách chọn. Hãy tải lại.');
+                    seen[plan.payload.P_ROW_ID] = true; plans.push(plan);
+                });
+            } catch (error) { alert(error.message); return false; }
+            if (!plans.length) { alert('Chưa chọn bản ghi để xóa.'); return false; }
+            if (!confirm('Xóa vĩnh viễn ' + plans.length + ' bản ghi đã duyệt'
+                + (plans.length === 1 ? ' — ' + plans[0].callsign : '') + '? Chỉ xóa đúng ROWID đã chọn và ghi lịch sử thao tác.')) return false;
+            var op = { plans: plans, index: 0, deleted: 0, locks: [], base: base.replace(/\/?$/, '/'),
+                page: $('#tblSource').attr('data-pageIndex'), total: $('#tblSource').attr('data-total') };
+            finishedAcceptedDeleteBusy = true; finishedAcceptedDeleteOperation = op;
+            // Invalidate any earlier search/count response before mutating the displayed result.
+            finishedSearchSequence++;
+            $('#abcxyz :input,#tblSource :input,#chkKhb,#chkKhbDelete,#chkQndi,#chkQtve,#chkChot').each(function () {
+                op.locks.push({ element: this, disabled: this.disabled }); this.disabled = true;
+            });
+            op.pager = document.getElementById('divPaging');
+            if (op.pager) { op.pagerPointer = op.pager.style.pointerEvents; op.pager.style.pointerEvents = 'none'; }
+            $('#tblSource').attr('aria-busy', 'true');
+            sendFinishedAcceptedDelete(op);
+            return false;
+        }
+        function deleteFinishedAcceptedRow(button) { return deleteFinishedAcceptedRows([button]); }
+        function btnDeleteOnclick(target) {
+            // Fail closed for legacy numeric calls; FLIGHT_ID is not a unique record identity.
+            if (target && target.nodeType === 1) return deleteFinishedAcceptedRow(target);
+            alert('Hãy dùng icon xóa trên đúng dòng đã tải mới. Không xóa bằng FLIGHT_ID.');
+            return false;
+        }
+        // END accepted row delete.
 
 
 
@@ -2219,6 +2354,7 @@
         }
 
         function chkKhb_CheckedChanged() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             $('#tblSource').attr('data-pageIndex', 1);
@@ -2226,6 +2362,7 @@
             btnSearch_Full();
         }
         function chkKhbDelete_CheckedChanged() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             $('#tblSource').attr('data-pageIndex', 1);
@@ -2233,6 +2370,7 @@
             btnSearch_Full();
         }
         function chkQndi_CheckedChanged() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             $('#tblSource').attr('data-pageIndex', 1);
@@ -2240,6 +2378,7 @@
             btnSearch_Full();
         }
         function chkQtve_CheckedChanged() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             $('#tblSource').attr('data-pageIndex', 1);
@@ -2247,6 +2386,7 @@
             btnSearch_Full();
         }
         function chkChot_CheckedChanged() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             $('#tblSource').attr('data-pageIndex', 1);
@@ -2319,6 +2459,7 @@
         }
 
         function btnSearch_Full() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             //++finishedSearchSequence;
             var khb = $('#chkKhb').prop('checked');
             var khb_delete = $('#chkKhbDelete').prop('checked');
@@ -2333,6 +2474,7 @@
             if (khb_chot) { $('#btnExport80').attr('disabled', 'disabled');$('#btnUpdateList').attr('disabled', 'disabled'); $('#btnDeleteByChecked').attr('disabled', 'disabled'); $('#btnInsertList').attr('disabled', 'disabled'); $('#ddlSelect').attr('disabled', 'disabled'); $('#ddlType').attr('disabled', 'disabled'); $('#ddlTime').attr('disabled', 'disabled'); $('#btnExport').attr('disabled', 'disabled'); $('#btnMove').removeAttr('disabled'); LoadDataGrid_Finished_CHOT_SL(); }
         }
         function btnSearch() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             pageSize = parseInt(ddlPageSize.value);
             $("#totalsfinished").html("Tổng số : <b>0</b>");
             isSearch = true;
@@ -2341,6 +2483,7 @@
         }
 
         function btnClearValue_OnClick() {
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy) return false;
             $('#txtFLIGHTNBR').val('');
             $('#txtREGISTRATION').val('');
             $('#txtFROM_AIRP').val('');
@@ -2586,6 +2729,7 @@
     <script>
         window.onkeydown = function (e) {
             var charCode = (e.which) ? e.which : e.keyCode;
+            if (typeof finishedAcceptedDeleteBusy !== 'undefined' && finishedAcceptedDeleteBusy && (charCode === 118 || charCode === 46)) { e.preventDefault(); return false; }
             var c = $('#tblSource tr').length;
             if (rowId == 0 && charCode == 46) {
                 return;
@@ -2783,18 +2927,13 @@
             $('#tblSource tbody td input[type="checkbox"]').prop('checked', $('#chkAll').prop('checked'));
         }
         function btnDeleteByChecked_Onclick() {
-            $('#tblSource tbody td input[type="checkbox"]:checked').each(function (a, b) {
-                var idDelete = $(b).prop('id').split('_')[1];
-                var $request = $.ajax({
-                    async: false,
-                    method: "DELETE",
-                    url: urlApi + "api/FinishedFlights/Delete/" + idDelete,
-                }).always(function (data) {
-                    if (data.Code != -1) {
-                    }
-                });
-            })
-            btnSearch_OnClick();
+            var buttons = [], invalid = false;
+            $('#tblSource tbody input[type="checkbox"]:checked').each(function () {
+                var button = $(this).closest('tr').find('.finished-accepted-delete-button')[0];
+                if (!button) invalid = true; else buttons.push(button);
+            });
+            if (invalid) { alert('Có dòng chọn chưa có mã xóa. Tải lại danh sách; chưa gửi lệnh xóa.'); return false; }
+            return deleteFinishedAcceptedRows(buttons);
         }
        
 

@@ -68,6 +68,8 @@ function setup() {
         returnEmpty: value => value == null ? '' : value };
     vm.createContext(sandbox);
     vm.runInContext(code, sandbox, { timeout: 1000 });
+    const deleteRenderer = source.slice(source.indexOf('function renderFinishedAcceptedDeleteButton(record)'), source.indexOf('function readFinishedAcceptedDeleteResult(response)'));
+    vm.runInContext(deleteRenderer, sandbox, { timeout: 1000 });
     vm.runInContext("Date.prototype.format = function () { return '19-11-2026'; };", sandbox);
     const render = source.slice(source.indexOf('function Render2Table(data)'), source.indexOf('function RenderTable(data)'));
     vm.runInContext(render, sandbox, { timeout: 1000 });
@@ -155,7 +157,7 @@ for (const rows of [[], null, '[]']) {
     const html = s.Render2Table({ ListValue: [{ ...row, FLIGHT_ID: 501, RNUM: 1 }, { ...row, FLIGHT_ID: 502, RNUM: 2 }] });
     check((html.match(/class="finished-flight-history-button"/g) || []).length === 2, 'Icon present in normal and duplicate-highlight row branches');
     check(html.includes('data-flight-id="501"') && html.includes('data-flight-id="502"') && !html.includes('data-flight-id="999"'), 'History key is FLIGHT_ID, never FLIGHT_PK');
-    check((html.match(/fa-trash-o/g) || []).length === 2 && (html.match(/btnDeleteOnclick\(/g) || []).length === 2, 'Existing delete actions retained');
+    check((html.match(/fa-trash-o/g) || []).length === 2 && (html.match(/deleteFinishedAcceptedRow\(this\)/g) || []).length === 2, 'Physical-row delete actions remain adjacent to history');
     check((html.match(/finished-flight-actions/g) || []).length === 2 && (html.match(/<\/div><\/td>/g) || []).length === 2, 'Action groups closed and fit both icons');
     check(block[0].includes('min-width: 64px !important'), 'Action column reserves enough width');
 }
