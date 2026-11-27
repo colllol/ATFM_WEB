@@ -1,0 +1,61 @@
+ĐỒNG BỘ LOẠI TRỪ T_FLIGHTCANCEL CHO BẢNG HỦY (2026-11-27)
+
+File function hoàn chỉnh:
+20261127_DAY_WORKING_REMOVE_CANCELED_FLIGHTS_NEW_exclude_sync.sql
+
+Cơ sở: đúng bản REMOVE_CANCELED_FLIGHTS_NEW người dùng vừa gửi, đã có khối
+SYNC RESTORED FLIGHTS. Không dùng lại bản safe21/11 thiếu khối khôi phục này.
+Chỉ thêm một bước DELETE loại trừ, một biến đếm và một trường log; các phần còn lại
+được kiểm tra hash khớp bản người dùng gửi sau khi bỏ những bổ sung này.
+
+Thứ tự xử lý:
+1. Kiểm tra ngày, savepoint, khóa T_CANCELED_FLIGHTS SHARE ROW EXCLUSIVE NOWAIT.
+2. SYNC FLIGHTCANCEL EXCLUSIONS: xóa bản T_CANCELED_FLIGHTS trong ngày DATE_FLY
+   có ISACCEPTED=0 và đã có trong T_FLIGHTCANCEL theo đúng bốn điều kiện:
+       b.FLIGHTDATE = TO_CHAR(c.FLIGHTDATE, 'DD-Mon-YY')
+       b.CALLSIGN   = c.FLIGHTNBR
+       b.FROM_AIRP  = c.FROM_AIRP
+       b.TO_AIRP    = c.TO_AIRP
+   Giữ cách so sánh/case/định dạng giống NOT EXISTS hiện có, không tự chuẩn hóa khác.
+3. Giữ nguyên SYNC RESTORED FLIGHTS: xóa bản hủy chưa duyệt khi khớp duy nhất một
+   nguồn đổi khỏi CNL, rồi reset MOVEFINISH=0 để bước hoàn thành xử lý tiếp.
+4. Giữ nguyên chọn CNL/NOT EXISTS, chống trùng, insert25trường, xác minh và đánh dấu.
+5. T_LOG ghi thêm EXCLUDED_REMOVED=n, tách biệt RESTORED_REMOVED=n.
+
+Phạm vi/an toàn:
+- Chỉ xóa ISACCEPTED đúng0. Bản đã duyệt1, NULL hoặc giá trị khác0 không bị xóa.
+- Chỉ xóa trong khoảng TRUNC(DATE_FLY) đến trước ngày kế tiếp; không dọn ngày khác.
+- Không chỉ giới hạn LD: function cũ áp dụng cả các loại phép khác, vẫn giữ phạm vi đó.
+- Nhánh T_FLIGHTCANCEL KHÔNG cập nhật/reset MOVEFINISH và không xóa nguồn.
+  Nguồn vẫn CNL nhưng đã bị NOT EXISTS loại; không đưa chuyến đó sang Finished.
+- Khóa nghiệp vụ T_FLIGHTCANCEL không chứa FLIGHT_ID, nên không thêm điều kiện ID
+  khác với NOT EXISTS. Không đoán nguồn theo FLIGHT_ID hoặc chọn nguồn tùy ý.
+- Không cập nhật nội dung bản hủy còn CNL, không sửa bản đã duyệt, không thêm logic
+  đồng bộ FROM/TO/ngày/CallSign hay xử lý bản trùng ngoài bước loại trừ được yêu cầu.
+- Lỗi ở bất cứ bước sau nào (khóa nguồn, trùng, insert, reset, log...) rollback cả bước
+  xóa loại trừ; trả30 và ERR kèm STEP. Thành công trả0 nhưng function KHÔNG COMMIT.
+- make_finished_flights_news4day/caller tiếp tục quyết định COMMIT/ROLLBACK toàn lượt.
+- Không đụng T_FINISHED_FLIGHTS, cleanup62ngày, trigger, spec, API, JavaScript hoặc DLL.
+
+Triển khai:
+1. Sao lưu PACKAGE BODY ATFM.DAY_WORKING trên đúng DB chạy(db19) và đối chiếu bản thực tế.
+2. Thay TOÀN BỘ function REMOVE_CANCELED_FLIGHTS_NEW bằng nội dung file SQL mới.
+   File là một function trong package body, KHÔNG phải CREATE FUNCTION độc lập,
+   cũng KHÔNG được dùng làm toàn bộ CREATE OR REPLACE PACKAGE BODY.
+3. Compile trong cửa sổ bảo trì, kiểm tra PACKAGE BODY VALID và ALL_ERRORS không lỗi.
+   Không tự ngắt session/recycle IIS nếu compile gặp library cache lock.
+4. Không cần build DLL, không thay file ASPX hay MAKE_FINISHED.
+5. Chạy lại quy trình export cho ngày26/11/2026. Nếu dữ liệu như ảnh đã cung cấp và
+   không có thay đổi khác, PIC6153(17467680,VVCR->VVTS,ISACCEPTED0) sẽ được loại;
+   số bản LD165->164, nguồn giữ MOVEFINISH1; log EXCLUDED_REMOVED=1.
+6. Bản đã duyệt1 không tự xóa, nên không ép tổng đích luôn bằng tổng nguồn bằng mọi giá.
+
+Kiểm tra log sau khi caller đã COMMIT:
+SELECT NAME, SQLCODE, ERR
+FROM T_LOG
+WHERE NAME = 'CANCELED FLIGHTS NEW'
+  AND ERR LIKE '%FLIGHTDATE=26-11-2026%';
+
+Đã kiểm thử SQL fixture cô lập và anonymous local function compile-only trên DB đang
+cấu hình(orcl/pdborcl), KHÔNG gọi function thật hoặc compile/deploy package db19,
+KHÔNG xóa/cập nhật dữ liệu chuyến bay thực tế. Cần triển khai riêng mới có hiệu lực.
