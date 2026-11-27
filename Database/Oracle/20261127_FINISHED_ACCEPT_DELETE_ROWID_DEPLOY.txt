@@ -24,7 +24,8 @@ TRIỂN KHAI THEO THỨ TỰ — KHÔNG CẦN BUILD DLL
    Chạy SPEC trước BODY:
      Database/Oracle/20261127_FINISHED_ACCEPT_PKG_spec.sql
      Database/Oracle/20261127_FINISHED_ACCEPT_PKG_body.sql
-3. Kết nối bằng ATFM, chạy toàn bộ file:
+3. Chọn MỘT trong hai cách cập nhật GET_FINISHED_FLIGHTS.
+   Cách A — patch theo BODY hiện có: kết nối bằng ATFM, chạy toàn bộ file:
      Database/Oracle/20261127_FINISHED_STATUS_PKG_delete_token_patch.sql
    Script đọc BODY đang tồn tại và chỉ vá GET_FINISHED_FLIGHTS:
    - Inner SELECT thêm ROWIDTOCHAR(t.ROWID) AS DELETE_ROW_ID.
@@ -42,6 +43,28 @@ TRIỂN KHAI THEO THỨ TỰ — KHÔNG CẦN BUILD DLL
    DDL Oracle auto-commit, không rollback được thay đổi package. Nếu compile
    có lỗi, xem USER_ERRORS và khôi phục BODY đã backup. Chọn thời điểm bảo
    trì vì compile có thể chờ library cache; không tự kill session/restart IIS.
+   Cách B — thay riêng procedure bằng body đã tách:
+     Database/Oracle/20261127_FINISHED_STATUS_PKG_GET_FINISHED_FLIGHTS_body.sql
+   Mở BODY FINISHED_STATUS_PKG trên máy chủ, chỉ thay từ PROCEDURE
+   GET_FINISHED_FLIGHTS (...) đến END GET_FINISHED_FLIGHTS; bằng file này.
+   Giữ helper PARSE_DATE và các procedure khác (nhất là ACCEPT_FINISHED_FLIGHTS).
+   SPEC không đổi vì chữ ký/T_CURSOR được giữ nguyên. File là đoạn procedure,
+   không phải CREATE PROCEDURE độc lập và không phải toàn bộ PACKAGE BODY.
+   Compile/Save toàn BODY sau khi thay; không chạy file này riêng như script DDL.
+   Bản riêng dựa trên GET trong 20260728_T_FINISHED_FLIGHTS_isaccepted.sql,
+   giữ nguyên toàn bộ filter/validation/paging của bản đó. Nếu máy chủ đã có
+   tùy chỉnh khác, so sánh/merge trước, hoặc chọn Cách A để giữ source thật.
+   Body riêng hash32 cột và có manifest kiểm tra tên/kiểu/thứ tự cột theo
+   COLUMN_ID. Schema khác hoặc lỗi đọc metadata: vẫn trả danh sách nhưng
+   DELETE_ROW_VERSION=NULL (nút xóa bị disabled), không dùng token sai.
+   Không chỉ sửa c_delete_schema để ép vượt guard: expression hash phải
+   đồng thời khớp toàn bộ cột/thứ tự với helper của procedure xóa.
+   Có thể xem manifest thật bằng:
+     SELECT LISTAGG(COLUMN_NAME||':'||DATA_TYPE,'|') WITHIN GROUP (ORDER BY COLUMN_ID)
+     FROM USER_TAB_COLUMNS
+     WHERE TABLE_NAME='T_FINISHED_FLIGHTS' AND COLUMN_ID IS NOT NULL;
+   Nếu schema khác bản32 cột, dùng Cách A hoặc cập nhật lại body theo schema
+   thật; không tự bỏ qua cột. Không cần chạy cả A và B trong cùng đợt.
 4. Cả hai PACKAGE/BODY phải VALID. Kiểm tra dưới tài khoản ATFM:
 
    SELECT object_name,object_type,status FROM user_objects
@@ -121,10 +144,14 @@ KIỂM THỬ (KHÔNG XÓA DỮ LIỆU THẬT)
   node tests/test_finished_accepted_delete.js
   node tests/test_finished_accepted_delete_browser.js
   node tests/test_finished_accepted_delete_browser.js --mobile
+  python tests/test_finished_getter_body.py --oracle
 - Fixture SQLite kiểm tra DELETE/AUDIT/rollback/duplicate/stale.
 - Oracle chỉ compile procedure local, SELECT hash từ dữ liệu giả DUAL và
   dry-run script bằng bản đã vô hiệu hóa EXECUTE IMMEDIATE DDL; compile
   getter local nhưng không gọi. Không deploy package, không ghi audit thật.
+- Test body riêng: compile bản đầy đủ local, chạy bản copy thay nguồn chuyến
+  bay bằng 2 dòng DUAL giả (FLIGHT_ID trùng), kiểm tra token khớp helper xóa,
+  phân trang, filter, Export/pending bỏ token và schema mismatch fail closed.
 - Tài liệu Oracle:
   https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/STANDARD_HASH.html
   https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/ROWID-Pseudocolumn.html
