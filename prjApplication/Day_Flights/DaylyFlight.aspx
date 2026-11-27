@@ -2271,6 +2271,7 @@
         var advancedAppendPending = false;
         var isScrollRequestPending = false;
         var hasMoreScrollData = true;
+        var daylyTotalRows = 0;
         var timeRefresh = 20;
         var cd = timeRefresh;
         var sObj = JSON.parse('<%= _ObjSearch%>');
@@ -2397,6 +2398,24 @@
             sObj = _obj;
             return _obj;
         }
+        // Search and scroll callbacks both return rows followed by &&&&Total.
+        function parseDaylyGridResponse(result) {
+            var response = String(result || '');
+            var separator = response.lastIndexOf('&&&&');
+            var totalText = separator >= 0 ? $.trim(response.substring(separator + 4)) : '';
+            var total = /^\d+$/.test(totalText) ? parseInt(totalText, 10) : null;
+            var html = total !== null ? response.substring(0, separator) : response;
+            return {
+                rows: $($.parseHTML(html, document, false) || []).filter('tr'),
+                total: total
+            };
+        }
+
+        function canLoadMoreDaylyRows() {
+            return hasMoreScrollData
+                && $('#grdSource tbody > tr').length < daylyTotalRows;
+        }
+
         function DisplayResult(resulf, context) {
             if (context == 'btnExport_Onclick') {
                 var array = resulf.split('&&&&');
@@ -2442,16 +2461,16 @@
                 return;
             }
             if (context == 'btnSearch_Onclick') {
-                var array = resulf.split('&&&&');
-
-                //alert(array[1])
-
-                $("#totql").html("Total : <b>" + (array.length > 1 && array[1] ? array[1] : 0) + "</b>");
+                var searchResponse = parseDaylyGridResponse(resulf);
+                daylyTotalRows = searchResponse.total !== null
+                    ? searchResponse.total : searchResponse.rows.length;
+                $("#totql").html("Total : <b>" + daylyTotalRows + "</b>");
 
                 $('#grdSource tbody tr').remove();
-                $('#grdSource tbody').append(array[0]);
+                $('#grdSource tbody').append(searchResponse.rows);
                 isScrollRequestPending = false;
-                hasMoreScrollData = true;
+                hasMoreScrollData = searchResponse.rows.length > 0
+                    && $('#grdSource tbody > tr').length < daylyTotalRows;
                 scheduleDaylyStickyFreeze();
                 unPreLoadData();
 
@@ -2464,12 +2483,33 @@
                     notifyMe($('#divMessegeChange').html().replace(/<br>/gi, '\n'));
             }
             if (context == 'LoadGrdSourceScroll') {
-                var appendedRows = $.trim(resulf || '');
-                if (appendedRows) {
-                    $('#grdSource tr').last().after(appendedRows).fadeIn();
-                } else {
-                    hasMoreScrollData = false;
+                var scrollResponse = parseDaylyGridResponse(resulf);
+                var $currentRows = $('#grdSource tbody > tr');
+                var lastRowNumber = parseInt($currentRows.last().attr('data-RowNumber'), 10) || 0;
+                var existingIds = Object.create(null);
+                $currentRows.each(function () {
+                    var id = $(this).attr('data-id');
+                    if (id) existingIds[id] = true;
+                });
+                var $newRows = scrollResponse.rows.filter(function () {
+                    var $row = $(this);
+                    var rowNumber = parseInt($row.attr('data-RowNumber'), 10);
+                    var id = $row.attr('data-id');
+                    if (!isFinite(rowNumber) || rowNumber <= lastRowNumber
+                        || (id && existingIds[id])) return false;
+                    if (id) existingIds[id] = true;
+                    return true;
+                });
+                // An empty page is returned as &&&&0; retain the known total.
+                if (scrollResponse.total !== null && scrollResponse.total > 0) {
+                    daylyTotalRows = scrollResponse.total;
+                    $("#totql").html("Total : <b>" + daylyTotalRows + "</b>");
                 }
+                if ($newRows.length > 0) {
+                    $('#grdSource tbody').append($newRows);
+                }
+                hasMoreScrollData = $newRows.length > 0
+                    && $('#grdSource tbody > tr').length < daylyTotalRows;
                 isScrollRequestPending = false;
                 scheduleDaylyStickyFreeze();
                 unPreLoadData();
@@ -3803,7 +3843,7 @@
                 if (scrollElement.scrollHeight <= scrollElement.clientHeight
                     || distanceToBottom > 40
                     || isScrollRequestPending
-                    || !hasMoreScrollData) return;
+                    || !canLoadMoreDaylyRows()) return;
 
                 isScrollRequestPending = true;
                 isSroll = true;
