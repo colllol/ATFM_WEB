@@ -1,0 +1,70 @@
+MOVE GOINGON TU CANLENDARFLIGHTS - 27/11/2026
+
+1. Tao package moi, khong sua A_TEST_SEARCH / FLIGHT_DAYFLIGHT:
+   Chay 20261127_PKG_CanlendarFlights_spec.sql truoc,
+   sau do 20261127_PKG_CanlendarFlights_body.sql (schema ATFM).
+   Neu package da ton tai tren may chu, backup va merge; khong ghi de cac procedure rieng.
+
+   Kiem tra:
+   SELECT object_type, status FROM user_objects
+   WHERE object_name = 'PKG_CANLENDARFLIGHTS';
+
+   SELECT type, line, position, text FROM user_errors
+   WHERE name = 'PKG_CANLENDARFLIGHTS' ORDER BY type, sequence;
+
+2. Copy prjApplication/CalendarFlight/CanlendarFlights.aspx.
+   Khong copy .aspx.cs / designer / DLL. Khong can build lai.
+   Ctrl+F5. Icon mui ten nam canh icon trash o danh sach hien tai
+   (ca dong WAITDEL); khong them vao danh sach lich su KHB DELETE/F7 chua luu.
+   Khong doi hanh vi cua icon trash.
+
+3. API goi ghi mot lan (khong dung ExcuteTable de ghi du lieu):
+   PUT api/ApiExtension/ExcutePostReturnInt?packageName=PKG_CanlendarFlights&storeName=moveGoingOn
+   Content-Type: application/json; charset=utf-8
+   Body vi du: {"P_FLIGHT_ID":"17488079"}
+   P_FLIGHT_ID la T_DAY_FLIGHTS.FLIGHT_ID, khong phai GoingOn.ID.
+   Function JavaScript: moveGoingOn(flightID).
+
+4. Quy tac xu ly:
+   - Doc duy nhat mot dong T_DAY_FLIGHTS theo FLIGHT_ID, khoa NOWAIT.
+     Neu co nhieu dong cung FLIGHT_ID (ke ca khac ngay) thi tra -5, khong tu chon.
+   - Insert dung 42 cot nhu mapping nguoi dung; khong doi ngay/gio/LASTUSER.
+     Nguon duoc chon bang ROWID da khoa, khong hardcode ngay/callsign.
+   - Khong UPDATE/DELETE nguon, khong doi ISACCESS hay WAITDEL.
+   - Neu GoingOn da co cung FLIGHT_ID trong cung ngay lich: tra2, khong insert/ghi de,
+     ke ca CallSign/route/gio cua ban GoingOn da thay doi.
+     Cung FLIGHT_ID o ngay KHAC (vi du C/SO) khong chan insert ngay nguon.
+   - ID dich khong copy: trigger/default cua database tu sinh.
+     Truoc khi dung, can kiem tra trigger T_DAY_FLIGHTS_GOINGON_TRG dang ENABLED
+     va sequence khong bi lech; procedure khong tu dong sua sequence/trigger.
+     Cac cot ngoai mapping (MOVEFINISH, ISMESSAGEBIND, ...) dung default database;
+     khong tu suy ra LETTER_TYPE/EOBT tu FPL.
+   - COMMIT mot lan khi insert duoc dung1 dong; loi rollback phan thao tac nay.
+     Loi Oracle duoc ghi qua PROCESS_PKG.ADD_ERROR_LOG neu co the.
+   - Khoa dong nguon chong hai request cung procedure; cac job/luong khac khong
+     dung khoa nay van can quy tac chong trung rieng. Khong tao unique FLIGHT_ID
+     tren GoingOn vi mot FLIGHT_ID co the co nhieu ngay.
+
+5. Ket qua o ListValue (Code00 chi la API thuc thi xong, khong du de bao thanh cong):
+   1: da insert va commit.
+   2: da co trong GoingOn cung ngay, khong ghi.
+   0: khong tim thay nguon.
+  -2: ID hoac ngay nguon khong hop le.
+  -3: that bai, da rollback; kiem tra T_LOG/PROCESS_PKG.
+  -4: dong nguon dang bi khoa; co the thu lai sau.
+  -5: nguon co nhieu dong cung FLIGHT_ID; can kiem tra truoc.
+
+   JS khoa bam lap, chan dong chua UPDATE, danh dau da thanh cong/da ton tai.
+   Khong reload/xoa dong nguon, nen khong mat cac chinh sua khac tren bang.
+   HTTP timeout/API-99/ket qua la: khoa lai icon do, yeu cau kiem tra GoingOn;
+   khong tu gui lai. Tai lai trang chi sau khi da kiem tra.
+
+6. Kiem tra nguon truoc khi thu, khong tu dong insert khi mo trang:
+   SELECT FLIGHT_ID, FLIGHTDATE, FLIGHTNBR, FROM_AIRP, TO_AIRP
+   FROM T_DAY_FLIGHTS WHERE FLIGHT_ID = 17488079;
+
+   SELECT ID, FLIGHT_ID, FLIGHTDATE, FLIGHTNBR, FROM_AIRP, TO_AIRP
+   FROM T_DAY_FLIGHTS_GOINGON WHERE FLIGHT_ID = 17488079
+   ORDER BY FLIGHTDATE, ID;
+
+Script va giao dien moi chua duoc trien khai tren may chu.

@@ -68,6 +68,28 @@ Register Assembly="prjComponents" Namespace="prjComponents" TagPrefix="cc1" %>
       padding-bottom: 0px;
       padding-top: 0px;
     }
+    /* BEGIN Calendar Move GoingOn button */
+    #tblSource .calendar-goingon-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      margin-left: 6px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: transparent;
+      color: #337ab7;
+      font-size: 13px;
+      line-height: 20px;
+      vertical-align: middle;
+    }
+    #tblSource .calendar-goingon-button:hover,
+    #tblSource .calendar-goingon-button:focus { border-color: #9bc5e5; background: #edf6ff; }
+    #tblSource .calendar-goingon-button:disabled { opacity: .5; cursor: not-allowed; }
+    #tblSource .calendar-goingon-done { color: #25845a; }
+    /* END Calendar Move GoingOn button */
   </style>
   <style>
     .preloader {
@@ -995,6 +1017,103 @@ Register Assembly="prjComponents" Namespace="prjComponents" TagPrefix="cc1" %>
               if (parts.length !== 3) return;
               $('#txtFromDate').val(parts[2] + '-' + parts[1] + '-' + parts[0]).trigger('change');
           }
+          // BEGIN Calendar Move GoingOn: one mutation request per click, no automatic retry.
+          var calendarMoveGoingOnBusy = false;
+          var calendarGoingOnDone = Object.create(null);
+          var calendarGoingOnUnknown = Object.create(null);
+
+          function calendarGoingOnId(value) {
+              if (typeof value === 'number' && (!isFinite(value) || value > 9007199254740991)) return '';
+              var id = $.trim(String(value == null ? '' : value));
+              return /^[1-9]\d{0,37}$/.test(id) ? id : '';
+          }
+
+          function renderCalendarGoingOnButton(flightID) {
+              var id = calendarGoingOnId(flightID);
+              if (!id) return '';
+              var disabled = calendarMoveGoingOnBusy || calendarGoingOnDone[id] || calendarGoingOnUnknown[id];
+              var title = calendarGoingOnUnknown[id] ? 'Chưa xác định kết quả; kiểm tra GoingOn trước khi thử lại'
+                  : calendarGoingOnDone[id] ? 'Đã có trong GoingOn' : 'Move to GoingOn';
+              return '<button type="button" class="calendar-goingon-button'
+                  + (calendarGoingOnDone[id] ? ' calendar-goingon-done' : '')
+                  + '" data-goingon-flight-id="' + id + '" title="' + title + '" aria-label="' + title
+                  + '" aria-disabled="' + (disabled ? 'true' : 'false') + '"'
+                  + (disabled ? ' disabled' : '') + ' onclick="return moveGoingOn(\'' + id + '\');">'
+                  + '<i class="ace-icon fa fa-arrow-right" aria-hidden="true"></i></button>';
+          }
+
+          function updateCalendarGoingOnButtons() {
+              $('#tblSource .calendar-goingon-button').each(function () {
+                  var $button = $(this);
+                  var id = $button.attr('data-goingon-flight-id');
+                  var disabled = !!(calendarMoveGoingOnBusy || calendarGoingOnDone[id] || calendarGoingOnUnknown[id]);
+                  var title = calendarGoingOnUnknown[id] ? 'Chưa xác định kết quả; kiểm tra GoingOn trước khi thử lại'
+                      : calendarGoingOnDone[id] ? 'Đã có trong GoingOn' : 'Move to GoingOn';
+                  $button.prop('disabled', disabled).attr('aria-disabled', disabled ? 'true' : 'false')
+                      .attr('title', title).attr('aria-label', title)
+                      .toggleClass('calendar-goingon-done', !!calendarGoingOnDone[id]);
+              });
+          }
+
+          function moveGoingOn(flightID) {
+              if (calendarMoveGoingOnBusy) return false;
+              var id = calendarGoingOnId(flightID);
+              if (!id) { alert('FLIGHT_ID không hợp lệ.'); return false; }
+              if (calendarGoingOnUnknown[id]) {
+                  alert('Chưa xác định kết quả lần đẩy trước. Kiểm tra T_DAY_FLIGHTS_GOINGON trước khi tải lại trang và thử lại.');
+                  return false;
+              }
+              if (calendarGoingOnDone[id]) { alert('Chuyến bay đã có trong GoingOn; không đẩy lại.'); return false; }
+              var dirty = false;
+              $('#tblSource tbody > tr').filter(function () { return this.id === id; }).each(function () {
+                  if ($(this).attr('data-isUpdate') === 'true') dirty = true;
+                  $(this).find('input[data-control="_updateAll"][data-oldValue]').each(function () {
+                      if (String($(this).val() || '') !== String($(this).attr('data-oldValue') || '')) dirty = true;
+                  });
+              });
+              if (dirty) { alert('Dòng đang có thay đổi chưa lưu. Hãy UPDATE trước khi đẩy sang GoingOn.'); return false; }
+              if (!confirm('Đẩy chuyến FLIGHT_ID=' + id + ' sang GoingOn? Dùng dữ liệu đã lưu, giữ nguyên ngày bay và không xóa nguồn.')) return false;
+              calendarMoveGoingOnBusy = true;
+              updateCalendarGoingOnButtons();
+              $.ajax({
+                  method: 'PUT',
+                  url: urlApi.replace(/\/?$/, '/') + 'api/ApiExtension/ExcutePostReturnInt?packageName=PKG_CanlendarFlights&storeName=moveGoingOn',
+                  contentType: 'application/json; charset=utf-8', dataType: 'json', timeout: 60000,
+                  data: JSON.stringify({ P_FLIGHT_ID: id })
+              }).done(function (data) {
+                  var validCode = data && (String(data.Code) === '00' || String(data.Code) === '0');
+                  var value = data && data.ListValue;
+                  var result = typeof value === 'number' || typeof value === 'string' ? String(value) : '';
+                  if (validCode && (result === '1' || result === '2')) {
+                      calendarGoingOnDone[id] = true;
+                      alert(result === '1' ? 'Đã đẩy chuyến bay sang GoingOn.'
+                          : 'Chuyến bay đã có trong GoingOn cùng ngày; không tạo thêm, không ghi đè.');
+                  } else if (validCode && ['0', '-2', '-3', '-4', '-5'].indexOf(result) >= 0) {
+                      var messages = {
+                          '0': 'Không tìm thấy FLIGHT_ID trong T_DAY_FLIGHTS; chưa thêm chuyến bay.',
+                          '-2': 'FLIGHT_ID hoặc ngày bay không hợp lệ; chưa thêm chuyến bay.',
+                          '-3': 'Đẩy GoingOn thất bại và đã rollback. Kiểm tra log PKG_CanlendarFlights.moveGoingOn.',
+                          '-4': 'Chuyến bay đang được xử lý ở phiên khác. Hãy đợi rồi thử lại.',
+                          '-5': 'T_DAY_FLIGHTS có nhiều dòng cùng FLIGHT_ID. Cần kiểm tra nguồn trước; chưa thêm chuyến bay.'
+                      };
+                      alert(messages[result]);
+                  } else {
+                      calendarGoingOnUnknown[id] = true;
+                      console.error('[PKG_CanlendarFlights.moveGoingOn]', data);
+                      alert('Chưa xác định kết quả. Kiểm tra GoingOn trước khi tải lại trang và thử lại; không tự gửi lại.');
+                  }
+              }).fail(function (xhr) {
+                  calendarGoingOnUnknown[id] = true;
+                  console.error('[PKG_CanlendarFlights.moveGoingOn] HTTP error', xhr.status);
+                  alert('Mất phản hồi khi đẩy GoingOn. Kiểm tra dữ liệu trước khi tải lại trang và thử lại; không tự gửi lại.');
+              }).always(function () {
+                  calendarMoveGoingOnBusy = false;
+                  updateCalendarGoingOnButtons();
+              });
+              return false;
+          }
+          // END Calendar Move GoingOn.
+
           function Render2Table(data) {
               var kq = '';
               var idx = parseInt($('#tblSource').attr('data-pageindex'));
@@ -1029,6 +1148,8 @@ Register Assembly="prjComponents" Namespace="prjComponents" TagPrefix="cc1" %>
                       + "<td style=\"white-space: nowrap;\">"
                                   + "<div class=\"action-buttons\">"
                                   + "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteRemark_Onclick(this," + b.FLIGHT_ID + ");\"></i>"
+                                  + renderCalendarGoingOnButton(b.FLIGHT_ID)
+                                  + "</div>"
                                   + "</td>"
                       + "</tr>"
                   }
@@ -1059,6 +1180,8 @@ Register Assembly="prjComponents" Namespace="prjComponents" TagPrefix="cc1" %>
                           + "<td style=\"white-space: nowrap;\">"
                                       + "<div class=\"action-buttons\">"
                                       + "<i id=\"btnDeleteRemark" + b.FLIGHT_ID + "\" class=\"ace-icon fa fa-trash-o bigger-130\" onclick=\"btnDeleteRemark_Onclick(this," + b.FLIGHT_ID + ");\"></i>"
+                                      + renderCalendarGoingOnButton(b.FLIGHT_ID)
+                                      + "</div>"
                                       + "</td>"
                           + "</tr>"
                   }
