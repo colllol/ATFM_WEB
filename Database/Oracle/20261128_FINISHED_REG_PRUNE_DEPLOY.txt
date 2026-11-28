@@ -1,0 +1,121 @@
+FINISHED: BẮT BUỘC REG VÀ DỌN BẢN CHƯA DUYỆT (28-11-2026)
+
+1. Phạm vi thay đổi
+Thay toàn bộ FUNCTION REMOVE_FINISHED_FLIGHS_DEL_NEW cùng tên trong PACKAGE BODY
+ATFM.DAY_WORKING bằng file:
+20261128_DAY_WORKING_REMOVE_FINISHED_FLIGHS_DEL_NEW_reg_prune.sql
+Đây là đoạn function đặt trong package body, KHÔNG chạy CREATE FUNCTION độc lập
+và KHÔNG thay toàn bộ package bằng nội dung một function. SPEC không đổi.
+Giữ nguyên REMOVE_CANCELED_FLIGHTS_NEW, FLIGHTS_SUMMARIZE_NEW,
+MAKE_FINISHED.make_finished_flights_news4day, JavaScript/API và DLL.
+Không cần build ứng dụng. Bản SQL 27/11 giữ làm lịch sử, không chạy đồng thời.
+
+2. Quy tắc mới (theo lựa chọn 2 của người dùng)
+- Nguồn phải có TRIM(REGISTRATION) IS NOT NULL mới INSERT hoặc đồng bộ Finished.
+  NULL, chuỗi rỗng và toàn dấu cách bị loại; không sửa/upper REG lưu trong nguồn.
+  Dấu '-', '------' không tự coi là REG rỗng trong lần thay đổi này.
+- Chỉ DELETE bản đích có đúng ISACCEPTED = 0, thuộc ngày DATE_FLY, FLIGHT_ID khác NULL,
+  khi KHÔNG CÒN nguồn khớp đủ khóa có REG và không CNL:
+    + MISSING_SOURCE: không có nguồn khớp đủ khóa.
+    + EMPTY_REG: có nguồn, nhưng tất cả nguồn khớp đều thiếu REG.
+    + SOURCE_CNL: có REG nhưng không có nguồn vừa có REG vừa không CNL.
+- CNL giữ đúng định nghĩa đang dùng ở Finished: LETTER_TYPE sau TRIM/UPPER là CNL,
+  HOẶC REMARK chứa CNL (không phân biệt hoa thường).
+- Nếu trùng nguồn cùng khóa có cả dòng tốt và dòng CNL/thiếu REG, không xóa chỉ vì
+  một dòng xấu; còn ít nhất một nguồn có REG, không CNL thì giữ bản Finished.
+- ISACCEPTED = 1, NULL hoặc giá trị khác 0: KHÔNG DELETE, KHÔNG UPDATE.
+  Không dùng NVL(ISACCEPTED,0). Không cố ép số tổng khớp bằng cách sửa bản đã duyệt.
+- Phạm vi mọi PERMTYPE như hàm cũ, không tự giới hạn LD.
+- Khóa ghép: FLIGHT_ID + cùng ngày FLIGHTDATE + UPPER/TRIM(CALLSIGN/FLIGHTNBR,
+  FROM_AIRP, TO_AIRP). Không xóa theo FLIGHT_ID đơn lẻ.
+- Nếu thiếu khóa đầy đủ nhưng cùng FLIGHT_ID vẫn có nguồn trong ngày ở khóa khác:
+  trả lỗi 10, ERR có ORA-20070, rollback cả lượt. Cần đối chiếu ID nguồn, không chọn
+  MIN/MAX/ROWNUM và không tự ghép chéo. Không sửa CALLSIGN/ngày/FROM/TO trong đợt này.
+- Bản đích FLIGHT_ID NULL không đủ căn cứ định danh: giữ lại để xử lý riêng.
+- Không mở rộng DELETE sang trường hợp chỉ thiếu ATD/ATA, ISMESSAGEBIND khác,
+  MOVEFINISH khác hoặc có trong T_FLIGHTCANCEL nếu vẫn có nguồn có REG/không CNL.
+  Các điều kiện này vẫn lọc INSERT/UPDATE như cũ, không được dùng để kết luận mất nguồn.
+
+3. MOVEFINISH và đồng bộ
+Giữ quy tắc 0 -> 1 sau khi xác minh bản đích. Không reset nguồn hàng loạt.
+Nguồn đã 1 chỉ đồng bộ nếu có đích chưa duyệt khớp khóa, không INSERT lại khi mất đích.
+Do đó: nếu bản chưa duyệt bị dọn vì REG rỗng, sau này bổ sung REG mà nguồn vẫn là 1,
+hàm KHÔNG tự tạo lại đích. Cần quy trình đối soát/reset đúng ID riêng sau khi kiểm tra
+các bản đã duyệt; KHÔNG chạy UPDATE toàn bộ MOVEFINISH=0.
+CNL -> ARR tiếp tục do luồng restore ở REMOVE_CANCELED_FLIGHTS_NEW xử lý như hiện tại.
+Nếu cần tự khôi phục trường hợp bổ sung REG/đổi khóa, cần liên kết nguồn bất biến
+(chẳng hạn SOURCE_GOINGON_ID); chưa bổ sung cột/liên kết này trong lần sửa này.
+
+Giữ nguyên 22 trường đồng bộ/mapping hiện tại, quy tắc đủ giờ hoàn thành,
+loại T_FLIGHTCANCEL, ISMESSAGEBIND, và bản chưa duyệt lấy nguồn làm chuẩn.
+Không thay VIA/FPL_VIA hay hai trường craft sang nguồn mới.
+Số Finished không buộc bằng tất cả GoingOn: loại REG trống/CNL/chưa đủ giờ và giữ
+các bản đã duyệt có chỉnh sửa là các chênh lệch hợp lệ cần phân loại.
+
+4. An toàn, log và 62 ngày
+- Giữ LOCK TABLE Finished SHARE ROW EXCLUSIVE NOWAIT; source đủ điều kiện FOR UPDATE.
+  Trước xóa khóa NOWAIT các dòng nguồn cùng FLIGHT_ID trong ngày, kể cả CNL/REG rỗng;
+  đang có người sửa thì lỗi/rollback thay vì chờ treo. WHERE DELETE kiểm tra lại
+  ROWID, ngày, FLIGHT_ID, ISACCEPTED=0 và NOT EXISTS nguồn tốt.
+- Giữ kiểm tra trùng nguồn/đích, xác minh ROWID, DECODE chống UPDATE không đổi.
+- Mỗi dòng xóa ghi T_ACTIONHISTORY: FINISHED_PENDING_PRUNE, ROWID, khóa, REG cũ,
+  lý do. Actor lấy CLIENT_IDENTIFIER hoặc SESSION_USER, không giả mạo LASTUSER cũ;
+  USERID=0/MENU_ID=0 vì chữ ký hàm không có người dùng ứng dụng.
+  Đây là log định danh, KHÔNG phải bản backup toàn bộ dữ liệu.
+- Thêm T_LOG NAME='FINISHED FLIGHTS NEW': SELECTED/INSERTED/UPDATED/MARKED,
+  REMOVED_MISSING/REMOVED_NO_REG/REMOVED_CNL/PRUNE_SKIPPED_OLD và TIME.
+  Nếu ghi audit/log thất bại, toàn bộ bước chính rollback và trả10.
+- Nguồn cũ có thể đã bị xóa định kỳ: KHÔNG chạy prune Finished cho DATE_FLY <=
+  mốc UTC hiện tại trừ62 ngày. Log PRUNE_SKIPPED_OLD=1. Không tự xóa thống kê lịch sử.
+- GIỮ NGUYÊN câu DELETE nguồn FLIGHTDATE <= cutoff62ngày, không tách job,
+  không thêm điều kiện MOVEFINISH. Cleanup lỗi trả2; bước chính lỗi trả10.
+- Function KHÔNG COMMIT. Wrapper hiện tại kiểm tra mã rồi COMMIT/ROLLBACK toàn lượt.
+  Gọi function từ SELECT không phù hợp vì hàm có DML.
+- NOWAIT không khóa khoảng trống: nguồn mới chèn đồng thời có thể chưa nằm trong
+  ảnh chụp đối soát. Chạy đợt chốt trong thời gian ít cập nhật; không gọi nhiều lượt
+  song song và đối soát lại sau khi nguồn ổn định.
+- Cursor phân loại gộp nguồn một lần theo ngày, không COUNT toàn bảng mỗi chuyến.
+  Vẫn nên kiểm tra execution plan/index hiện có trên FLIGHT_ID, FLIGHTDATE trước đợt
+  lớn; không tự tạo index/khóa toàn bảng GoingOn trong lần sửa này.
+
+5. Trình tự triển khai
+a) Backup package body DAY_WORKING đang chạy; không dùng bản cũ của repo ghi đè
+   các function khác trên server. Backup/export toàn bộ bản Finished ISACCEPTED=0
+   trong ngày cần chốt trước khi áp dụng. Nếu dùng CTAS, chạy TRƯỚC giao dịch xử lý:
+   CREATE TABLE ATFM.BAK_FINISHED_20261127 AS
+   SELECT * FROM ATFM.T_FINISHED_FLIGHTS
+   WHERE FLIGHTDATE >= DATE '2026-11-27'
+     AND FLIGHTDATE < DATE '2026-11-28' AND ISACCEPTED = 0;
+   CTAS tự COMMIT, tên bảng phải chưa tồn tại; không đặt DDL này vào function.
+b) Chạy file 20261128_FINISHED_REG_PRUNE_PREVIEW.sql, bind P_DATE='27-11-2026'.
+   Chỉ SELECT, không có DELETE. Kiểm tra cả lý do và ACTION_REVIEW.
+   Có BLOCK_KEY_CHANGED_RECONCILE_FIRST: giải quyết trước, không chạy đẩy lại.
+c) Thay đúng function trong BODY hiện tại và compile ngoài giờ cao điểm.
+   Nếu library cache pin/lock, dừng và kiểm tra phiên giữ khóa, không kill bừa phiên IIS.
+   SELECT line, position, text FROM user_errors
+   WHERE name='DAY_WORKING' AND type='PACKAGE BODY' ORDER BY sequence;
+d) Kiểm thử trên DB test/sao chép dữ liệu trước. Có thể gọi block dưới bằng công cụ SQL
+   để kiểm tra rồi ROLLBACK; không gọi wrapper vì wrapper có COMMIT:
+   DECLARE v_code NUMBER; v_err VARCHAR2(4000);
+   BEGIN
+       v_code := DAY_WORKING.REMOVE_FINISHED_FLIGHS_DEL_NEW(DATE '2026-11-27', v_err);
+       DBMS_OUTPUT.PUT_LINE('CODE=' || v_code || '; ERR=' || v_err);
+       ROLLBACK;
+   EXCEPTION WHEN OTHERS THEN ROLLBACK; RAISE;
+   END;
+   /
+   Xác nhận các trigger không AUTONOMOUS COMMIT và hiểu cleanup62ngày vẫn chạy
+   trong block này nhưng sẽ được ROLLBACK cùng giao dịch.
+e) Sau khi xác nhận, chạy wrapper hiện tại qua giao diện. Kiểm tra response p_out,
+   T_LOG theo TIME trong ERR và audit, chạy lại preview/đối soát. Chạy lại không đổi
+   nguồn phải INSERTED=0/UPDATED=0/các REMOVED=0, không tăng bản đã duyệt.
+   File Excel vẫn một file như cũ, không đổi chức năng export.
+
+6. Giới hạn kiểm thử ở máy phát triển
+Bộ test fixture thực thi SQL SELECT/DELETE/INSERT/UPDATE rút trực tiếp từ file mới,
+không gọi dữ liệu thật. Schema Oracle đang cấu hình cục bộ thiếu cột ISACCEPTED trên
+T_FINISHED_FLIGHTS nên không thể dùng nó để chứng nhận compile toàn hàm cho db19.
+Chưa triển khai package hoặc xóa/cập nhật dữ liệu thật trên máy chủ.
+Đã qua125 kiểm tra mới +117 sync cũ +84 safe Finished +67 canceled +52 exclude/restore
+(445 kiểm tra), gồm rollback audit/ghi dữ liệu/flag, ba lý do xóa, giữ bản đã duyệt,
+trùng khóa, preview, no-op và ngưỡng62ngày. Đây không thay thế kiểm thử native ở db19.
