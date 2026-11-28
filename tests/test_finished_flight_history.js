@@ -25,6 +25,7 @@ assert.equal(crypto.createHash('sha256').update(cs).digest('hex'),
 let checks = beforeHash ? 3 : 2;
 function check(value, label) { assert.ok(value, label); checks++; }
 if (isReview) {
+    check(/#btnDeleteByChecked,[\s\S]*?#tblSource a\[title="Delete"\] \{ display: none !important; \}/.test(block[0]), 'Review Delete controls stay CSS-hidden, History remains separate');
     const accepted = fs.readFileSync(path.join(root, 'prjApplication/FinishFlights/ListFinishedFlightAccepts.aspx'), 'utf8');
     const acceptedBlock = accepted.match(/<!-- BEGIN finished flight history -->[\s\S]*?<!-- END finished flight history -->/)[0];
     check(code === acceptedBlock.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/\r\n/g, '\n'), 'Review page uses identical read-only history JavaScript');
@@ -171,7 +172,7 @@ for (const rows of [[], null, '[]']) {
         const expectedDeletes = (renderer.match(/^[ \t]*\+ "<i[^\n]*btnDeleteOnclick\(/gm) || []).length;
         check([1, 2].includes(expectedDeletes) && (html.match(/fa-trash-o/g) || []).length === expectedDeletes
             && html.includes('btnDeleteOnclick(501)') && html.includes('btnDeleteOnclick(502)') === (expectedDeletes === 2),
-            'History preserves each page version\'s existing visible/commented Delete branches');
+            'Existing Delete markup is preserved; review CSS hides these controls');
     } else {
         check((html.match(/fa-trash-o/g) || []).length === 2 && (html.match(/deleteFinishedAcceptedRow\(this\)/g) || []).length === 2, 'Physical-row delete actions remain adjacent to history');
     }

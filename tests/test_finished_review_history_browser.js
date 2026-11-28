@@ -13,7 +13,7 @@ assert([1,2].includes(expectedDeletes),'existing page has one or both Delete bra
 const mobile=process.argv.includes('--mobile'),profile=path.join(os.tmpdir(),'atfm-review-history-'+Date.now());
 let result,finish;const done=new Promise(resolve=>{finish=resolve;});
 const html=String.raw`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/bootstrap.css"><style>${styles}body{font:13px Arial;margin:16px}#main-table-wrap{overflow:auto;max-width:100%}#tblSource{min-width:1100px!important}.fa-history:before{content:'↶'}.fa-trash-o:before{content:'▣'}</style>
-<h3>Finished — lịch sử thay đổi</h3><input type="checkbox" id="chkKhbDelete"><select id="ddlPageSize"><option>100</option></select><div id="exportPopupBackdrop" class="export-popup-backdrop"></div>
+<h3>Finished — lịch sử thay đổi</h3><button id="btnDeleteByChecked">DELETE</button><input type="checkbox" id="chkKhbDelete"><select id="ddlPageSize"><option>100</option></select><div id="exportPopupBackdrop" class="export-popup-backdrop"></div>
 <div id="main-table-wrap"><table id="tblSource" data-pageindex="1"><tbody></tbody></table></div>${markup}
 <script src="/jquery.js"></script><script>
 var urlApi='/fake-read-api/',pageSize=100,ddlPageSize=document.getElementById('ddlPageSize'),requests=[],deletes=[],errors=[];
@@ -29,10 +29,12 @@ function history(id,text){return {FLIGHT_ID:id,OLD_FLIGHT_ID:id,ACTION_TYPE:'UPD
 (async()=>{let checks=0;const ok=(v,m)=>{if(!v)throw Error(m);checks++;};const buttons=()=>Array.from(document.querySelectorAll('.finished-flight-history-button'));
 try{
 draw();ok(buttons().length===2,'history icon on normal and duplicate-highlight branches');
-ok(document.querySelectorAll('#tblSource .fa-trash-o').length===${expectedDeletes},'existing visible/commented Delete branches preserved');
-ok(buttons()[0].previousElementSibling.classList.contains('fa-trash-o')&&!!buttons()[1].previousElementSibling===(${expectedDeletes}===2),'history beside existing delete without enabling hidden delete');
+ok(document.querySelectorAll('#tblSource .fa-trash-o').length===${expectedDeletes}&&Array.from(document.querySelectorAll('#tblSource .fa-trash-o')).every(b=>getComputedStyle(b).display==='none'),'all persisted-row Delete icons hidden');
+ok(buttons().every(b=>getComputedStyle(b).display!=='none'),'History icons remain visible');
+$('#btnDeleteByChecked').show();ok(getComputedStyle(document.getElementById('btnDeleteByChecked')).display==='none','bulk Delete cannot reappear after a normal show call');
+const temp=document.createElement('a');temp.title='Delete';temp.innerHTML='<i id="btnDelete_99" class="fa-trash-o"></i>';buttons()[0].parentNode.appendChild(temp);ok(getComputedStyle(temp).display==='none'&&getComputedStyle(temp.firstChild).display==='none','F7 temporary-row Delete hidden too');temp.remove();
 ok(buttons().every(b=>b.type==='button'&&b.getAttribute('aria-label').includes('lịch sử')),'accessible non-submit buttons');
-document.querySelector('#tblSource .fa-trash-o').click();ok(deletes.join(',')==='501'&&requests.length===0,'existing delete handler unchanged');
+ok(deletes.length===0&&requests.length===0,'hidden Delete sends no request');
 const opener=buttons()[0],input=document.querySelector('[id^=txtREMARK]');input.value='UNSAVED';$('#tblSource tbody tr').first().attr('data-isUpdate','true');opener.click();
 ok($('#finishedFlightHistoryBackdrop').hasClass('is-open')&&$('#finishedFlightHistoryBackdrop').attr('aria-hidden')==='false','history opens');
 ok(document.activeElement.id==='finishedFlightHistoryClose','focus moves to close button');
@@ -57,7 +59,7 @@ buttons()[0].click();requests.at(-1).resolve({Code:'00',ListValue:[]});ok($('#fi
 draw([record(501,'FIRST'),record(501,'SECOND')]);buttons()[1].click();ok($('#finishedFlightHistoryTitle').text().includes('SECOND')&&JSON.parse(requests.at(-1).options.data).P_FLIGHT_ID==='501','duplicate DOM IDs use actual clicked row for title, history keyed by FLIGHT_ID');
 requests.at(-1).resolve({Code:'00',ListValue:[history('501')]});closeFinishedFlightHistory();ok($('#exportPopupBackdrop').attr('class')==='export-popup-backdrop','history close does not alter export popup');
 buttons()[0].click();buttons()[0].remove();closeFinishedFlightHistory();ok(!$('#finishedFlightHistoryBackdrop').hasClass('is-open'),'closing safely handles removed opener');
-ok(requests.every(r=>r.options.url.includes('storeName=ListHistoryFinishedFlight'))&&deletes.length===1,'viewing history sends no mutation requests');ok(document.documentElement.scrollWidth<=innerWidth+2,'page itself does not overflow');ok(errors.length===0,'no runtime errors');
+ok(requests.every(r=>r.options.url.includes('storeName=ListHistoryFinishedFlight'))&&deletes.length===0,'viewing history sends no mutation requests');ok(document.documentElement.scrollWidth<=innerWidth+2,'page itself does not overflow');ok(errors.length===0,'no runtime errors');
 await fetch('/results',{method:'POST',body:JSON.stringify({checks,errors})});
 }catch(e){await fetch('/results',{method:'POST',body:JSON.stringify({checks,errors:errors.concat(String(e.stack||e))})});}})();</script>`;
 const server=http.createServer((req,res)=>{if(req.url==='/jquery.js'){res.setHeader('Content-Type','application/javascript');res.end(fs.readFileSync(path.join(root,'prjApplication/Style/assets/js/jquery-2.1.4.min.js')));return;}if(req.url==='/bootstrap.css'){res.setHeader('Content-Type','text/css');res.end(fs.readFileSync(path.join(root,'prjApplication/Style/assets/css/bootstrap.min.css')));return;}if(req.url==='/results'){let b='';req.on('data',c=>{b+=c;});req.on('end',()=>{result=JSON.parse(b);res.end('OK');finish();});return;}if(req.url.startsWith('/fake-read-api/'))throw Error('Unexpected real API request');res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);});

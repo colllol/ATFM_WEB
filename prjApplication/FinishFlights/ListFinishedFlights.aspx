@@ -639,6 +639,12 @@
     <style>
         #tblSource th:last-child, #tblSource td:last-child { width: 64px; min-width: 64px !important; }
         #tblSource .finished-flight-actions { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+        /* BEGIN finished review Delete visibility: History stays visible. */
+        #btnDeleteByChecked,
+        #tblSource [id^="btnDeleteRemark"],
+        #tblSource [id^="btnDelete_"],
+        #tblSource a[title="Delete"] { display: none !important; }
+        /* END finished review Delete visibility. */
         .finished-flight-history-button { border: 0; padding: 2px; background: transparent; color: #337ab7; font-size: 14px; line-height: 1; cursor: pointer; }
         .finished-flight-history-button:focus { outline: 2px solid #337ab7; outline-offset: 2px; }
         #finishedFlightHistoryBackdrop { z-index: 2200; }
