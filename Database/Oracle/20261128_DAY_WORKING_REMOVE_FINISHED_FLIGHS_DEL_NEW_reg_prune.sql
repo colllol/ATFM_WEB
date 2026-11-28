@@ -32,6 +32,7 @@ IS
     v_target_rowid     ROWID;
     v_target_count     PLS_INTEGER;
 
+    v_selected         PLS_INTEGER := 0;
     v_inserted         PLS_INTEGER := 0;
     v_updated          PLS_INTEGER := 0;
     v_marked           PLS_INTEGER := 0;
@@ -192,6 +193,7 @@ BEGIN
         OPEN c_source;
         FETCH c_source BULK COLLECT INTO v_sources;
         CLOSE c_source;
+        v_selected := v_sources.COUNT;
 
         -- Kiem tra HET nguon truoc khi INSERT, khong lay MIN/MAX/ROWNUM tuy y.
         FOR i IN 1 .. v_sources.COUNT LOOP
@@ -504,7 +506,7 @@ BEGIN
         (
             'FINISHED FLIGHTS NEW', 0,
             'FLIGHTDATE=' || TO_CHAR(v_target_date, 'DD-MM-YYYY')
-            || '; SELECTED=' || v_sources.COUNT
+            || '; SELECTED=' || v_selected
             || '; INSERTED=' || v_inserted || '; UPDATED=' || v_updated
             || '; MARKED=' || v_marked
             || '; REMOVED_MISSING=' || v_removed_missing

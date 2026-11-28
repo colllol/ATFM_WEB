@@ -5,6 +5,7 @@ import importlib.util
 import pathlib
 import re
 import sqlite3
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('baseline_finished', ROOT / 'tests/test_remove_finished_sync_unaccepted.py')
@@ -38,7 +39,7 @@ def portable(stmt):
     stmt = re.sub(r'OBSOLETE\.([A-Z_]+)', r':OLD_\1', stmt)
     stmt = stmt.replace('SYS_EXTRACT_UTC(SYSTIMESTAMP)', ':NOW')
     stmt = stmt.replace("TO_CHAR(SYSDATE, 'DD-MM-YYYY HH24:MI:SS')", ':NOW')
-    stmt = stmt.replace('V_SOURCES.COUNT', ':SELECTED')
+    stmt = stmt.replace('V_SELECTED', ':SELECTED')
     return re.sub(r'\b(V_ACTION_USER|V_AUDIT_NOTE|V_INSERTED|V_UPDATED|V_MARKED|V_REMOVED_MISSING|V_REMOVED_REG|V_REMOVED_CNL|V_PRUNE_SKIPPED)\b', r':\1', stmt)
 
 
@@ -168,6 +169,8 @@ check(code.index("V_STEP := 'PRUNE UNACCEPTED FINISHED'") < code.index('FOR UPDA
 check("REPLACE(REPLACE(V_AUDIT_NOTE, '&', '&AMP;'), '<', '&LT;')" in code, 'Audit text escaped for HTML history')
 check(code.index(audit) < code.index('ROLLBACK TO FINISHED_NEW_MAIN_BEGIN'), 'Delete audit is transactional')
 check(all(x in summary for x in ['SELECTED=', 'INSERTED=', 'UPDATED=', 'MARKED=', 'REMOVED_MISSING=', 'REMOVED_NO_REG=', 'REMOVED_CNL=', 'PRUNE_SKIPPED_OLD=']), 'All diagnostic counters in T_LOG')
+check('V_SOURCES.COUNT' not in summary and "'; SELECTED=' || V_SELECTED" in summary, 'Static SQL binds a scalar, never a PL/SQL collection method')
+check('V_SELECTED         PLS_INTEGER := 0;' in code and 'CLOSE C_SOURCE;\n        V_SELECTED := V_SOURCES.COUNT;' in code, 'Scalar count assigned in PL/SQL immediately after bulk fetch')
 
 # Compare actual preview candidate query with actual cursor (no hand-maintained rules).
 preview = (ROOT/'Database/Oracle/20261128_FINISHED_REG_PRUNE_PREVIEW.sql').read_text(encoding='utf-8-sig')
@@ -286,4 +289,62 @@ f = Fixture(); f.seed(); f.destination(FLIGHT_ID=999); check(f.run()==0, 'Initia
 before = (f.count(), f.audit_count(), f.db.execute('SELECT COUNT(*) FROM SYNC_AUDIT').fetchone()[0])
 check(f.run()==0 and before==(f.count(), f.audit_count(), f.db.execute('SELECT COUNT(*) FROM SYNC_AUDIT').fetchone()[0]), 'Entire mixed batch idempotent without source changes')
 
-print(f'PASS: {checks} REG/prune/approval/identity/audit/rollback/retention checks; isolated fixtures only, no live DML.')
+if '--oracle-summary' in sys.argv:
+    sys.path.insert(0, str(ROOT/'tools'))
+    from db_config import get_connection_info
+    import oracledb
+    user, password, dsn = get_connection_info()
+    params = oracledb.ConnectParams()
+    params.parse_connect_string(dsn)
+    params.set(tcp_connect_timeout=4, retry_count=0)
+    # Only compile the real INSERT inside an uncalled local procedure.
+    # The executable section reads DUAL and checks the scalar; no T_LOG INSERT executes.
+    declarations = '''
+        TYPE t_values IS TABLE OF NUMBER;
+        v_sources t_values := t_values(1, 2);
+        v_selected PLS_INTEGER := 0;
+        v_target_date DATE := DATE '2026-11-27';
+        v_inserted PLS_INTEGER := 0;
+        v_updated PLS_INTEGER := 0;
+        v_marked PLS_INTEGER := 0;
+        v_removed_missing PLS_INTEGER := 0;
+        v_removed_reg PLS_INTEGER := 0;
+        v_removed_cnl PLS_INTEGER := 0;
+        v_prune_skipped PLS_INTEGER := 0;
+        v_result VARCHAR2(100);
+    '''
+    fixed_block = 'DECLARE ' + declarations + '\nPROCEDURE compile_only IS BEGIN\n' + summary + '''
+        END compile_only;
+        BEGIN
+            v_selected := v_sources.COUNT;
+            SELECT 'SELECTED=' || v_selected INTO v_result FROM DUAL;
+            IF v_result <> 'SELECTED=2' THEN
+                RAISE_APPLICATION_ERROR(-20101, 'Scalar count did not bind');
+            END IF;
+            v_sources.DELETE;
+            v_selected := v_sources.COUNT;
+            SELECT 'SELECTED=' || v_selected INTO v_result FROM DUAL;
+            IF v_result <> 'SELECTED=0' THEN
+                RAISE_APPLICATION_ERROR(-20102, 'Empty collection count did not bind');
+            END IF;
+        END;'''
+    broken_block = fixed_block.replace("'; SELECTED=' || V_SELECTED", "'; SELECTED=' || V_SOURCES.COUNT")
+    check(broken_block != fixed_block, 'Native regression block restores the exact old defect')
+    with oracledb.connect(user=user, password=password, params=params) as connection:
+        connection.call_timeout = 12000
+        cursor = connection.cursor()
+        try:
+            cursor.execute(broken_block)
+        except oracledb.DatabaseError as e:
+            error = str(e)
+            position = re.search(r'ORA-06550: line (\d+), column (\d+):', error)
+            error_line = broken_block.splitlines()[int(position[1])-1] if position else ''
+            check('V_SOURCES.COUNT' in error_line and any(c in error for c in ['ORA-00984','ORA-00904','PLS-']), 'Oracle reproduces the original compile error on the collection COUNT line')
+            print('Original summary compile error (no INSERT executed): ' + error)
+        else:
+            raise AssertionError('Expected old collection COUNT expression to fail on this Oracle')
+        cursor.execute(fixed_block)
+        check(True, 'Exact corrected T_LOG INSERT compiles; scalar counts2/0 verified via DUAL; local procedure never invoked')
+        connection.rollback()
+
+print(f'PASS: {checks} REG/prune/approval/identity/audit/rollback/retention checks; fixtures/optional compile-only, no live DML.')

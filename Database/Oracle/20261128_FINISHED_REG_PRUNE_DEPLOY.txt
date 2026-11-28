@@ -6,6 +6,10 @@ ATFM.DAY_WORKING bằng file:
 20261128_DAY_WORKING_REMOVE_FINISHED_FLIGHS_DEL_NEW_reg_prune.sql
 Đây là đoạn function đặt trong package body, KHÔNG chạy CREATE FUNCTION độc lập
 và KHÔNG thay toàn bộ package bằng nội dung một function. SPEC không đổi.
+Sửa tương thích PL/SQL ngày28/11: khai báo v_selected PLS_INTEGER, gán
+v_selected := v_sources.COUNT sau BULK COLLECT/CLOSE cursor ở phần PL/SQL;
+INSERT log chỉ dùng biến scalar v_selected, không gọi v_sources.COUNT trực tiếp
+trong SQL VALUES (Oracle không phân giải collection method ở ngữ cảnh này).
 Giữ nguyên REMOVE_CANCELED_FLIGHTS_NEW, FLIGHTS_SUMMARIZE_NEW,
 MAKE_FINISHED.make_finished_flights_news4day, JavaScript/API và DLL.
 Không cần build ứng dụng. Bản SQL 27/11 giữ làm lịch sử, không chạy đồng thời.
@@ -116,6 +120,10 @@ Bộ test fixture thực thi SQL SELECT/DELETE/INSERT/UPDATE rút trực tiếp 
 không gọi dữ liệu thật. Schema Oracle đang cấu hình cục bộ thiếu cột ISACCEPTED trên
 T_FINISHED_FLIGHTS nên không thể dùng nó để chứng nhận compile toàn hàm cho db19.
 Chưa triển khai package hoặc xóa/cập nhật dữ liệu thật trên máy chủ.
-Đã qua125 kiểm tra mới +117 sync cũ +84 safe Finished +67 canceled +52 exclude/restore
-(445 kiểm tra), gồm rollback audit/ghi dữ liệu/flag, ba lý do xóa, giữ bản đã duyệt,
+Đã qua130 kiểm tra mới +117 sync cũ +84 safe Finished +67 canceled +52 exclude/restore
+(450 kiểm tra), gồm rollback audit/ghi dữ liệu/flag, ba lý do xóa, giữ bản đã duyệt,
 trùng khóa, preview, no-op và ngưỡng62ngày. Đây không thay thế kiểm thử native ở db19.
+Riêng lỗi log v_sources.COUNT đã tái hiện trên Oracle: ORA-00984 tại dòng COUNT trong
+VALUES. Bản sửa scalar v_selected đã compile đoạn INSERT T_LOG thật trong procedure
+local KHÔNG được gọi; kiểm tra số dòng2/0 qua SELECT DUAL thành công. Không INSERT log,
+không chạy function chuyển chuyến và không CREATE/REPLACE package trên DB thật.
