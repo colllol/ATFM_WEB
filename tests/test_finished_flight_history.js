@@ -5,7 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.join(__dirname, '..');
-const source = fs.readFileSync(path.join(root, 'prjApplication/FinishFlights/ListFinishedFlightAccepts.aspx'), 'utf8').replace(/\r\n/g, '\n');
+const isReview = process.argv.includes('--review');
+const source = fs.readFileSync(path.join(root, 'prjApplication/FinishFlights/',
+    isReview ? 'ListFinishedFlights.aspx' : 'ListFinishedFlightAccepts.aspx'), 'utf8').replace(/\r\n/g, '\n');
 const block = source.match(/^    <!-- BEGIN finished flight history -->\n[\s\S]*?^    <!-- END finished flight history -->\n/m);
 assert.ok(block);
 const code = block[0].match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -22,6 +24,11 @@ assert.equal(crypto.createHash('sha256').update(cs).digest('hex'),
     '088b01c47a1c4ad360c264484b8266c0e86dc9a63bd2373577752c42d1327b54', 'Shared code-behind unchanged');
 let checks = beforeHash ? 3 : 2;
 function check(value, label) { assert.ok(value, label); checks++; }
+if (isReview) {
+    const accepted = fs.readFileSync(path.join(root, 'prjApplication/FinishFlights/ListFinishedFlightAccepts.aspx'), 'utf8');
+    const acceptedBlock = accepted.match(/<!-- BEGIN finished flight history -->[\s\S]*?<!-- END finished flight history -->/)[0];
+    check(code === acceptedBlock.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/\r\n/g, '\n'), 'Review page uses identical read-only history JavaScript');
+}
 function setup() {
     const state = { elements: {}, requests: [], events: {}, focused: [], connected: true };
     function element(key) {
@@ -68,8 +75,10 @@ function setup() {
         returnEmpty: value => value == null ? '' : value };
     vm.createContext(sandbox);
     vm.runInContext(code, sandbox, { timeout: 1000 });
-    const deleteRenderer = source.slice(source.indexOf('function renderFinishedAcceptedDeleteButton(record)'), source.indexOf('function readFinishedAcceptedDeleteResult(response)'));
-    vm.runInContext(deleteRenderer, sandbox, { timeout: 1000 });
+    if (!isReview) {
+        const deleteRenderer = source.slice(source.indexOf('function renderFinishedAcceptedDeleteButton(record)'), source.indexOf('function readFinishedAcceptedDeleteResult(response)'));
+        vm.runInContext(deleteRenderer, sandbox, { timeout: 1000 });
+    }
     vm.runInContext("Date.prototype.format = function () { return '19-11-2026'; };", sandbox);
     const render = source.slice(source.indexOf('function Render2Table(data)'), source.indexOf('function RenderTable(data)'));
     vm.runInContext(render, sandbox, { timeout: 1000 });
@@ -157,7 +166,15 @@ for (const rows of [[], null, '[]']) {
     const html = s.Render2Table({ ListValue: [{ ...row, FLIGHT_ID: 501, RNUM: 1 }, { ...row, FLIGHT_ID: 502, RNUM: 2 }] });
     check((html.match(/class="finished-flight-history-button"/g) || []).length === 2, 'Icon present in normal and duplicate-highlight row branches');
     check(html.includes('data-flight-id="501"') && html.includes('data-flight-id="502"') && !html.includes('data-flight-id="999"'), 'History key is FLIGHT_ID, never FLIGHT_PK');
-    check((html.match(/fa-trash-o/g) || []).length === 2 && (html.match(/deleteFinishedAcceptedRow\(this\)/g) || []).length === 2, 'Physical-row delete actions remain adjacent to history');
+    if (isReview) {
+        const renderer = source.slice(source.indexOf('function Render2Table(data)'), source.indexOf('function RenderTable(data)'));
+        const expectedDeletes = (renderer.match(/^[ \t]*\+ "<i[^\n]*btnDeleteOnclick\(/gm) || []).length;
+        check([1, 2].includes(expectedDeletes) && (html.match(/fa-trash-o/g) || []).length === expectedDeletes
+            && html.includes('btnDeleteOnclick(501)') && html.includes('btnDeleteOnclick(502)') === (expectedDeletes === 2),
+            'History preserves each page version\'s existing visible/commented Delete branches');
+    } else {
+        check((html.match(/fa-trash-o/g) || []).length === 2 && (html.match(/deleteFinishedAcceptedRow\(this\)/g) || []).length === 2, 'Physical-row delete actions remain adjacent to history');
+    }
     check((html.match(/finished-flight-actions/g) || []).length === 2 && (html.match(/<\/div><\/td>/g) || []).length === 2, 'Action groups closed and fit both icons');
     check(block[0].includes('min-width: 64px !important'), 'Action column reserves enough width');
 }
