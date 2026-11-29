@@ -52,6 +52,9 @@ class Fixture(old.Fixture):
         self.error = None
 
     def seed(self, row_id=1, **extra):
+        # Oracle treats empty VARCHAR2 as NULL; SQLite does not do this itself.
+        if extra.get('CRAFT_TYPE') == '':
+            extra['CRAFT_TYPE'] = None
         super().seed(row_id, **{'REGISTRATION': 'VN123', **extra})
 
     def audit_count(self):
@@ -152,14 +155,14 @@ class Fixture(old.Fixture):
         return 0
 
 
-check(source.replace('          AND TRIM(G.REGISTRATION) IS NOT NULL\n', '') == old.source, 'Only source change is nonblank REG filter')
+check(source.replace('          AND TRIM(G.REGISTRATION) IS NOT NULL\n', '').replace('          AND G.CRAFT_TYPE IS NOT NULL\n', '') == old.source, 'Only source changes are nonblank REG and non-NULL CRAFT_TYPE filters')
 for name in ['insert', 'sync', 'mark', 'cleanup']:
     check(globals()[name] == getattr(old, name), name + ' SQL mapping/guards unchanged')
 check(code.count('DELETE FROM T_FINISHED_FLIGHTS') == 1 and 'F.ISACCEPTED = 0' in delete, 'Single physical delete, exact zero only')
 check('F.ROWID = OBSOLETE.TARGET_ROWID' in delete and 'NOT EXISTS' in delete, 'Delete rechecks status and current usable source by ROWID')
 for field in ['FLIGHT_ID','FLIGHTDATE','FLIGHTNBR','FROM_AIRP','TO_AIRP']:
     check('G.' + field in delete and 'F.' + field in delete, 'Full identity in DELETE: ' + field)
-for unused in ['MOVEFINISH', 'ISMESSAGEBIND', 'T_FLIGHTCANCEL', 'G.ATD', 'G.ATA']:
+for unused in ['MOVEFINISH', 'ISMESSAGEBIND', 'T_FLIGHTCANCEL', 'G.ATD', 'G.ATA', 'CRAFT_TYPE']:
     check(unused not in prune and unused not in delete, 'Does not widen pruning using ' + unused)
 check(not re.search(r'\bCOMMIT\b', code) and 'SET G.MOVEFINISH = 0' not in code, 'No commit, no flag reset')
 check('V_TARGET_DATE <= V_RETENTION_CUTOFF' in code, 'Retention boundary protects historical target')
@@ -289,6 +292,29 @@ f = Fixture(); f.seed(); f.destination(FLIGHT_ID=999); check(f.run()==0, 'Initia
 before = (f.count(), f.audit_count(), f.db.execute('SELECT COUNT(*) FROM SYNC_AUDIT').fetchone()[0])
 check(f.run()==0 and before==(f.count(), f.audit_count(), f.db.execute('SELECT COUNT(*) FROM SYNC_AUDIT').fetchone()[0]), 'Entire mixed batch idempotent without source changes')
 
+for craft in [None, '']:
+    f = Fixture(); f.seed(CRAFT_TYPE=craft,CRAFT_ID=123)
+    check(f.run()==0 and f.count()==0 and f.flag()==0, 'No insert/mark for missing CRAFT_TYPE even if CRAFT_ID exists: '+repr(craft))
+    f.destination(CRAFT_TYPE='KEEP',REAL_CRAFT_TYPE='KEEP',ETD='KEEP')
+    check(f.run()==0 and f.count()==1 and f.dest()['CRAFT_TYPE']=='KEEP' and f.dest()['ETD']=='KEEP' and f.flag()==0 and f.audit_count()==0, 'Missing craft does not sync/prune existing pending or mark source0: '+repr(craft))
+    f.edit_source(MOVEFINISH=1)
+    check(f.run()==0 and f.count()==1 and f.dest()['CRAFT_TYPE']=='KEEP' and f.flag()==1 and f.audit_count()==0, 'Missing craft skips moved pending without resetting flag: '+repr(craft))
+    for status in [1,None,2]:
+        f = Fixture(); f.seed(MOVEFINISH=1,CRAFT_TYPE=craft); f.destination(ISACCEPTED=status,CRAFT_TYPE='APPROVED')
+        check(f.run()==0 and f.count()==1 and f.dest()['CRAFT_TYPE']=='APPROVED' and f.audit_count()==0, 'Missing craft protects approval '+str((craft,status)))
+f = Fixture(); f.seed(CRAFT_TYPE=None)
+check(f.run()==0 and f.flag()==0 and f.count()==0, 'Source without craft stays available for correction')
+f.edit_source(CRAFT_TYPE='A321')
+check(f.run()==0 and f.count()==1 and f.flag()==1 and f.dest()['CRAFT_TYPE']=='A321', 'Correcting craft permits initial transfer for source0')
+f = Fixture(); f.seed(MOVEFINISH=1,CRAFT_TYPE=None); f.destination(CRAFT_TYPE='OLD')
+check(f.run()==0 and f.dest()['CRAFT_TYPE']=='OLD', 'Missing craft preserves existing moved target')
+f.edit_source(CRAFT_TYPE='B789')
+check(f.run()==0 and f.count()==1 and f.dest()['CRAFT_TYPE']=='B789' and f.dest()['REAL_CRAFT_TYPE']=='B789' and f.flag()==1, 'Craft correction resumes pending sync, mapping unchanged')
+f = Fixture(); f.seed(CRAFT_TYPE='   ')
+check(f.run()==0 and f.count()==1 and f.dest()['CRAFT_TYPE']=='   ', 'Literal IS NOT NULL does not silently become TRIM validation')
+f = Fixture(); f.seed(CRAFT_TYPE=None); f.seed(2,CRAFT_TYPE='A350')
+check(f.run()==0 and f.count()==1 and f.flag()==0 and f.flag(2)==1, 'Only source with craft transfers when same-key row lacks craft')
+
 if '--oracle-summary' in sys.argv:
     sys.path.insert(0, str(ROOT/'tools'))
     from db_config import get_connection_info
@@ -345,6 +371,17 @@ if '--oracle-summary' in sys.argv:
             raise AssertionError('Expected old collection COUNT expression to fail on this Oracle')
         cursor.execute(fixed_block)
         check(True, 'Exact corrected T_LOG INSERT compiles; scalar counts2/0 verified via DUAL; local procedure never invoked')
+        craft_predicate = re.search(r'AND TRIM\(G.REGISTRATION\) IS NOT NULL\s+AND G.CRAFT_TYPE IS NOT NULL', source)[0][4:]
+        cursor.execute('''WITH sample AS (
+            SELECT 1 AS SAMPLE_ID, CAST('VN123' AS VARCHAR2(20)) AS REGISTRATION, CAST('A350' AS VARCHAR2(20)) AS CRAFT_TYPE FROM DUAL
+            UNION ALL SELECT 2, 'VN123', NULL FROM DUAL
+            UNION ALL SELECT 3, 'VN123', '' FROM DUAL
+            UNION ALL SELECT 4, 'VN123', '   ' FROM DUAL
+            UNION ALL SELECT 5, NULL, 'A350' FROM DUAL
+            UNION ALL SELECT 6, '   ', 'A350' FROM DUAL
+            UNION ALL SELECT 7, 'VN456', 'B789' FROM DUAL
+        ) SELECT g.SAMPLE_ID FROM sample g WHERE ''' + craft_predicate + ' ORDER BY g.SAMPLE_ID')
+        check([r[0] for r in cursor.fetchall()]==[1,4,7], 'Actual REG/CRAFT_TYPE predicate verified natively with NULL/empty/spaces on DUAL only')
         connection.rollback()
 
 print(f'PASS: {checks} REG/prune/approval/identity/audit/rollback/retention checks; fixtures/optional compile-only, no live DML.')

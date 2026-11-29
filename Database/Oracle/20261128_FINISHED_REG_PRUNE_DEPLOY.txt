@@ -1,4 +1,4 @@
-FINISHED: BẮT BUỘC REG VÀ DỌN BẢN CHƯA DUYỆT (28-11-2026)
+FINISHED: BẮT BUỘC REG/CRAFT_TYPE VÀ DỌN BẢN CHƯA DUYỆT (CẬP NHẬT29-11-2026)
 
 1. Phạm vi thay đổi
 Thay toàn bộ FUNCTION REMOVE_FINISHED_FLIGHS_DEL_NEW cùng tên trong PACKAGE BODY
@@ -18,6 +18,13 @@ Không cần build ứng dụng. Bản SQL 27/11 giữ làm lịch sử, không 
 - Nguồn phải có TRIM(REGISTRATION) IS NOT NULL mới INSERT hoặc đồng bộ Finished.
   NULL, chuỗi rỗng và toàn dấu cách bị loại; không sửa/upper REG lưu trong nguồn.
   Dấu '-', '------' không tự coi là REG rỗng trong lần thay đổi này.
+- Bổ sung29/11/2026: nguồn còn phải có g.CRAFT_TYPE IS NOT NULL mới được INSERT
+  hoặc đồng bộ. Không dùng CRAFT_ID/MA thay thế. Đúng điều kiện IS NOT NULL:
+  Oracle coi chuỗi rỗng là NULL, nhưng chuỗi toàn dấu cách vẫn chưa bị loại.
+  Nguồn thiếu CRAFT_TYPE không được đánh dấu MOVEFINISH=1 trong bước chuyển này.
+  Không bổ sung lý do DELETE vì thiếu CRAFT_TYPE: bản Finished đã có vẫn được giữ
+  nếu nguồn còn REG và không CNL; khi bổ sung craft, nguồn0 có thể chuyển mới,
+  nguồn1 chỉ tiếp tục sync nếu còn bản đích chưa duyệt khớp khóa như trước.
 - Chỉ DELETE bản đích có đúng ISACCEPTED = 0, thuộc ngày DATE_FLY, FLIGHT_ID khác NULL,
   khi KHÔNG CÒN nguồn khớp đủ khóa có REG và không CNL:
     + MISSING_SOURCE: không có nguồn khớp đủ khóa.
@@ -120,10 +127,15 @@ Bộ test fixture thực thi SQL SELECT/DELETE/INSERT/UPDATE rút trực tiếp 
 không gọi dữ liệu thật. Schema Oracle đang cấu hình cục bộ thiếu cột ISACCEPTED trên
 T_FINISHED_FLIGHTS nên không thể dùng nó để chứng nhận compile toàn hàm cho db19.
 Chưa triển khai package hoặc xóa/cập nhật dữ liệu thật trên máy chủ.
-Đã qua130 kiểm tra mới +117 sync cũ +84 safe Finished +67 canceled +52 exclude/restore
-(450 kiểm tra), gồm rollback audit/ghi dữ liệu/flag, ba lý do xóa, giữ bản đã duyệt,
+Đã qua150 kiểm tra mới +117 sync cũ +84 safe Finished +67 canceled +52 exclude/restore
+(470 kiểm tra), gồm rollback audit/ghi dữ liệu/flag, ba lý do xóa, giữ bản đã duyệt,
 trùng khóa, preview, no-op và ngưỡng62ngày. Đây không thay thế kiểm thử native ở db19.
 Riêng lỗi log v_sources.COUNT đã tái hiện trên Oracle: ORA-00984 tại dòng COUNT trong
 VALUES. Bản sửa scalar v_selected đã compile đoạn INSERT T_LOG thật trong procedure
 local KHÔNG được gọi; kiểm tra số dòng2/0 qua SELECT DUAL thành công. Không INSERT log,
 không chạy function chuyển chuyến và không CREATE/REPLACE package trên DB thật.
+Điều kiện REG/CRAFT_TYPE rút trực tiếp từ cursor đã kiểm tra trên DUAL bằng7 dòng giả:
+REG trống/bằng dấu cách, craft NULL/chuỗi rỗng/bằng dấu cách và hai craft hợp lệ.
+Chỉ SELECT dữ liệu giả, không đọc/ghi chuyến bay thật. Thiếu craft không INSERT/sync,
+không mark0->1, không tự prune; bổ sung craft cho nguồn0 hoặc nguồn1 có đích khớp
+thì chuyển/sync lại đúng mapping, bảo vệ các trạng thái duyệt và không reset cờ.

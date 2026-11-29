@@ -1,5 +1,6 @@
 -- Thay TOAN BO function cung ten trong PACKAGE BODY ATFM.DAY_WORKING.
 -- Ban 2026-11-28: chi nhan nguon co TRIM(REGISTRATION) IS NOT NULL.
+-- Cap nhat 2026-11-29: INSERT/sync can CRAFT_TYPE IS NOT NULL; khong doi prune.
 -- Ke thua ban 2026-11-27: nguon 0 chi INSERT neu chua co dich; nguon 1 KHONG INSERT lai.
 -- Nguon 1 chi duoc chon khi khop du khoa voi dich ISACCEPTED=0.
 -- Chi UPDATE dich ISACCEPTED=0 va thuc su doi du lieu; accepted=1/NULL khong ghi de.
@@ -75,6 +76,7 @@ IS
           )
           AND g.FLIGHT_ID IS NOT NULL
           AND TRIM(g.REGISTRATION) IS NOT NULL
+          AND g.CRAFT_TYPE IS NOT NULL
           AND NVL(UPPER(TRIM(g.LETTER_TYPE)), '#') <> 'CNL'
           AND UPPER(NVL(g.REMARK, '#')) NOT LIKE '%CNL%'
           AND
