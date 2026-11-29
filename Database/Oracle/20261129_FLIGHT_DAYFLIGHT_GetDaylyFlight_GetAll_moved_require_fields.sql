@@ -1,6 +1,6 @@
 -- Thay TOAN BO PROCEDURE GetDaylyFlight_GetAll trong BODY ATFM.FLIGHT_DAYFLIGHT.
--- Tu dung ban nguoi dung gui 2026-11-29; chi them 2 dieu kien vao 12 CASE moved.
--- CASE moved=1 can CRAFT_TYPE IS NOT NULL va REGISTRATION IS NOT NULL (ke ca CNL).
+-- Tu dung ban nguoi dung gui 2026-11-29; sua 12 CASE moved, giu nhanh CNL doc lap.
+-- Chi nhanh hoan thanh can CRAFT_TYPE/REGISTRATION IS NOT NULL; CNL/REMARK CNL giu logic cu.
 -- Sua dong nhat COUNT va cursor QN/QT/con lai; khong UPDATE co MOVEFINISH.
 -- Khong doi tham so, bo loc khac, paging, sap xep, CNL/T_FLIGHTCANCEL.
 -- Baseline normalized-LF SHA256: b98070984c871624710a2471b1d8a2d9ff5ad971ea7fe7909bae255865a822ad
@@ -30,15 +30,18 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
     select Count(*) into rnumber
     from T_DAY_FLIGHTS_GOINGON a
       where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-        WHEN a.FLIGHT_ID IS NOT NULL
-          AND a.CRAFT_TYPE IS NOT NULL
-          AND a.REGISTRATION IS NOT NULL
-          AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+        WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+            a.CRAFT_TYPE IS NOT NULL
+            AND a.REGISTRATION IS NOT NULL
+            AND ( (
           NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL AND TRIM(a.ATA) IS NOT NULL
         ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND TRIM(a.TO_AIRP) IS NOT NULL
           AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD'
           AND TRIM(a.FROM_AIRP) IS NOT NULL AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%'
-          AND TRIM(a.ATA) IS NOT NULL ) )
+          AND TRIM(a.ATA) IS NOT NULL )
+            )
+          )
+        )
         THEN 1
         ELSE 0
       END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))
@@ -81,15 +84,18 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
     from ( select g.*, rnumber as SumRecord, rownum as rnum from ( select a.*
     from T_DAY_FLIGHTS_GOINGON a
       where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-        WHEN a.FLIGHT_ID IS NOT NULL
-          AND a.CRAFT_TYPE IS NOT NULL
-          AND a.REGISTRATION IS NOT NULL
-          AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+        WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+            a.CRAFT_TYPE IS NOT NULL
+            AND a.REGISTRATION IS NOT NULL
+            AND ( (
           NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL AND TRIM(a.ATA) IS NOT NULL
         ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND TRIM(a.TO_AIRP) IS NOT NULL
           AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD'
           AND TRIM(a.FROM_AIRP) IS NOT NULL AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%'
-          AND TRIM(a.ATA) IS NOT NULL ) )
+          AND TRIM(a.ATA) IS NOT NULL )
+            )
+          )
+        )
         THEN 1
         ELSE 0
       END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))
@@ -133,14 +139,17 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
     select Count(*) into rnumber
     from T_DAY_FLIGHTS_GOINGON a
       where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-      WHEN a.FLIGHT_ID IS NOT NULL
-        AND a.CRAFT_TYPE IS NOT NULL
-        AND a.REGISTRATION IS NOT NULL
-        AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+      WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+          a.CRAFT_TYPE IS NOT NULL
+          AND a.REGISTRATION IS NOT NULL
+          AND ( (
           NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL AND TRIM(a.ATA) IS NOT NULL
         ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND TRIM(a.TO_AIRP) IS NOT NULL
         AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND TRIM(a.FROM_AIRP) IS NOT NULL
-        AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATA) IS NOT NULL ) )
+        AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATA) IS NOT NULL )
+          )
+        )
+      )
       THEN 1
       ELSE 0
       END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))
@@ -182,14 +191,17 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
     from ( select g.*, rnumber as SumRecord, rownum as rnum from ( select a.*
     from T_DAY_FLIGHTS_GOINGON a
       where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-      WHEN a.FLIGHT_ID IS NOT NULL
-        AND a.CRAFT_TYPE IS NOT NULL
-        AND a.REGISTRATION IS NOT NULL
-        AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+      WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+          a.CRAFT_TYPE IS NOT NULL
+          AND a.REGISTRATION IS NOT NULL
+          AND ( (
           NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL AND TRIM(a.ATA) IS NOT NULL
         ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND TRIM(a.TO_AIRP) IS NOT NULL
         AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND TRIM(a.FROM_AIRP) IS NOT NULL
-        AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATA) IS NOT NULL ) )
+        AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATA) IS NOT NULL )
+          )
+        )
+      )
       THEN 1
       ELSE 0
       END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))
@@ -316,15 +328,18 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
     select Count(*) into rnumber
     from T_DAY_FLIGHTS_GOINGON a
       where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-        WHEN a.FLIGHT_ID IS NOT NULL
-          AND a.CRAFT_TYPE IS NOT NULL
-          AND a.REGISTRATION IS NOT NULL
-          AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+        WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+            a.CRAFT_TYPE IS NOT NULL
+            AND a.REGISTRATION IS NOT NULL
+            AND ( (
           NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL AND TRIM(a.ATA) IS NOT NULL
         ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND TRIM(a.TO_AIRP) IS NOT NULL
           AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD'
           AND TRIM(a.FROM_AIRP) IS NOT NULL AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%'
-          AND TRIM(a.ATA) IS NOT NULL ) )
+          AND TRIM(a.ATA) IS NOT NULL )
+            )
+          )
+        )
         THEN 1
         ELSE 0
       END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))
@@ -367,15 +382,18 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
     from ( select g.*, rnumber as SumRecord, rownum as rnum from ( select a.*
     from T_DAY_FLIGHTS_GOINGON a
       where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-        WHEN a.FLIGHT_ID IS NOT NULL
-          AND a.CRAFT_TYPE IS NOT NULL
-          AND a.REGISTRATION IS NOT NULL
-          AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+        WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+            a.CRAFT_TYPE IS NOT NULL
+            AND a.REGISTRATION IS NOT NULL
+            AND ( (
           NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL AND TRIM(a.ATA) IS NOT NULL
         ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND TRIM(a.TO_AIRP) IS NOT NULL
           AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD'
           AND TRIM(a.FROM_AIRP) IS NOT NULL AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%'
-          AND TRIM(a.ATA) IS NOT NULL ) )
+          AND TRIM(a.ATA) IS NOT NULL )
+            )
+          )
+        )
         THEN 1
         ELSE 0
       END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))
@@ -419,14 +437,17 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
     select Count(*) into rnumber
     from T_DAY_FLIGHTS_GOINGON a
       where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-      WHEN a.FLIGHT_ID IS NOT NULL
-        AND a.CRAFT_TYPE IS NOT NULL
-        AND a.REGISTRATION IS NOT NULL
-        AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+      WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+          a.CRAFT_TYPE IS NOT NULL
+          AND a.REGISTRATION IS NOT NULL
+          AND ( (
           NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL AND TRIM(a.ATA) IS NOT NULL
         ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND TRIM(a.TO_AIRP) IS NOT NULL
         AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND TRIM(a.FROM_AIRP) IS NOT NULL
-        AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATA) IS NOT NULL ) )
+        AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATA) IS NOT NULL )
+          )
+        )
+      )
       THEN 1
       ELSE 0
       END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))
@@ -469,14 +490,17 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
     from ( select g.*, rnumber as SumRecord, rownum as rnum from ( select a.*
     from T_DAY_FLIGHTS_GOINGON a
       where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-      WHEN a.FLIGHT_ID IS NOT NULL
-        AND a.CRAFT_TYPE IS NOT NULL
-        AND a.REGISTRATION IS NOT NULL
-        AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+      WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+          a.CRAFT_TYPE IS NOT NULL
+          AND a.REGISTRATION IS NOT NULL
+          AND ( (
           NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL AND TRIM(a.ATA) IS NOT NULL
         ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND TRIM(a.TO_AIRP) IS NOT NULL
         AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND TRIM(a.FROM_AIRP) IS NOT NULL
-        AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATA) IS NOT NULL ) )
+        AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATA) IS NOT NULL )
+          )
+        )
+      )
       THEN 1
       ELSE 0
       END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))
@@ -604,15 +628,18 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
     select Count(*) into rnumber
     from T_DAY_FLIGHTS_GOINGON a
       where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-        WHEN a.FLIGHT_ID IS NOT NULL
-          AND a.CRAFT_TYPE IS NOT NULL
-          AND a.REGISTRATION IS NOT NULL
-          AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+        WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+            a.CRAFT_TYPE IS NOT NULL
+            AND a.REGISTRATION IS NOT NULL
+            AND ( (
           NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL AND TRIM(a.ATA) IS NOT NULL
         ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND TRIM(a.TO_AIRP) IS NOT NULL
           AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD'
           AND TRIM(a.FROM_AIRP) IS NOT NULL AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%'
-          AND TRIM(a.ATA) IS NOT NULL ) )
+          AND TRIM(a.ATA) IS NOT NULL )
+            )
+          )
+        )
         THEN 1
         ELSE 0
       END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))
@@ -655,15 +682,18 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       from ( select g.*, rnumber as SumRecord, rownum as rnum from ( select a.*
         from T_DAY_FLIGHTS_GOINGON a
       where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-        WHEN a.FLIGHT_ID IS NOT NULL
-          AND a.CRAFT_TYPE IS NOT NULL
-          AND a.REGISTRATION IS NOT NULL
-          AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+        WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+            a.CRAFT_TYPE IS NOT NULL
+            AND a.REGISTRATION IS NOT NULL
+            AND ( (
           NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL AND TRIM(a.ATA) IS NOT NULL
         ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND TRIM(a.TO_AIRP) IS NOT NULL
           AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD'
           AND TRIM(a.FROM_AIRP) IS NOT NULL AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%'
-          AND TRIM(a.ATA) IS NOT NULL ) )
+          AND TRIM(a.ATA) IS NOT NULL )
+            )
+          )
+        )
         THEN 1
         ELSE 0
       END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))
@@ -706,15 +736,18 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
     select Count(*) into rnumber
     from T_DAY_FLIGHTS_GOINGON a
       where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-        WHEN a.FLIGHT_ID IS NOT NULL
-          AND a.CRAFT_TYPE IS NOT NULL
-          AND a.REGISTRATION IS NOT NULL
-          AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+        WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+            a.CRAFT_TYPE IS NOT NULL
+            AND a.REGISTRATION IS NOT NULL
+            AND ( (
           NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL AND TRIM(a.ATA) IS NOT NULL
         ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND TRIM(a.TO_AIRP) IS NOT NULL
           AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD'
           AND TRIM(a.FROM_AIRP) IS NOT NULL AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%'
-          AND TRIM(a.ATA) IS NOT NULL ) )
+          AND TRIM(a.ATA) IS NOT NULL )
+            )
+          )
+        )
         THEN 1
         ELSE 0
       END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))
@@ -756,15 +789,18 @@ PROCEDURE GetDaylyFlight_GetAll(p_FLIGHTNBR in T_DAY_FLIGHTS.FLIGHTNBR%type defa
       from ( select g.*, rnumber as SumRecord, rownum as rnum from ( select a.*
       from T_DAY_FLIGHTS_GOINGON a
         where (p_FLIGHTNBR is null or p_FLIGHTNBR = '' or UPPER(a.FLIGHTNBR) like '%' || UPPER(p_FLIGHTNBR) || '%') and ( p_STT = CASE
-          WHEN a.FLIGHT_ID IS NOT NULL
-            AND a.CRAFT_TYPE IS NOT NULL
-            AND a.REGISTRATION IS NOT NULL
-            AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+          WHEN a.FLIGHT_ID IS NOT NULL AND ( NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL' OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%' OR (
+              a.CRAFT_TYPE IS NOT NULL
+              AND a.REGISTRATION IS NOT NULL
+              AND ( (
             NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%' AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL
             AND TRIM(a.ATA) IS NOT NULL ) OR ( NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND NVL(UPPER(TRIM(a.FROM_AIRP)), '#') LIKE 'VV%'
             AND TRIM(a.TO_AIRP) IS NOT NULL AND UPPER(TRIM(a.TO_AIRP)) NOT LIKE 'VV%' AND TRIM(a.ATD) IS NOT NULL ) OR (
             NVL(UPPER(TRIM(a.PERMTYPE)), '#') = 'LD' AND TRIM(a.FROM_AIRP) IS NOT NULL AND UPPER(TRIM(a.FROM_AIRP)) NOT LIKE 'VV%'
-            AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATA) IS NOT NULL ) )
+            AND NVL(UPPER(TRIM(a.TO_AIRP)), '#') LIKE 'VV%' AND TRIM(a.ATA) IS NOT NULL )
+              )
+            )
+          )
           THEN 1
           ELSE 0
         END ) and (p_PERMTYPE is null or p_PERMTYPE = '' or UPPER(a.PERMTYPE) = UPPER(p_PERMTYPE))

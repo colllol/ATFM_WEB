@@ -14,18 +14,26 @@ bằng file này. SPEC/chữ ký/tham số không đổi; không CREATE PROCEDUR
 
     CASE
         WHEN a.FLIGHT_ID IS NOT NULL
-          AND a.CRAFT_TYPE IS NOT NULL
-          AND a.REGISTRATION IS NOT NULL
-          AND ( ... toàn bộ nhóm OR điều kiện cũ ... )
+          AND (
+              NVL(UPPER(TRIM(a.LETTER_TYPE)), '#') = 'CNL'
+              OR UPPER(NVL(a.REMARK, '#')) LIKE '%CNL%'
+              OR (
+                  a.CRAFT_TYPE IS NOT NULL
+                  AND a.REGISTRATION IS NOT NULL
+                  AND ( ... nhóm điều kiện hoàn thành cũ ... )
+              )
+          )
         THEN 1
         ELSE 0
     END
 
 Đã sửa đồng nhất COUNT và cursor của các nhánh QN, QT và còn lại, cả p_STT=0/1.
-Không đặt hai điều kiện thành WHERE chung: dòng thiếu một trường chuyển về Not moved
-thay vì bị mất khỏi cả hai danh sách. Nhánh không lọc trạng thái giữ nguyên toàn bộ.
-Áp dụng cả CNL/REMARK chứa CNL vì chúng nằm trong nhóm OR tính moved hiện tại.
-Đủ hai trường vẫn phải thỏa các điều kiện FLIGHT_ID/giờ bay/đường bay trước đây.
+Không đặt hai điều kiện thành WHERE chung: dòng KHÔNG CNL thiếu một trường chuyển
+về Not moved thay vì bị mất khỏi cả hai danh sách. Nhánh không lọc trạng thái giữ nguyên.
+Đính chính theo người dùng: KHÔNG áp dụng REG/CRAFT_TYPE cho CNL. Giữ nguyên nhánh
+LETTER_TYPE=CNL hoặc REMARK chứa CNL, vẫn yêu cầu FLIGHT_ID khác NULL như bản gốc;
+không cần REG/CRAFT_TYPE/ATD/ATA để thỏa nhánh CNL này.
+Chỉ nhánh hoàn thành mới cần cả hai trường và các điều kiện giờ bay/đường bay cũ.
 Đúng yêu cầu IS NOT NULL: Oracle xem chuỗi rỗng là NULL; chuỗi toàn dấu cách vẫn
 không NULL. Không thêm TRIM vào hai trường trong lần sửa này. Khác biệt cần lưu ý:
 function đẩy Finished đang TRIM REG, nên REG toàn dấu cách vẫn có thể lệch giữa hai
@@ -45,17 +53,19 @@ Triển khai:
    SELECT line, position, text FROM user_errors
    WHERE name='FLIGHT_DAYFLIGHT' AND type='PACKAGE BODY' ORDER BY sequence;
 4. Kiểm tra trên giao diện ở cả QN/QT/không chọn loại và trạng thái Moved/Not moved/All:
-   - Đủ REG/craft và đủ điều kiện cũ: Moved.
-   - REG NULL hoặc craft NULL (kể cả CNL): Not moved.
+   - Không CNL, đủ REG/craft và đủ điều kiện cũ: Moved.
+   - Không CNL, REG NULL hoặc craft NULL: Not moved.
+   - CNL/REMARK CNL có FLIGHT_ID: giữ Moved dù thiếu cả REG/craft/giờ bay.
    - All: vẫn thấy các dòng trên; không thay đổi giá trị MOVEFINISH trong DB.
    - COUNT và danh sách đều áp dụng hai điều kiện mới.
 
 Kiểm thử:
-- Bỏ đúng24 guard mới khỏi12 CASE thu lại SHA256 nguyên procedure đính kèm,
+- Bỏ đúng24 guard và dấu ngoặc bọc nhánh hoàn thành mới khỏi12 CASE thu lại SHA256 nguyên procedure đính kèm,
   chỉ chuẩn hóa LF/cuối file: b98070984c871624710a2471b1d8a2d9ff5ad971ea7fe7909bae255865a822ad.
-- Qua56 kiểm tra: mỗi CASE chạy1408 fixture trong SQLite (NULL/rỗng/dấu cách,
-  CNL/REMARK, đường bay, LD/O/F, đủ/thiếu giờ/FLIGHT_ID), kiểm tra bù nhau0/1.
-- Tất cả12 CASE đã thực thi nguyên biểu thức trên Oracle với12 dòng DUAL giả có kiểu,
+- Qua57 kiểm tra: mỗi CASE chạy1408 fixture trong SQLite (NULL/rỗng/dấu cách,
+  CNL/REMARK, đường bay, LD/O/F, đủ/thiếu giờ/FLIGHT_ID), kiểm tra bù nhau0/1 và mọi
+  trường hợp CNL/REMARK CNL giữ đúng kết quả cũ không phụ thuộc hai trường mới.
+- Tất cả12 CASE đã thực thi nguyên biểu thức trên Oracle với13 dòng DUAL giả có kiểu,
   không đọc chuyến bay thật, không gọi procedure, không DML/DDL/deploy database.
 - Chưa compile toàn bộ package hiện tại trên máy chủ. Cần bước3 sau khi thay BODY.
 
