@@ -1,0 +1,64 @@
+GETDAYLYFLIGHT_GETALL: BẮT BUỘC CRAFT_TYPE/REG CHO MOVED (29-11-2026)
+
+File đầy đủ đã sửa:
+20261129_FLIGHT_DAYFLIGHT_GetDaylyFlight_GetAll_moved_require_fields.sql
+
+Nguồn là đúng procedure trong tệp người dùng gửi ngày29/11/2026, không lấy bản SQL
+17/11 đang có thay đổi riêng trong workspace để ghi đè. File cũ được giữ nguyên.
+
+Thay toàn bộ PROCEDURE GetDaylyFlight_GetAll cùng tên trong PACKAGE BODY
+ATFM.FLIGHT_DAYFLIGHT đang chạy. Giữ các procedure khác, không thay toàn bộ package
+bằng file này. SPEC/chữ ký/tham số không đổi; không CREATE PROCEDURE độc lập.
+
+Đổi12 CASE xác định trạng thái từ điều kiện cũ thành:
+
+    CASE
+        WHEN a.FLIGHT_ID IS NOT NULL
+          AND a.CRAFT_TYPE IS NOT NULL
+          AND a.REGISTRATION IS NOT NULL
+          AND ( ... toàn bộ nhóm OR điều kiện cũ ... )
+        THEN 1
+        ELSE 0
+    END
+
+Đã sửa đồng nhất COUNT và cursor của các nhánh QN, QT và còn lại, cả p_STT=0/1.
+Không đặt hai điều kiện thành WHERE chung: dòng thiếu một trường chuyển về Not moved
+thay vì bị mất khỏi cả hai danh sách. Nhánh không lọc trạng thái giữ nguyên toàn bộ.
+Áp dụng cả CNL/REMARK chứa CNL vì chúng nằm trong nhóm OR tính moved hiện tại.
+Đủ hai trường vẫn phải thỏa các điều kiện FLIGHT_ID/giờ bay/đường bay trước đây.
+Đúng yêu cầu IS NOT NULL: Oracle xem chuỗi rỗng là NULL; chuỗi toàn dấu cách vẫn
+không NULL. Không thêm TRIM vào hai trường trong lần sửa này. Khác biệt cần lưu ý:
+function đẩy Finished đang TRIM REG, nên REG toàn dấu cách vẫn có thể lệch giữa hai
+tiêu chí. Nếu muốn thống nhất loại dấu cách, cần đổi điều kiện riêng sau khi xác nhận.
+
+Procedure này chỉ SELECT, KHÔNG UPDATE cờ MOVEFINISH trong bảng, không chuyển dữ liệu
+hay gọi function Finished. Không thay code C#/JavaScript/API/DLL, không cần build.
+Giữ nguyên các bộ lọc khác, quy tắc CNL/T_FLIGHTCANCEL, operators, các kiểu giờ,
+điều kiện ngày, COUNT, vị trí ROWNUM, số dòng và sắp xếp từ bản người dùng cung cấp.
+Trong bản gốc có vị trí COUNT/cursor lọc T_FLIGHTCANCEL khác nhau; bản này không sửa
+chúng hay cam kết khắc phục những chênh lệch tổng/phân trang khác ngoài hai trường mới.
+
+Triển khai:
+1. Backup PACKAGE BODY FLIGHT_DAYFLIGHT đang chạy; thay đúng một procedure bằng file mới.
+2. Compile BODY lúc ít truy cập, không thay SPEC và không kill bừa phiên đang giữ khóa.
+3. Xem lỗi compile:
+   SELECT line, position, text FROM user_errors
+   WHERE name='FLIGHT_DAYFLIGHT' AND type='PACKAGE BODY' ORDER BY sequence;
+4. Kiểm tra trên giao diện ở cả QN/QT/không chọn loại và trạng thái Moved/Not moved/All:
+   - Đủ REG/craft và đủ điều kiện cũ: Moved.
+   - REG NULL hoặc craft NULL (kể cả CNL): Not moved.
+   - All: vẫn thấy các dòng trên; không thay đổi giá trị MOVEFINISH trong DB.
+   - COUNT và danh sách đều áp dụng hai điều kiện mới.
+
+Kiểm thử:
+- Bỏ đúng24 guard mới khỏi12 CASE thu lại SHA256 nguyên procedure đính kèm,
+  chỉ chuẩn hóa LF/cuối file: b98070984c871624710a2471b1d8a2d9ff5ad971ea7fe7909bae255865a822ad.
+- Qua56 kiểm tra: mỗi CASE chạy1408 fixture trong SQLite (NULL/rỗng/dấu cách,
+  CNL/REMARK, đường bay, LD/O/F, đủ/thiếu giờ/FLIGHT_ID), kiểm tra bù nhau0/1.
+- Tất cả12 CASE đã thực thi nguyên biểu thức trên Oracle với12 dòng DUAL giả có kiểu,
+  không đọc chuyến bay thật, không gọi procedure, không DML/DDL/deploy database.
+- Chưa compile toàn bộ package hiện tại trên máy chủ. Cần bước3 sau khi thay BODY.
+
+Chạy lại kiểm thử:
+python tests/test_getdaylyflight_moved_required_fields.py
+python tests/test_getdaylyflight_moved_required_fields.py --oracle
