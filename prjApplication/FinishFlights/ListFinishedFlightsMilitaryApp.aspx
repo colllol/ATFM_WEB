@@ -88,6 +88,13 @@
             border: 0px;
             width: 100%;
         }
+        /* Chi bo vien o text trong danh sach, ke ca focus/vien inline tu validation. */
+        #tblSource input[type="text"],
+        #tblSource textarea {
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+        }
 	.sInputCompare {
             border-width: 0px !important;
 

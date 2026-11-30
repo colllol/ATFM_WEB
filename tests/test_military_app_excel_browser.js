@@ -20,7 +20,7 @@ const css = Array.from(source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi), m
 const profile = path.join(os.tmpdir(), 'atfm-military-excel-' + Date.now());
 let result, finish; const done = new Promise(resolve => { finish = resolve; });
 const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/bootstrap.css"><style>${css}body{font:13px Arial;margin:16px}*{box-sizing:border-box}.wid_75px{width:75px}.wid_60px{width:60px}.wid_80px{width:80px}.wid_85px{width:85px}.wid_70px{width:70px}</style></head><body>
-<h3>Daily Statistic — Military Accepted</h3><form onsubmit="event.preventDefault();window.submitted=true">${toolbar}${grid}</form><input type="checkbox" id="chkKhbDelete">
+<h3>Daily Statistic — Military Accepted</h3><form onsubmit="event.preventDefault();window.submitted=true">${toolbar}${grid}</form><input type="checkbox" id="chkKhbDelete"><input id="outsideGridText" type="text" style="border:2px solid red;display:none">
 <script src="/jquery.js"></script><script>
 var urlApi='/fixture/', pageSize=100, isSearch=true, ddlPageSize=document.getElementById('ddlPageSize'), ddlTime_ID=document.getElementById('ddlTime');
 var requests=[], alerts=[], downloads=[], blobs=[], revoked=[], errors=[];
@@ -43,6 +43,13 @@ try{
  value('txtOper',' MIL ');value('txtCALLSIGN',' MIL00 ');value('txtRegis',' VN001 ');value('txtPurpose',' MIL ');value('txtATD','300005');value('txtATA','300105');value('txtREMARK','Thông tin');value('ddlTime','3');value('txtFromTime','0000');value('txtToTime','2359');
  const labels=el('tblSource').tHead.rows[1].cells,row=el('tblSource').tBodies[0].rows[0];
  ok(labels.length===21&&row.cells.length===21,'unchanged 21-column indices');
+ const textControls=Array.from(el('tblSource').querySelectorAll('input[type=text],textarea'));
+ textControls.forEach(input=>{input.style.border='1px solid red';input.style.boxShadow='0 0 3px red';});
+ ok(textControls.every(input=>getComputedStyle(input).borderTopWidth==='0px'&&getComputedStyle(input).borderRightWidth==='0px'&&getComputedStyle(input).boxShadow==='none'),'all table text fields and textarea borderless, including inline validation');
+ const focused=row.querySelector('input[type=text]');focused.focus();
+ ok(getComputedStyle(focused).borderTopWidth==='0px'&&getComputedStyle(focused).boxShadow==='none','focus does not restore input border/shadow');focused.blur();
+ ok(getComputedStyle(el('outsideGridText')).borderTopWidth==='2px','outside/popup text border unaffected');
+ ok(parseFloat(getComputedStyle(row.cells[0]).borderTopWidth)>0,'table cell grid lines preserved');
  for(const [n,name,width] of [[10,'REGIS',100],[13,'PURPOSE',90],[15,'ATD',76],[16,'ATA',76]]){
   ok(labels[n-1].textContent===name&&getComputedStyle(labels[n-1]).display!=='none'&&getComputedStyle(row.cells[n-1]).display!=='none','visible '+name);
   ok(labels[n-1].getBoundingClientRect().width>=width&&row.cells[n-1].querySelector('input').value!=='','readable '+name);
