@@ -14,7 +14,7 @@ const search = section('        function GetObjectSearch(preservePaging)', '    
 const dates = section('        function parseMilitarySlashDate(value)', '        function militaryAddDays(value, days)');
 const excel = section('    <!-- BEGIN military app Excel:', '    <!-- END military app Excel -->').match(/<script>([\s\S]*?)<\/script>/)[1];
 assert(!/ExcuteReturn|FinishedFlights\/|MAKE_FINISHED|\.zip|generate_excel\(/i.test(excel), 'new export is read-only military API, no legacy export');
-const toolbar = section('    <div id="abcxyz"', '        <label class="radio-inline" style="display: none;">') + '</div>';
+const toolbar = section('    <div id="abcxyz"', '        <!--') + '</div>';
 const grid = section('    <div id="exportid"', '    <div id="popMilitaryEdit"').replace(' runat="server"', '');
 const css = Array.from(source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi), m => m[1]).join('\n');
 const profile = path.join(os.tmpdir(), 'atfm-military-excel-' + Date.now());
@@ -50,6 +50,11 @@ try{
  for(const n of [11,12,14,17,19])ok(getComputedStyle(labels[n-1]).display==='none','internal column still hidden '+n);
  ok(row.querySelector('[onclick*=editMilitaryAppFlight]')&&row.querySelector('[onclick*=btnDeleteOnclick]'),'existing row actions preserved');
  ok(getComputedStyle(button).display!=='none'&&button.type==='button','visible Excel button, no postback');
+ const total=el('totalsfinished'),send=el('btnSendMess');
+ ok(document.querySelectorAll('#totalsfinished').length===1&&send.nextElementSibling===total,'one total counter immediately after Send Mess');
+ ok(getComputedStyle(total).display!=='none'&&total.getBoundingClientRect().width>0&&total.getAttribute('aria-live')==='polite','total visible and accessible');
+ $('#totalsfinished').html('Tổng số : <b>201</b>');
+ ok(total.textContent.includes('201')&&el('tblSource').tBodies[0].rows.length===1,'existing API total target shows whole result count, not page length');
  const oldHtml=el('tblSource').tBodies[0].innerHTML,oldPage=el('tblSource').getAttribute('data-pageindex');
  let req=click();click();ok(requests.length===1&&button.disabled&&button.getAttribute('aria-busy')==='true','repeat click locked');
  const p=JSON.parse(req.o.data);

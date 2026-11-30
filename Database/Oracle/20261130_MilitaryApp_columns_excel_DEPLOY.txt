@@ -10,6 +10,8 @@ LISTFINISHEDFLIGHTSMILITARYAPP - COT BO SUNG VA EXPORT EXCEL (30-11-2026)
    truoc day bi CSS an. Ban nay bo an 4 cot, giu nguyen 21 vi tri cot de
    khong anh huong cac ham edit, update, delete, phan trang hien tai.
    Khong doi popup edit hay quy trinh luu, Accepted, Export Message, Send Mess.
+   Tong so ban ghi hien thi ngay canh nut Send Mess, dung SUMRECORD cua API
+   hien tai (tong ket qua theo bo loc, khong phai so dong cua trang dang xem).
 
 3. Nut Export Excel moi goi PUT JSON den API hien tai:
    api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=GET_FINISHED_FLIGHTS_MINITARY

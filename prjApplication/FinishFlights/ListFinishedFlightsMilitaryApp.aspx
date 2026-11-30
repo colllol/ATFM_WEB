@@ -212,6 +212,8 @@
 
         #abcxyz #totalsfinished {
             white-space: nowrap;
+            padding: 0 8px;
+            font-weight: 600;
         }
 
         #abcxyz #ddlPageSize {
@@ -331,6 +333,7 @@
             <button type="button" id="btnSendMess" class="btn btn-sm btn-primary"
                 onclick="window.location.href='../MessManagement/MessManagementQS.aspx'">
                 Send Mess</button>
+            <span id="totalsfinished" role="status" aria-live="polite">Tổng số : <b>0</b></span>
             <button type="button" id="btnNews" class="btn btn-sm btn-primary" style="display: none; width: 100px" onclick="AddNews()">
                 Add New</button>
             <button type="button" id="btnUpdateAll" class="btn btn-sm btn-primary" style="display: none; width: 100px" onclick="btnInsertList_Onclick()" aria-hidden="true">
@@ -338,8 +341,6 @@
             <span id="militaryExcelStatus" role="status" aria-live="polite"></span>
         </div>
 
-        <label class="radio-inline" style="display: none;">
-            <span id="totalsfinished">Tổng số : <b>0</b></span></label>
         <!--
 
         <b>OPER :</b>
