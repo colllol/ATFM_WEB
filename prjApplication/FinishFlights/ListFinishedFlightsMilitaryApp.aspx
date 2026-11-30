@@ -22,17 +22,20 @@
             min-width: 200px;
         }
         /* An cac cot chi dung cho du lieu noi bo tren danh sach chuyen bay. */
-        #tblSource th:nth-child(10), #tblSource td:nth-child(10),
         #tblSource th:nth-child(11), #tblSource td:nth-child(11),
         #tblSource th:nth-child(12), #tblSource td:nth-child(12),
-        #tblSource th:nth-child(13), #tblSource td:nth-child(13),
         #tblSource th:nth-child(14), #tblSource td:nth-child(14),
-        #tblSource th:nth-child(15), #tblSource td:nth-child(15),
-        #tblSource th:nth-child(16), #tblSource td:nth-child(16),
         #tblSource th:nth-child(17), #tblSource td:nth-child(17),
         #tblSource th:nth-child(19), #tblSource td:nth-child(19) {
             display: none;
         }
+        /* Giu thu tu cot de cac ham edit/update hien tai khong bi lech chi so. */
+        #tblSource th:nth-child(10), #tblSource td:nth-child(10) { min-width: 100px; }
+        #tblSource th:nth-child(13), #tblSource td:nth-child(13) { min-width: 90px; }
+        #tblSource th:nth-child(15), #tblSource td:nth-child(15),
+        #tblSource th:nth-child(16), #tblSource td:nth-child(16) { min-width: 76px; }
+        .military-app-grid { max-width: 100%; overflow-x: auto; }
+        #militaryExcelStatus { font-size: 12px; }
         .table-container
         {
             max-height: 500px;
@@ -188,6 +191,7 @@
         #abcxyz > .military-toolbar-actions {
             display: flex;
             flex: 0 0 100%;
+            flex-wrap: wrap;
             align-items: center;
             gap: 5px;
             padding-top: 5px;
@@ -321,6 +325,9 @@
             <button type="button" id="btnExportQsMessage" class="btn btn-sm btn-primary"
                 onclick="btnExportQsMessage_OnClick()">
                 Export Message</button>
+            <button type="button" id="btnExportMilitaryExcel" class="btn btn-sm btn-success"
+                onclick="MilitaryAppExcel.exportExcel()" title="Xuất tất cả kết quả đã lưu theo bộ lọc hiện tại">
+                <i class="ace-icon fa fa-file-excel-o"></i> Export Excel</button>
             <button type="button" id="btnSendMess" class="btn btn-sm btn-primary"
                 onclick="window.location.href='../MessManagement/MessManagementQS.aspx'">
                 Send Mess</button>
@@ -328,6 +335,7 @@
                 Add New</button>
             <button type="button" id="btnUpdateAll" class="btn btn-sm btn-primary" style="display: none; width: 100px" onclick="btnInsertList_Onclick()" aria-hidden="true">
                 Update All</button>
+            <span id="militaryExcelStatus" role="status" aria-live="polite"></span>
         </div>
 
         <label class="radio-inline" style="display: none;">
@@ -394,7 +402,7 @@
         <input id="chkKhbDelete" onchange="chkKhbDelete_CheckedChanged();" type="radio" name="optradio" />CANCEL
     </label>
 
-    <div id="exportid" runat="server">
+    <div id="exportid" runat="server" class="military-app-grid">
 
         <table id="tblSource" class="table table-bordered">
             <caption>
@@ -998,18 +1006,18 @@
 
 
 
-        function GetObjectSearch() {
+        function GetObjectSearch(preservePaging) {
             var _obj = {};
             var currentPageIndex;
 
-            if (isSearch) {
+            if (isSearch && !preservePaging) {
                 $('#tblSource').attr('data-pageIndex', 1);
             }
 
             currentPageIndex = parseInt($('#tblSource').attr('data-pageIndex'), 10);
             if (isNaN(currentPageIndex) || currentPageIndex < 1) {
                 currentPageIndex = 1;
-                $('#tblSource').attr('data-pageIndex', currentPageIndex);
+                if (!preservePaging) $('#tblSource').attr('data-pageIndex', currentPageIndex);
             }
 
             _obj['P_PAGESIZE'] = parseInt(ddlPageSize.value, 10);
@@ -1045,7 +1053,7 @@
             _obj['P_CAT_HA'] = parseInt(ddlTime_ID.value, 10) || 0;
 
 
-            isSearch = false;
+            if (!preservePaging) isSearch = false;
             return _obj;
         }
 
@@ -2780,4 +2788,144 @@
     </script>
 
 
+    <!-- BEGIN military app Excel: read-only, current military API, no DLL change -->
+    <script>
+        var MilitaryAppExcel = (function ($) {
+            'use strict';
+            var busy = false;
+            var maxRows = 20000;
+            var columns = [
+                ['OPER', 'OPER'], ['FLIGHTDATE', 'FLIGHTDATE'], ['CALLSIGN', 'CALLSIGN'],
+                ['FROM', 'FROM_AIRP'], ['TO', 'TO_AIRP'], ['VIA', 'VIA'], ['ETD', 'ETD'],
+                ['REGIS', 'REGIS'], ['PURPOSE', 'PURPOSE'], ['ATD', 'ATD'], ['ATA', 'ATA'],
+                ['REMARK', 'REMARK'], ['LASTUSER', 'USERCREATE']
+            ];
+
+            function status(text, error) {
+                $('#militaryExcelStatus').text(text).toggleClass('text-danger', !!error)
+                    .toggleClass('text-success', !error);
+            }
+            function hasUnsavedRows() {
+                var dirty = false;
+                // Khong tinh hang bo loc thead (cung mang isinsertflight="true").
+                $('#tblSource tbody > tr').each(function () {
+                    if ($(this).attr('isinsertflight') === 'true' || $(this).attr('data-isUpdate') === 'true') dirty = true;
+                    $(this).find('[data-oldValue]').each(function () {
+                        var oldValue = String($(this).attr('data-oldValue')).replace(/\r\n?/g, '\n');
+                        var value = String($(this).val() == null ? '' : $(this).val()).replace(/\r\n?/g, '\n');
+                        if (oldValue !== value) dirty = true;
+                    });
+                });
+                return dirty;
+            }
+            function parseRows(data) {
+                if (!data || data.Code == null || !/^(0|00)$/.test(String(data.Code).trim())) {
+                    throw new Error(data && data.Message ? data.Message : 'API không trả kết quả thành công.');
+                }
+                var rows = data.ListValue;
+                if (typeof rows === 'string') rows = JSON.parse(rows);
+                if (rows == null) rows = [];
+                if (!Array.isArray(rows)) throw new Error('Dữ liệu API không phải danh sách chuyến bay.');
+                if (!rows.length) return rows;
+                var rawTotal = rows[0] && rows[0].SUMRECORD;
+                var total = Number(rawTotal);
+                if (rawTotal == null || !/^\d+$/.test(String(rawTotal)) || !isFinite(total) || total < 1) {
+                    throw new Error('API thiếu tổng số bản ghi SUMRECORD; chưa xuất file.');
+                }
+                if (total > maxRows) throw new Error('Có hơn 20.000 chuyến. Vui lòng thu hẹp khoảng ngày/bộ lọc rồi xuất lại.');
+                if (rows.length !== total) throw new Error('API trả ' + rows.length + '/' + total + ' chuyến; chưa xuất file để tránh thiếu dữ liệu.');
+                for (var i = 0; i < rows.length; i++) {
+                    if (!rows[i] || typeof rows[i] !== 'object' || Number(rows[i].SUMRECORD) !== total) {
+                        throw new Error('Tổng số bản ghi API không nhất quán; vui lòng thử lại.');
+                    }
+                }
+                return rows;
+            }
+            function escapeHtml(value) {
+                return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            }
+            function excelText(value) {
+                var text = String(value == null ? '' : value).replace(/[\r\n\t]+/g, ' ');
+                // Du lieu chi la text, khong cho Excel hieu noi dung dien van la cong thuc.
+                if (/^[\s\x00-\x1f]*[=+@-]/.test(text)) text = "'" + text;
+                return escapeHtml(text);
+            }
+            function flightDate(value) {
+                if (value == null || value === '') return '';
+                var text = String(value);
+                var iso = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:T|\s|$)/);
+                if (iso) return iso[3] + '-' + iso[2] + '-' + iso[1];
+                if (/^\d{2}[-/]\d{2}[-/]\d{4}$/.test(text)) return text.replace(/\//g, '-');
+                throw new Error('Định dạng FLIGHTDATE không hợp lệ: ' + text);
+            }
+            function buildHtml(rows) {
+                var html = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><table border="1"><thead><tr><th>No</th>';
+                columns.forEach(function (column) { html += '<th>' + column[0] + '</th>'; });
+                html += '</tr></thead><tbody>';
+                rows.forEach(function (row, index) {
+                    html += '<tr><td>' + (index + 1) + '</td>';
+                    columns.forEach(function (column) {
+                        var value = column[1] === 'FLIGHTDATE' ? flightDate(row.FLIGHTDATE) : row[column[1]];
+                        html += '<td style="mso-number-format:\'\\@\';white-space:nowrap">' + excelText(value) + '</td>';
+                    });
+                    html += '</tr>';
+                });
+                return html + '</tbody></table></body></html>';
+            }
+            function download(rows, filters) {
+                var blob = new Blob(['\uFEFF', buildHtml(rows)], { type: 'application/vnd.ms-excel;charset=utf-8' });
+                var url = window.URL.createObjectURL(blob);
+                var link = document.createElement('a');
+                link.href = url;
+                link.download = 'Finished_Military_Accepted_' + filters.P_STARTDATE + '_' + filters.P_FINISHDATE + '_' + Date.now() + '.xls';
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                try { link.click(); }
+                finally {
+                    link.parentNode.removeChild(link);
+                    window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 1000);
+                }
+            }
+            function exportExcel() {
+                if (busy) return;
+                status('', false);
+                if (!syncMilitarySearchDates(true)) return;
+                if (hasUnsavedRows()) {
+                    status('Có dữ liệu chưa lưu trên bảng. Hãy lưu hoặc tải lại trước khi xuất Excel.', true);
+                    return;
+                }
+                // Snapshot bo loc; khong doi pageIndex/pageSize/isSearch cua luoi.
+                var filters = GetObjectSearch(true);
+                filters.P_PAGEINDEX = 0;
+                filters.P_PAGESIZE = maxRows;
+                busy = true;
+                var $button = $('#btnExportMilitaryExcel').prop('disabled', true).attr('aria-busy', 'true');
+                status('Đang xuất theo bộ lọc lúc bấm Export Excel...', false);
+                // Mot request/cursor, tranh lap hoac sot khi du lieu doi giua nhieu trang.
+                $.ajax({
+                    method: 'PUT',
+                    url: urlApi + 'api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=GET_FINISHED_FLIGHTS_MINITARY',
+                    contentType: 'application/json; charset=utf-8', dataType: 'json',
+                    data: JSON.stringify(filters), timeout: 120000
+                }).done(function (data) {
+                    try {
+                        var rows = parseRows(data);
+                        if (!rows.length) { status('Không có dữ liệu theo bộ lọc để xuất.', false); return; }
+                        download(rows, filters);
+                        status('Đã xuất ' + rows.length + ' chuyến vào một file Excel.', false);
+                    } catch (error) {
+                        status('Export Excel: ' + error.message, true);
+                    }
+                }).fail(function (xhr, state) {
+                    status('Export Excel: ' + (state === 'timeout' ? 'API quá thời gian chờ.' : 'Không tải được dữ liệu (HTTP ' + xhr.status + ').'), true);
+                }).always(function () {
+                    busy = false;
+                    $button.prop('disabled', false).attr('aria-busy', 'false');
+                });
+            }
+            return { exportExcel: exportExcel };
+        })(jQuery);
+    </script>
+    <!-- END military app Excel -->
 </asp:Content>
