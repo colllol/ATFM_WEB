@@ -13,6 +13,8 @@ new vm.Script(scroll);
 const percent = [...markup.matchAll(/<col style="width: ([\d.]+)%"/g)].map(m => Number(m[1]));
 assert.equal(percent.length, 18); assert.equal(Math.round(percent.reduce((x, y) => x + y, 0) * 100), 10000);
 assert.equal(percent[17], 14.8);
+assert.deepEqual(percent.slice(1, 5), [12, 7, 6.3, 6.2]);
+assert(percent.slice(6, 16).every((v, i) => v < [6, 3.8, 3.8, 4, 4, 3.2, 4.2, 3.2, 4.8, 4.2][i]), 'all ten code columns smaller than previous layout');
 const profile = path.join(os.tmpdir(), 'atfm-search-layout-' + Date.now());
 let result, finish; const done = new Promise(r => { finish = r; });
 const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/bootstrap.css"><style>${styles}
@@ -26,6 +28,7 @@ try{
  const values=['1000','LD 17724/W/BQF/2025','26-12-2025','1234567','24','01-01-2026->31-12-2026','VNC919','VVNB','VVTS','OPEN','OPEN','LD','SC','VNC','TRN','P208','ALL/ATS/ROUTE/IN/AIP/R474/W1','THEO DOI KHB HANG - Nội dung Remark dài cần đọc đầy đủ, không bị mất cột hoặc cắt chữ.'];
  function addRow(fields){const row=table.tBodies[0].insertRow();fields.forEach((v,i)=>{const td=row.insertCell();if([1,3,4,5].includes(i))td.style.whiteSpace='nowrap';if(i===1){const link=document.createElement('a');link.href='#';link.className='js-view-permission';link.textContent=v;td.appendChild(link);}else td.textContent=v;});return row;}
  addRow(values);addRow(values.map((v,i)=>i===17?'REMARK_WITHOUT_SPACES_'.repeat(15):i===16?'W1/R474/Q1/W15\\nR471':i===9?'0630':i===10?'0900':v));
+ const dated=addRow(values.map((v,i)=>i===3||i===4?'30/11/2026':i===6?'HVN1238':v));
  initializeSearchExtensionScrollControls();
  const labels=table.tHead.rows[0].cells,row=table.tBodies[0].rows[0];
  ok(labels.length===18&&row.cells.length===18,'same18 columns and row order');
@@ -33,6 +36,11 @@ try{
  ok(getComputedStyle(table).fontSize==='12px','original font size retained');
  const expected=['Callsign','From','To','Etd','Eta','Type','Flight type','Oper','Purpose','Craft'];
  expected.forEach((label,i)=>ok(labels[i+6].textContent===label,'unchanged header '+label));
+ ok(Array.from(labels).slice(6,16).every((th,i)=>getComputedStyle(th).textAlign==='center'&&getComputedStyle(row.cells[i+6]).textAlign==='center'),'all ten compact headers and data centered');
+ ok([1,2,3,4].every((i,j)=>labels[i].getBoundingClientRect().width/table.getBoundingClientRect().width>[10.5,6.5,5,4.5][j]/100),'all first four permission columns widened');
+ ok([2,3,4].every(i=>{const range=document.createRange();range.selectNodeContents(dated.cells[i]);return range.getClientRects().length===1;}),'full dates in permission date, Daily, ValidHours stay on one line');
+ const headerFit=Array.from(labels).slice(6,16).map(th=>{const range=document.createRange();range.selectNodeContents(th);return [th.textContent,range.getBoundingClientRect().width,th.clientWidth];});
+ ok(headerFit.every(x=>x[1]<=x[2]),'compact header labels fit: '+JSON.stringify(headerFit));
  const tableWidth=table.getBoundingClientRect().width;
  for(const [i,max] of [[6,110],[7,85],[8,85],[9,80],[10,80],[11,80],[15,100]]){
   if(innerWidth>=1100)ok(labels[i].getBoundingClientRect().width<max,'compact width '+labels[i].textContent);
@@ -52,7 +60,10 @@ try{
  }else{
   ok(wrapper.scrollWidth>wrapper.clientWidth&&getComputedStyle(wrapper).overflowX==='auto','small screens scroll inside wrapper');
   ok(!right.disabled&&getComputedStyle(right).visibility==='visible','right arrow available for small screens');
-  right.click();await sleep(700);ok(wrapper.scrollLeft>0,'existing horizontal navigation still works');
+  // Disable smooth animation only in the fixture: virtual-time RAF scheduling is nondeterministic.
+  const browserScrollBy=wrapper.scrollBy.bind(wrapper);let stepCalls=0;
+  wrapper.scrollBy=options=>{stepCalls++;browserScrollBy({...options,behavior:'auto'});};
+  right.click();await sleep(100);ok(stepCalls===1&&wrapper.scrollLeft>0,'existing horizontal navigation still works');
   wrapper.scrollLeft=wrapper.scrollWidth;wrapper.dispatchEvent(new Event('scroll'));await sleep(100);
   ok(right.disabled&&!left.disabled&&getComputedStyle(left).visibility==='visible','arrows reflect scroll boundaries');
  }

@@ -117,6 +117,18 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
       overflow-wrap: normal;
     }
 
+    /* Nhom ma/gio tu Callsign den Craft: gon va can giua ca tieu de/du lieu. */
+    #tblSource th:nth-child(n+7):nth-child(-n+16),
+    #tblSource td:nth-child(n+7):nth-child(-n+16) {
+      text-align: center;
+      padding-left: 1px;
+      padding-right: 1px;
+    }
+
+    #tblSource th:nth-child(n+7):nth-child(-n+16) {
+      font-size: 11px;
+    }
+
     #tblSource .search-extension-col-callsign,
     #tblSource .search-extension-col-airport,
     #tblSource .search-extension-col-etd,
@@ -322,21 +334,21 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
         <!-- Tong 100%: thu gon cac cot ma/gio, danh 14.8% cho Remark. -->
         <colgroup>
           <col style="width: 3%" />
-          <col style="width: 10.5%" />
-          <col style="width: 6.5%" />
-          <col style="width: 5%" />
-          <col style="width: 4.5%" />
+          <col style="width: 12%" />
+          <col style="width: 7%" />
+          <col style="width: 6.3%" />
+          <col style="width: 6.2%" />
           <col style="width: 10%" />
-          <col style="width: 6%" />
-          <col style="width: 3.8%" />
-          <col style="width: 3.8%" />
-          <col style="width: 4%" />
-          <col style="width: 4%" />
-          <col style="width: 3.2%" />
-          <col style="width: 4.2%" />
-          <col style="width: 3.2%" />
-          <col style="width: 4.8%" />
-          <col style="width: 4.2%" />
+          <col style="width: 5.2%" />
+          <col style="width: 3.6%" />
+          <col style="width: 3.6%" />
+          <col style="width: 3.5%" />
+          <col style="width: 3.5%" />
+          <col style="width: 2.8%" />
+          <col style="width: 3.5%" />
+          <col style="width: 2.8%" />
+          <col style="width: 4.3%" />
+          <col style="width: 3.4%" />
           <col style="width: 4.5%" />
           <col style="width: 14.8%" />
         </colgroup>

@@ -15,7 +15,7 @@ assert.ok(!page.includes('SearchExtension.aspx/SearchPermissions'), 'No remainin
 assert.equal((code.match(/method: ["']PUT["']/g) || []).length, 2, 'Search and export both use PUT');
 const nonJs = page.replace(/\r\n/g, '\n').replace(/(<script\b[^>]*>)[\s\S]*?(<\/script>)/gi, '$1$2');
 assert.equal(crypto.createHash('sha256').update(nonJs).digest('hex'),
-    '97257d39cb3a3a74a0129cfe3610fe59cd86ca6c62adc576c5b755bf787304e4', 'HTML/CSS/ASPX compact-column layout baseline');
+    'e779647745d75852205bddaa9ab02f0b544d829b319ca2aa4ca93bdbf8380981', 'HTML/CSS/ASPX compact-column layout baseline');
 assert.equal(crypto.createHash('sha256').update([...page.replace(/\r\n/g, '\n')
     .matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).join('\n')).digest('hex'),
     'e2ac387e848d09751cc273e8d4fcace075ab13a70916b0a6733ca85c27a04374', 'All existing JavaScript unchanged by column resize');
