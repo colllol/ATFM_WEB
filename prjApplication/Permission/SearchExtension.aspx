@@ -100,31 +100,35 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
     #tblSource {
       font-size: 12px !important;
       width: 100%;
-      min-width: 1640px;
+      min-width: 1080px;
+      table-layout: fixed;
       margin-bottom: 0;
     }
 
     #tblSource th,
     #tblSource td {
-      white-space: nowrap;
+      padding: 5px 2px;
+      white-space: normal !important;
+      overflow-wrap: anywhere;
       vertical-align: middle;
     }
 
-    #tblSource .search-extension-col-callsign {
-      min-width: 110px;
+    #tblSource th {
+      overflow-wrap: normal;
     }
 
-    #tblSource .search-extension-col-airport {
-      min-width: 85px;
-    }
-
+    #tblSource .search-extension-col-callsign,
+    #tblSource .search-extension-col-airport,
     #tblSource .search-extension-col-etd,
-    #tblSource .search-extension-col-type {
-      min-width: 80px;
+    #tblSource .search-extension-col-type,
+    #tblSource .search-extension-col-craft {
+      min-width: 0;
     }
 
-    #tblSource .search-extension-col-craft {
-      min-width: 100px;
+    #tblSource td:nth-child(17),
+    #tblSource td:nth-child(18) {
+      white-space: pre-wrap !important;
+      text-align: left;
     }
 
     .search-extension-table-shell {
@@ -186,6 +190,7 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
       cursor: default;
       opacity: .42;
       box-shadow: none;
+      visibility: hidden;
     }
 
     .search-extension-scroll-symbol {
@@ -314,13 +319,34 @@ Assembly="CustomControl" Namespace="CustomControl" TagPrefix="cc1" %>
   <div class="search-extension-table-shell">
     <div id="searchExtensionTableScroll" class="search-extension-table-scroll">
       <table id="tblSource" class="table table-bordered" data-atfm-responsive-table="off">
+        <!-- Tong 100%: thu gon cac cot ma/gio, danh 14.8% cho Remark. -->
+        <colgroup>
+          <col style="width: 3%" />
+          <col style="width: 10.5%" />
+          <col style="width: 6.5%" />
+          <col style="width: 5%" />
+          <col style="width: 4.5%" />
+          <col style="width: 10%" />
+          <col style="width: 6%" />
+          <col style="width: 3.8%" />
+          <col style="width: 3.8%" />
+          <col style="width: 4%" />
+          <col style="width: 4%" />
+          <col style="width: 3.2%" />
+          <col style="width: 4.2%" />
+          <col style="width: 3.2%" />
+          <col style="width: 4.8%" />
+          <col style="width: 4.2%" />
+          <col style="width: 4.5%" />
+          <col style="width: 14.8%" />
+        </colgroup>
         <thead>
           <tr>
             <th></th>
             <th>Permission number</th>
             <th>Permission date</th>
             <th>Daily</th>
-            <th>ValidHours</th>
+            <th>Valid<wbr />Hours</th>
             <th>ValidDate</th>
             <th class="search-extension-col-callsign">Callsign</th>
 
