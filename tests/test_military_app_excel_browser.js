@@ -2,8 +2,11 @@
 // Actual ASPX styles, toolbar, 21-column renderer and Excel code; synthetic API only.
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const cp = require('child_process'), assert = require('assert/strict'), vm = require('vm');
-const root = path.resolve(__dirname, '..'), mobile = process.argv.includes('--mobile');
+const root = path.resolve(__dirname, '..'), mobile = process.argv.includes('--mobile'), compact = process.argv.includes('--compact');
 const source = fs.readFileSync(path.join(root, 'prjApplication/FinishFlights/ListFinishedFlightsMilitaryApp.aspx'), 'utf8');
+assert.equal(require('crypto').createHash('sha256').update([...source.replace(/\r\n/g, '\n')
+    .matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]).join('\n')).digest('hex'),
+    '6e12617816661c19af433b440f8778f0a0450b9e4e9b21e9c613083870ef3e4f', 'API/search/save/Excel JavaScript unchanged by layout change');
 let syntaxChecks = 0;
 for (const m of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
     new vm.Script(m[1].replace(/<%=.*?%>/g, 'fixture')); syntaxChecks++;
@@ -43,17 +46,27 @@ try{
  value('txtOper',' MIL ');value('txtCALLSIGN',' MIL00 ');value('txtRegis',' VN001 ');value('txtPurpose',' MIL ');value('txtATD','300005');value('txtATA','300105');value('txtREMARK','Thông tin');value('ddlTime','3');value('txtFromTime','0000');value('txtToTime','2359');
  const labels=el('tblSource').tHead.rows[1].cells,row=el('tblSource').tBodies[0].rows[0];
  ok(labels.length===21&&row.cells.length===21,'unchanged 21-column indices');
- const textControls=Array.from(el('tblSource').querySelectorAll('input[type=text],textarea'));
+ const textControls=Array.from(el('tblSource').querySelectorAll('tbody input[type=text],tbody textarea'));
  textControls.forEach(input=>{input.style.border='1px solid red';input.style.boxShadow='0 0 3px red';});
- ok(textControls.every(input=>getComputedStyle(input).borderTopWidth==='0px'&&getComputedStyle(input).borderRightWidth==='0px'&&getComputedStyle(input).boxShadow==='none'),'all table text fields and textarea borderless, including inline validation');
+ ok(textControls.every(input=>getComputedStyle(input).borderTopWidth==='0px'&&getComputedStyle(input).borderRightWidth==='0px'&&getComputedStyle(input).boxShadow==='none'),'body text fields and textarea remain borderless, including inline validation');
  const focused=row.querySelector('input[type=text]');focused.focus();
  ok(getComputedStyle(focused).borderTopWidth==='0px'&&getComputedStyle(focused).boxShadow==='none','focus does not restore input border/shadow');focused.blur();
  ok(getComputedStyle(el('outsideGridText')).borderTopWidth==='2px','outside/popup text border unaffected');
  ok(parseFloat(getComputedStyle(row.cells[0]).borderTopWidth)>0,'table cell grid lines preserved');
- for(const [n,name,width] of [[10,'REGIS',100],[13,'PURPOSE',90],[15,'ATD',76],[16,'ATA',76]]){
+ for(const [n,name,width] of [[10,'REGIS',72],[13,'PURPOSE',64],[15,'ATD',64],[16,'ATA',64]]){
   ok(labels[n-1].textContent===name&&getComputedStyle(labels[n-1]).display!=='none'&&getComputedStyle(row.cells[n-1]).display!=='none','visible '+name);
   ok(labels[n-1].getBoundingClientRect().width>=width&&row.cells[n-1].querySelector('input').value!=='','readable '+name);
  }
+ const widths=[[6,80],[7,80],[8,56],[9,64],[10,72],[13,64],[15,64],[16,64]];
+ ok(getComputedStyle(el('tblSource')).tableLayout==='fixed'&&widths.every(([n,width])=>Math.abs(labels[n-1].getBoundingClientRect().width-width)<1),'all requested columns keep exact compact widths');
+ ok([2,3,4,5,6,7,8,9,12,14,15,17,19].every(i=>{const range=document.createRange();range.selectNodeContents(labels[i]);return range.getBoundingClientRect().width<=labels[i].clientWidth;}),'column labels including PURPOSE are not clipped');
+ ok(labels[17].getBoundingClientRect().width>=180&&labels[17].getBoundingClientRect().width>labels[5].getBoundingClientRect().width*2,'Remark receives remaining width, wider than FROM/TO');
+ const headerInputs=Array.from(el('tblSource').tHead.querySelectorAll('input[type=text]')).filter(x=>x.getBoundingClientRect().width>0);
+ ok(headerInputs.every(x=>getComputedStyle(x).borderTopWidth==='1px'&&getComputedStyle(x).borderRightWidth==='1px'),'search textboxes have visible borders');
+ ok(headerInputs.every(x=>{const r=x.getBoundingClientRect(),c=x.closest('th').getBoundingClientRect();return r.left>=c.left&&r.right<=c.right;}),'search textboxes fit inside narrow columns');
+ el('txtATD').focus();ok(getComputedStyle(el('txtATD')).borderTopColor==='rgb(51, 122, 183)'&&getComputedStyle(el('txtATD')).borderTopWidth==='1px','focused search border remains visible');el('txtATD').blur();
+ ok([8,14,15].every(i=>{const input=row.cells[i].querySelector('input');return input.clientWidth>=55;}),'six-digit time controls have enough text space');
+ if(!${mobile})ok(el('exportid').scrollWidth<=el('exportid').clientWidth+1,'all visible columns fit desktop table');
  for(const n of [11,12,14,17,19])ok(getComputedStyle(labels[n-1]).display==='none','internal column still hidden '+n);
  ok(row.querySelector('[onclick*=editMilitaryAppFlight]')&&row.querySelector('[onclick*=btnDeleteOnclick]'),'existing row actions preserved');
  ok(getComputedStyle(button).display!=='none'&&button.type==='button','visible Excel button, no postback');
@@ -119,7 +132,7 @@ const server = http.createServer((req, res) => {
     await new Promise(r => server.listen(0, '127.0.0.1', r));
     const child = cp.spawn(process.env.BROWSER_EXECUTABLE || 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
         ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-background-networking', '--disable-extensions', '--user-data-dir=' + profile,
-            '--window-size=' + (mobile ? '500,1000' : '1450,1000'), '--virtual-time-budget=12000', '--screenshot=' + profile + '.png', 'http://127.0.0.1:' + server.address().port + '/'],
+            '--window-size=' + (mobile ? '500,1000' : compact ? '1280,1000' : '1450,1000'), '--virtual-time-budget=12000', '--screenshot=' + profile + '.png', 'http://127.0.0.1:' + server.address().port + '/'],
         { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
     let diagnostic = ''; child.stderr.on('data', d => { diagnostic = (diagnostic + d).slice(-1500); });
     const timer = setTimeout(() => { result = { errors: ['timeout ' + diagnostic] }; finish(); }, 45000);
@@ -128,6 +141,6 @@ const server = http.createServer((req, res) => {
     try {
         await done; clearTimeout(timer); assert.deepEqual(result.errors, []);
         await new Promise(r => { if (child.exitCode !== null) return r(); child.once('exit', r); setTimeout(r, 5000); });
-        console.log(JSON.stringify({ mode: mobile ? 'mobile' : 'desktop', syntaxChecks, ...result }));
+        console.log(JSON.stringify({ mode: mobile ? 'mobile' : compact ? 'compact desktop' : 'desktop', syntaxChecks, ...result }));
     } finally { child.kill(); server.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

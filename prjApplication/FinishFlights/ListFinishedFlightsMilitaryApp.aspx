@@ -9,18 +9,6 @@
         #tblSource input, select {
             color: black;
         }
-        /* Hiển thị cột TO trên lưới; dữ liệu có thể dài nên cho phép xuống dòng. */
-        #tblSource th:nth-child(7),
-        #tblSource td:nth-child(7) {
-            min-width: 200px;
-            white-space: pre-wrap;
-        }
-        /* Cot FROM_AIRP hien thi rong nhu danh sach ListFinishedFlightsMilitary. */
-        #tblSource th:nth-child(6),
-        #tblSource td:nth-child(6) {
-            width: 200px;
-            min-width: 200px;
-        }
         /* An cac cot chi dung cho du lieu noi bo tren danh sach chuyen bay. */
         #tblSource th:nth-child(11), #tblSource td:nth-child(11),
         #tblSource th:nth-child(12), #tblSource td:nth-child(12),
@@ -29,11 +17,25 @@
         #tblSource th:nth-child(19), #tblSource td:nth-child(19) {
             display: none;
         }
-        /* Giu thu tu cot de cac ham edit/update hien tai khong bi lech chi so. */
-        #tblSource th:nth-child(10), #tblSource td:nth-child(10) { min-width: 100px; }
-        #tblSource th:nth-child(13), #tblSource td:nth-child(13) { min-width: 90px; }
+        /* Khoa cot gon, de Remark nhan phan rong con lai; giu du 21 vi tri cot. */
+        #tblSource th, #tblSource td { min-width: 0; }
+        #tblSource th:nth-child(1), #tblSource td:nth-child(1) { width: 36px; }
+        #tblSource th:nth-child(2), #tblSource td:nth-child(2) { width: 24px; }
+        #tblSource th:nth-child(3), #tblSource td:nth-child(3) { width: 60px; }
+        #tblSource th:nth-child(4), #tblSource td:nth-child(4) { width: 98px; }
+        #tblSource th:nth-child(5), #tblSource td:nth-child(5) { width: 100px; }
+        #tblSource th:nth-child(6), #tblSource td:nth-child(6),
+        #tblSource th:nth-child(7), #tblSource td:nth-child(7) { width: 80px; }
+        #tblSource th:nth-child(8), #tblSource td:nth-child(8) { width: 56px; }
+        #tblSource th:nth-child(9), #tblSource td:nth-child(9),
+        #tblSource th:nth-child(13), #tblSource td:nth-child(13),
         #tblSource th:nth-child(15), #tblSource td:nth-child(15),
-        #tblSource th:nth-child(16), #tblSource td:nth-child(16) { min-width: 76px; }
+        #tblSource th:nth-child(16), #tblSource td:nth-child(16) { width: 64px; }
+        #tblSource th:nth-child(10), #tblSource td:nth-child(10) { width: 72px; }
+        #tblSource th:nth-child(18), #tblSource td:nth-child(18) { width: auto; min-width: 180px; }
+        #tblSource th:nth-child(20), #tblSource td:nth-child(20) { width: 80px; }
+        #tblSource th:nth-child(21), #tblSource td:nth-child(21) { width: 50px; }
+        #tblSource td:nth-child(7) { white-space: pre-wrap; }
         .military-app-grid { max-width: 100%; overflow-x: auto; }
         #militaryExcelStatus { font-size: 12px; }
         .table-container
@@ -45,6 +47,9 @@
         #tblSource {
             border-collapse: separate;
             border-spacing: 0;
+            table-layout: fixed;
+            width: 100%;
+            min-width: 1180px;
         }
         /* Hàng 1 */
         #tblSource thead tr:first-child th {
@@ -60,6 +65,7 @@
             top: 38px; /* bằng chiều cao hàng 1 */
             z-index: 19;
             height: 35px;
+            font-size: 12px;
             background: #337fb5;
             color: white;
         }
@@ -88,12 +94,32 @@
             border: 0px;
             width: 100%;
         }
-        /* Chi bo vien o text trong danh sach, ke ca focus/vien inline tu validation. */
-        #tblSource input[type="text"],
-        #tblSource textarea {
+        /* Du lieu khong vien; rieng o tim kiem thead co vien de de nhan biet. */
+        #tblSource tbody input[type="text"],
+        #tblSource tbody textarea {
             border: 0 !important;
             border-radius: 0 !important;
             box-shadow: none !important;
+            box-sizing: border-box;
+            min-width: 0;
+            max-width: 100%;
+            padding: 3px 4px;
+        }
+        #tblSource thead input[type="text"] {
+            box-sizing: border-box;
+            width: calc(100% - 8px) !important;
+            min-width: 0 !important;
+            max-width: 100%;
+            height: 28px;
+            margin: 2px 4px;
+            padding: 3px 4px;
+            border: 1px solid #9bbbd5 !important;
+            border-radius: 4px !important;
+            background: #fff;
+            box-shadow: none !important;
+        }
+        #tblSource thead input[type="text"]:focus {
+            border-color: #337ab7 !important;
         }
 	.sInputCompare {
             border-width: 0px !important;

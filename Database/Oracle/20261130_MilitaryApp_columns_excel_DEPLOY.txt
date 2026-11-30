@@ -12,8 +12,12 @@ LISTFINISHEDFLIGHTSMILITARYAPP - COT BO SUNG VA EXPORT EXCEL (30-11-2026)
    Khong doi popup edit hay quy trinh luu, Accepted, Export Message, Send Mess.
    Tong so ban ghi hien thi ngay canh nut Send Mess, dung SUMRECORD cua API
    hien tai (tong ket qua theo bo loc, khong phai so dong cua trang dang xem).
-   Bo vien/bo bong cac o text va textarea ben trong bang danh sach, ke ca
-   focus/vien inline; khong doi vien cac o popup/bo loc ngoai bang hay duong ke cot.
+   Du lieu tbody khong vien/bo bong, ke ca focus/vien inline. Rieng o tim
+   kiem thead co vien xanh nhat1px, focus xanh dam; popup/bo loc ngoai bang
+   va duong ke cot khong doi. O tim kiem tu co theo cot, khong tran o.
+   Khoa chieu rong FROM/TO80px, VIA56px, ETD/PURPOSE/ATD/ATA64px,
+   REGIS72px; Remark nhan phan rong con lai (toi thieu khoang180px).
+   Bang table-layout fixed, min-width1180px; man nho cuon ngang trong bang.
 
 3. Nut Export Excel moi goi PUT JSON den API hien tai:
    api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=GET_FINISHED_FLIGHTS_MINITARY
