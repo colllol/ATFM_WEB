@@ -186,6 +186,12 @@ namespace QLB.API.Data
                 if (Id == -99)
                 {
                     LogAPI.LogToFile(LogFileType.EXCEPTION, "PermMasterNoRepository.CreatePermMasterNo:");
+                    oResponse.Code = "-1";
+                    oResponse.Message = "Có lỗi trong quá trình lấy dữ liệu";
+                }
+                else if (Id == -1)
+                {
+                    LogAPI.LogToFile(LogFileType.EXCEPTION, "PermMasterNoRepository.CreatePermMasterNo:");
                     oResponse.Code = "-99";
                     oResponse.Message = "Có lỗi trong quá trình lấy dữ liệu";
                 }
@@ -211,6 +217,14 @@ namespace QLB.API.Data
 
             try
             {
+                if (oPERMMASTERNO == null || oPERMMASTERNO.ID <= 0)
+                {
+                    oResponse.Code = "-1";
+                    oResponse.Message = "ID không hợp lệ. ID phải là số lớn hơn 0.";
+                    oResponse.Value = -1;
+                    return oResponse;
+                }
+
                 PermMasterNoDAL objDAL = new PermMasterNoDAL();
                 //Int32 Id = objDAL.UpdatePermMasterNo(oPERMMASTERNO);
                 Int64 Id = objDAL.UpdatePermMasterNo(oPERMMASTERNO);

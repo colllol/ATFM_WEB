@@ -738,7 +738,7 @@ namespace QLB.BusinessLogic
                 List<OracleParameter> lisParam = GetOracleParameterApiExtension(packageName, produceName, obj);
                 if (lisParam.Count > 0)
                     cmd.Parameters.AddRange(lisParam.ToArray());
-                cmd.ExecuteReader();
+                //cmd.ExecuteReader();
                 OracleDataAdapter oda = new OracleDataAdapter(cmd);
                 oda.Fill(ds);
                 cmd.Connection.Close();

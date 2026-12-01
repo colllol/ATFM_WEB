@@ -117,9 +117,9 @@ namespace QLB.API.Data
                 oResponse.Code = Id.ToString();
                 if (Id == -1)
                 {
+                    LogAPI.LogToFile(LogFileType.EXCEPTION, "PermMasterScRepository.CreatePermMasterSc:");
                     oResponse.Code = "-1";
-                    oResponse.Message = "Dữ liệu đã tồn tại";
-                    oResponse.Value = -1;
+                    oResponse.Message = "Có lỗi trong quá trình lấy dữ liệu";
                 }
                 else if (Id == -99)
                 {
@@ -149,14 +149,15 @@ namespace QLB.API.Data
 
             try
             {
+                /**/
                 PermMasterScDAL objDAL = new PermMasterScDAL();
                 Int64 Id = objDAL.UpdatePermMasterSc(oPERMMASTER_SC);
                 oResponse.Code = Id.ToString();
                 if (Id == -1)
                 {
+                    LogAPI.LogToFile(LogFileType.EXCEPTION, "PermMasterScRepository.CreatePermMasterSc:");
                     oResponse.Code = "-1";
-                    oResponse.Message = "Dữ liệu đã tồn tại";
-                    oResponse.Value = -1;
+                    oResponse.Message = "Có lỗi trong quá trình lấy dữ liệu";
                 }
                 else if (Id == -99)
                 {

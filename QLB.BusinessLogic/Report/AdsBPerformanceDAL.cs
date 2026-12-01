@@ -18,7 +18,7 @@ namespace QLB.BusinessLogic
             public string ToAirp { get; set; }
             public string Etd { get; set; }
             public string Eta { get; set; }
-            public int Status { get; set; }
+            public string Status { get; set; }
             public DateTime FlightDate { get; set; }
             public string UpdatedAtUtc { get; set; }
             public string PermType { get; set; }
@@ -66,7 +66,7 @@ namespace QLB.BusinessLogic
                     Etd = item.Etd,
                     Eta = item.Eta,
                     Status = item.Status,
-                    StatusText = item.Status == 1 ? "VVHN" : (item.Status == 2 ? "VVHM" : "Không xác định"),
+                    StatusText = MapStatusText(item.Status),
                     Date = item.FlightDate.ToString("dd/MM/yyyy"),
                     UpdatedAtUtc = item.UpdatedAtUtc
                 }).ToList()
@@ -110,7 +110,7 @@ namespace QLB.BusinessLogic
                             ToAirp = Convert.ToString(reader["TO_AIRP"]).Trim(),
                             Etd = Convert.ToString(reader["ETD"]).Trim(),
                             Eta = Convert.ToString(reader["ETA"]).Trim(),
-                            Status = reader["STATUS"] == DBNull.Value ? 0 : Convert.ToInt32(reader["STATUS"], CultureInfo.InvariantCulture),
+                            Status = reader["STATUS"] == DBNull.Value ? null : Convert.ToString(reader["STATUS"], CultureInfo.InvariantCulture).Trim(),
                             FlightDate = Convert.ToDateTime(reader["LOG_DATE"], CultureInfo.InvariantCulture),
                             UpdatedAtUtc = Convert.ToString(reader["UPDATED_AT_UTC"]).Trim(),
                             PermType = Convert.ToString(reader["PERMTYPE"]).Trim().ToUpperInvariant(),
@@ -120,6 +120,17 @@ namespace QLB.BusinessLogic
                 }
             }
             return result;
+        }
+
+        private static string MapStatusText(string status)
+        {
+            switch ((status ?? String.Empty).Trim())
+            {
+                case "1": return "VVHN";
+                case "2": return "VVHM";
+                case "1,2": return "VVHN + VVHM";
+                default: return "Không xác định";
+            }
         }
 
         private static OracleConnection CreateConnection()

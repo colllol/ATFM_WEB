@@ -61,7 +61,7 @@ namespace QLB.BusinessLogic
 
         public DataTable GetPerm_GoingOnById(Int64 id)
         {
-            return new oDataProvider().ExecuteDatase("A_TEST_SEARCH", " "
+            return new oDataProvider().ExecuteDatase("A_TEST_SEARCH", "GetPermById_GoingOn"
                             , new OracleParameter("P_ID", id)).Tables[0];
         }
 

@@ -126,6 +126,7 @@
     <Compile Include="Report\AdsBPerformanceDAL.cs" />
     <Compile Include="Report\FlightAnalyticsDAL.cs" />
     <Compile Include="Report\ReportAirportDAL.cs" />
+    <Compile Include="REPORTNEW\AdsbPerformanceLogsDAL.cs" />
     <Compile Include="SLOTS\SlotComparisonDAL.cs" />
     <Compile Include="SLOTS\SlotsTableDAL.cs" />
     <Compile Include="Report\ReportBTCDAL.cs" />

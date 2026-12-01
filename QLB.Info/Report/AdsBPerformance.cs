@@ -41,7 +41,7 @@ namespace QLB.Info
         public string ToAirp { get; set; }
         public string Etd { get; set; }
         public string Eta { get; set; }
-        public int Status { get; set; }
+        public string Status { get; set; }
         public string StatusText { get; set; }
         public string Date { get; set; }
         public string UpdatedAtUtc { get; set; }

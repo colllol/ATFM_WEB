@@ -254,6 +254,7 @@
     <Compile Include="Controllers\ReportNew\SlotCompareController.cs" />
     <Compile Include="Controllers\Report\FlightAnalyticsController.cs" />
     <Compile Include="Controllers\Report\ReportAirportController.cs" />
+    <Compile Include="Controllers\REPORTNEW\AdsbPerformanceLogsController.cs" />
     <Compile Include="Controllers\SLOTS\SlotComparisonController.cs" />
     <Compile Include="Controllers\SLOTS\SlotsTableController.cs" />
     <Compile Include="Controllers\Report\ReportBTCController.cs" />
@@ -324,6 +325,7 @@
     <Compile Include="Data\Report\FlightAnalyticsRepository.cs" />
     <Compile Include="Data\Report\ReportAirportRepository.cs" />
     <Compile Include="Data\SLOTS\SlotsRepository.cs" />
+    <Compile Include="Data\REPORTNEW\AdsbPerformanceLogsRepository.cs" />
     <Compile Include="Data\Report\ReportBTCRepository.cs" />
     <Compile Include="Data\Report\ReportDHBRepository.cs" />
     <Compile Include="Data\Report\ReportStatisticRepository.cs" />
@@ -506,7 +508,7 @@
     <VisualStudio>
       <FlavorProperties GUID="{349c5851-65df-11da-9384-00065b846f21}">
         <WebProjectProperties>
-          <UseIIS>True</UseIIS>
+          <UseIIS>False</UseIIS>
           <AutoAssignPort>True</AutoAssignPort>
           <DevelopmentServerPort>50590</DevelopmentServerPort>
           <DevelopmentServerVPath>/</DevelopmentServerVPath>

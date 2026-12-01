@@ -19,32 +19,59 @@ namespace QLB.BusinessLogic
         public FlightStatusRateResponse GetStatus(FlightAnalyticsRequest request)
         {
             DateTime from, to; Validate(request, out from, out to);
-            var rows = Load(from, to, Filter(request.Oper), Filter(request.Airport), request.CurrentDay, "LD");
-            return new FlightStatusRateResponse { Source = request.CurrentDay ? "T_DAY_FLIGHTS_GOINGON" : "T_FINISHED_FLIGHTS", Total = rows.Count, Finished = rows.Count(x => x.Status == "FINISHED"), Cancel = rows.Count(x => x.Status == "CANCEL"), Delay = rows.Count(x => x.Status.StartsWith("DELAY", StringComparison.Ordinal)), Wait = rows.Count(x => x.Status == "WAIT"), Flights = rows };
+            bool live = request.CurrentDay || (from.Date == DateTime.Today && to.Date == DateTime.Today);
+            var rows = Load(from, to, Filter(request.Oper), Filter(request.Airport), live, "LD");
+            return new FlightStatusRateResponse { Source = live ? "T_DAY_FLIGHTS_GOINGON" : "T_FINISHED_FLIGHTS", Total = rows.Count, Finished = rows.Count(x => x.Status == "FINISHED"), Cancel = rows.Count(x => x.Status == "CANCEL"), Delay = rows.Count(x => x.Status.StartsWith("DELAY", StringComparison.Ordinal)), Wait = rows.Count(x => x.Status == "WAIT"), Flights = rows };
         }
 
         public List<string> GetOperators(FlightAnalyticsRequest request)
         {
             DateTime from, to; Validate(request, out from, out to); var result = new List<string>();
-            const string sql = @"SELECT OPER_ID FROM (SELECT UPPER(TRIM(OPER_ID)) OPER_ID FROM T_DAY_FLIGHTS_GOINGON WHERE PERMTYPE='LD' AND OPER_ID IS NOT NULL AND FLIGHTDATE>=:fromDate AND FLIGHTDATE<:toDate UNION SELECT UPPER(TRIM(OPER_ID)) FROM T_FINISHED_FLIGHTS WHERE PERMTYPE='LD' AND OPER_ID IS NOT NULL AND FLIGHTDATE>=:fromDate AND FLIGHTDATE<:toDate) ORDER BY OPER_ID";
+            const string sql = @"SELECT OPER_ID FROM (SELECT UPPER(TRIM(OPER_ID)) OPER_ID FROM T_DAY_FLIGHTS_GOINGON WHERE PERMTYPE='LD' AND OPER_ID IS NOT NULL AND FLIGHTDATE>=:fromDate AND FLIGHTDATE<:toDate UNION SELECT UPPER(TRIM(OPER_ID)) FROM T_FINISHED_FLIGHTS WHERE ISACCEPTED=1 AND PERMTYPE='LD' AND OPER_ID IS NOT NULL AND FLIGHTDATE>=:fromDate AND FLIGHTDATE<:toDate) ORDER BY OPER_ID";
             using (var c = Connection()) using (var cmd = new OracleCommand(sql, c)) { cmd.BindByName = true; cmd.Parameters.Add("fromDate", OracleDbType.Date).Value = from; cmd.Parameters.Add("toDate", OracleDbType.Date).Value = to.AddDays(1); c.Open(); using (var r = cmd.ExecuteReader()) while (r.Read()) result.Add(Convert.ToString(r[0])); }
             return result;
         }
 
         public FlightOperationOverviewResponse GetOverview(FlightAnalyticsRequest request)
         {
-            DateTime from, to; Validate(request, out from, out to); var rows = Load(from, to, null, Filter(request.Airport), false, "LD").Where(Completed).ToList();
+            DateTime from, to; Validate(request, out from, out to); bool live = request.CurrentDay || (from.Date == DateTime.Today && to.Date == DateTime.Today);
+            var rows = Load(from, to, null, Filter(request.Airport), live, "LD").Where(Completed).ToList();
             var airports = AirportRows(rows);
-            return new FlightOperationOverviewResponse { Source="T_FINISHED_FLIGHTS", Total=rows.Count, Finished=rows.Count(x=>x.Status=="FINISHED"), Delay=rows.Count(x=>x.Status.StartsWith("DELAY")), AirportCount=airports.Count, TotalDepartures=airports.Sum(x=>x.Departures), TotalArrivals=airports.Sum(x=>x.Arrivals), Airports=airports, Flights=rows };
+            int totalDepartures = airports.Sum(x => x.Departures);
+            int totalArrivals = airports.Sum(x => x.Arrivals);
+            int duplicates = Math.Max(0, totalDepartures + totalArrivals - rows.Count);
+            return new FlightOperationOverviewResponse { Source=live ? "T_DAY_FLIGHTS_GOINGON" : "T_FINISHED_FLIGHTS", Total=rows.Count + duplicates, Finished=rows.Count(x=>x.Status=="FINISHED"), Delay=rows.Count(x=>x.Status.StartsWith("DELAY")), DuplicateMovements=duplicates, AirportCount=airports.Count, TotalDepartures=totalDepartures, TotalArrivals=totalArrivals, Airports=airports, Flights=rows };
         }
 
         public FlightTrendResponse GetTrend(FlightAnalyticsRequest request)
         {
-            DateTime from,to; Validate(request,out from,out to); string mode=String.Equals(request.Period,"month",StringComparison.OrdinalIgnoreCase)?"month":"day"; if(mode=="day"&&(to-from).TotalDays>366) throw new ArgumentException("Chế độ theo ngày hỗ trợ tối đa 367 ngày.");
-            DateTime pf=from.AddYears(-1), pt=to.AddYears(-1); var current=Load(from,to,Filter(request.Oper),Filter(request.Airport),false,"LD").Where(Completed).ToList(); var previous=Load(pf,pt,Filter(request.Oper),Filter(request.Airport),false,"LD").Where(Completed).ToList();
-            var cg=current.GroupBy(x=>Bucket(DateTime.ParseExact(x.FlightDate,"yyyy-MM-dd",CultureInfo.InvariantCulture),mode)).ToDictionary(x=>x.Key,x=>x.Count()); var pg=previous.GroupBy(x=>Bucket(DateTime.ParseExact(x.FlightDate,"yyyy-MM-dd",CultureInfo.InvariantCulture),mode)).ToDictionary(x=>x.Key,x=>x.Count());
-            var labels=new List<string>(); var cv=new List<int>(); var pv=new List<int>(); DateTime cursor=mode=="month"?new DateTime(from.Year,from.Month,1):from.Date,end=mode=="month"?new DateTime(to.Year,to.Month,1):to.Date; while(cursor<=end){ labels.Add(mode=="month"?cursor.ToString("MM/yyyy"):cursor.ToString("dd/MM")); int v; cv.Add(cg.TryGetValue(Bucket(cursor,mode),out v)?v:0); pv.Add(pg.TryGetValue(Bucket(cursor.AddYears(-1),mode),out v)?v:0); cursor=mode=="month"?cursor.AddMonths(1):cursor.AddDays(1); }
-            int diff=current.Count-previous.Count; return new FlightTrendResponse { Source="T_FINISHED_FLIGHTS",Period=mode,CurrentFrom=from.ToString("dd/MM/yyyy"),CurrentTo=to.ToString("dd/MM/yyyy"),PreviousFrom=pf.ToString("dd/MM/yyyy"),PreviousTo=pt.ToString("dd/MM/yyyy"),CurrentTotal=current.Count,PreviousTotal=previous.Count,CurrentFinished=current.Count(x=>x.Status=="FINISHED"),CurrentDelay=current.Count(x=>x.Status.StartsWith("DELAY")),Difference=diff,ChangePercent=previous.Count==0?(current.Count==0?0:100):Math.Round(diff*100.0/previous.Count,1),Labels=labels,Current=cv,Previous=pv };
+            DateTime from, to; Validate(request, out from, out to);
+            string mode = String.Equals(request.Period, "month", StringComparison.OrdinalIgnoreCase) ? "month" : "day";
+            if (mode == "day" && (to - from).TotalDays > 366) throw new ArgumentException("Ch??? ????? theo ng??y h??? tr??? t???i ??a 367 ng??y.");
+            int yearsBack = Math.Max(1, Math.Min(5, request.YearsBack <= 0 ? 1 : request.YearsBack));
+            string oper = Filter(request.Oper), airport = Filter(request.Airport);
+            bool live = request.CurrentDay || (from.Date == DateTime.Today && to.Date == DateTime.Today);
+            var current = Load(from, to, oper, airport, live, "LD").Where(Completed).ToList();
+            var labels = new List<string>(); var currentValues = new List<int>();
+            DateTime cursor = mode == "month" ? new DateTime(from.Year, from.Month, 1) : from.Date;
+            DateTime end = mode == "month" ? new DateTime(to.Year, to.Month, 1) : to.Date;
+            while (cursor <= end) { labels.Add(mode == "month" ? cursor.ToString("MM/yyyy") : cursor.ToString("dd/MM")); cursor = mode == "month" ? cursor.AddMonths(1) : cursor.AddDays(1); }
+            var currentGroups = current.GroupBy(x => Bucket(DateTime.ParseExact(x.FlightDate, "yyyy-MM-dd", CultureInfo.InvariantCulture), mode)).ToDictionary(x => x.Key, x => x.Count());
+            cursor = mode == "month" ? new DateTime(from.Year, from.Month, 1) : from.Date;
+            while (cursor <= end) { int count; currentValues.Add(currentGroups.TryGetValue(Bucket(cursor, mode), out count) ? count : 0); cursor = mode == "month" ? cursor.AddMonths(1) : cursor.AddDays(1); }
+            var periods = new List<ComparisonPeriod>();
+            for (int years = 1; years <= yearsBack; years++)
+            {
+                DateTime periodFrom = from.AddYears(-years), periodTo = to.AddYears(-years);
+                var rows = Load(periodFrom, periodTo, oper, airport, false, "LD").Where(Completed).ToList();
+                var groups = rows.GroupBy(x => Bucket(DateTime.ParseExact(x.FlightDate, "yyyy-MM-dd", CultureInfo.InvariantCulture), mode)).ToDictionary(x => x.Key, x => x.Count());
+                var values = new List<int>(); DateTime bucket = mode == "month" ? new DateTime(periodFrom.Year, periodFrom.Month, 1) : periodFrom.Date;
+                for (int i = 0; i < labels.Count; i++) { int count; values.Add(groups.TryGetValue(Bucket(bucket, mode), out count) ? count : 0); bucket = mode == "month" ? bucket.AddMonths(1) : bucket.AddDays(1); }
+                periods.Add(new ComparisonPeriod { Year = from.Year - years, From = periodFrom.ToString("dd/MM/yyyy"), To = periodTo.ToString("dd/MM/yyyy"), Total = rows.Count, Average = labels.Count == 0 ? 0 : Math.Round(rows.Count / (double)labels.Count, 1), Values = values });
+            }
+            var previous = Load(from.AddYears(-1), to.AddYears(-1), oper, airport, false, "LD").Where(Completed).ToList();
+            int difference = current.Count - previous.Count;
+            return new FlightTrendResponse { Source = live ? "T_DAY_FLIGHTS_GOINGON" : "T_FINISHED_FLIGHTS", Period = mode, CurrentFrom = from.ToString("dd/MM/yyyy"), CurrentTo = to.ToString("dd/MM/yyyy"), PreviousFrom = from.AddYears(-1).ToString("dd/MM/yyyy"), PreviousTo = to.AddYears(-1).ToString("dd/MM/yyyy"), CurrentTotal = current.Count, PreviousTotal = previous.Count, CurrentFinished = current.Count(x => x.Status == "FINISHED"), CurrentDelay = current.Count(x => x.Status.StartsWith("DELAY")), Difference = difference, ChangePercent = previous.Count == 0 ? (current.Count == 0 ? 0 : 100) : Math.Round(difference * 100.0 / previous.Count, 1), Labels = labels, Current = currentValues, ComparisonPeriods = periods };
         }
 
         public CivilFlightSummaryResponse GetCivil(FlightAnalyticsRequest request)
@@ -135,7 +162,7 @@ ORDER BY FLIGHTDATE,P_TYPE,FROM_AIRP,TO_AIRP";
  CASE WHEN NULLIF(TRIM(f.FROM_AIRP),'') IS NOT NULL AND UPPER(TRIM(f.FROM_AIRP)) LIKE 'VV%' THEN 1 ELSE 0 END departing_vietnam,
  CASE WHEN NULLIF(TRIM(f.FROM_AIRP),'') IS NOT NULL AND UPPER(TRIM(f.FROM_AIRP)) NOT LIKE 'VV%' THEN 1 ELSE 0 END foreign_from,
  CASE WHEN NULLIF(TRIM(f.TO_AIRP),'') IS NOT NULL AND UPPER(TRIM(f.TO_AIRP)) NOT LIKE 'VV%' THEN 1 ELSE 0 END foreign_to
- FROM " + fromClause + @" WHERE f.PERMTYPE=:permType AND f.OPER_ID IS NOT NULL AND f.FLIGHTDATE>=:fromDate AND f.FLIGHTDATE<:toDate
+ FROM " + fromClause + @" WHERE " + (current ? "1=1" : "f.ISACCEPTED=1") + @" AND f.PERMTYPE=:permType AND f.OPER_ID IS NOT NULL AND f.FLIGHTDATE>=:fromDate AND f.FLIGHTDATE<:toDate
  AND (:oper IS NULL OR UPPER(TRIM(f.OPER_ID))=:oper) AND (:airport IS NULL OR UPPER(TRIM(f.FROM_AIRP))=:airport OR UPPER(TRIM(f.TO_AIRP))=:airport)
 ), parsed_rows AS (SELECT s.*," + plannedTimestamp + @" planned_timestamp," + actualTimestamp + @" actual_departure_timestamp FROM source_rows s),
 metric_rows AS (SELECT p.*,CASE WHEN planned_timestamp IS NOT NULL AND actual_departure_timestamp IS NOT NULL AND actual_departure_timestamp>=planned_timestamp-(6/24) AND actual_departure_timestamp<=planned_timestamp+1 THEN ROUND((actual_departure_timestamp-planned_timestamp)*1440) END delay_minutes FROM parsed_rows p)
@@ -175,7 +202,7 @@ FROM metric_rows ORDER BY FLIGHTDATE,FLIGHTNBR";
  SELECT ROWIDTOCHAR(f.ROWID) finished_rowid,d.EOBTDATE,d.EOBT,d.source_priority,d.FLIGHT_ID source_flight_id,
  CASE WHEN UPPER(TRIM(d.FLIGHTNBR))=UPPER(TRIM(f.FLIGHTNBR)) AND NVL(UPPER(TRIM(d.FROM_AIRP)),'#')=NVL(UPPER(TRIM(f.FROM_AIRP)),'#') AND NVL(UPPER(TRIM(d.TO_AIRP)),'#')=NVL(UPPER(TRIM(f.TO_AIRP)),'#') THEN 0 WHEN UPPER(TRIM(d.FLIGHTNBR))=UPPER(TRIM(f.FLIGHTNBR)) THEN 1 WHEN NVL(UPPER(TRIM(d.FROM_AIRP)),'#')=NVL(UPPER(TRIM(f.FROM_AIRP)),'#') AND NVL(UPPER(TRIM(d.TO_AIRP)),'#')=NVL(UPPER(TRIM(f.TO_AIRP)),'#') THEN 2 ELSE 3 END match_rank
  FROM T_FINISHED_FLIGHTS f JOIN historical_fpl_source d ON d.FLIGHTDATE>=TRUNC(f.FLIGHTDATE) AND d.FLIGHTDATE<TRUNC(f.FLIGHTDATE)+1 AND UPPER(TRIM(d.REGISTRATION))=UPPER(TRIM(f.REGISTRATION))
- WHERE f.PERMTYPE=:permType AND f.OPER_ID IS NOT NULL AND f.REGISTRATION IS NOT NULL AND f.FLIGHTDATE>=:fromDate AND f.FLIGHTDATE<:toDate
+ WHERE f.ISACCEPTED=1 AND f.PERMTYPE=:permType AND f.OPER_ID IS NOT NULL AND f.REGISTRATION IS NOT NULL AND f.FLIGHTDATE>=:fromDate AND f.FLIGHTDATE<:toDate
  AND (:oper IS NULL OR UPPER(TRIM(f.OPER_ID))=:oper) AND (:airport IS NULL OR UPPER(TRIM(f.FROM_AIRP))=:airport OR UPPER(TRIM(f.TO_AIRP))=:airport)
  AND COALESCE(TRIM(d.EOBTDATE),TRIM(d.EOBT)) IS NOT NULL AND (d.FLIGHT_ID=f.FLIGHT_ID OR UPPER(TRIM(d.FLIGHTNBR))=UPPER(TRIM(f.FLIGHTNBR)) OR (NVL(UPPER(TRIM(d.FROM_AIRP)),'#')=NVL(UPPER(TRIM(f.FROM_AIRP)),'#') AND NVL(UPPER(TRIM(d.TO_AIRP)),'#')=NVL(UPPER(TRIM(f.TO_AIRP)),'#')))
 ), historical_fpl AS (SELECT c.*,ROW_NUMBER() OVER(PARTITION BY c.finished_rowid ORDER BY c.match_rank,CASE WHEN REGEXP_LIKE(TRIM(c.EOBTDATE),'^(0[1-9]|[12][0-9]|3[01])([01][0-9]|2[0-3])[0-5][0-9]$') THEN 0 ELSE 1 END,c.source_priority,c.source_flight_id) match_order FROM historical_fpl_candidates c), ";
