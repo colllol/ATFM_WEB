@@ -21,6 +21,11 @@ eq(parts.join(''),notes);assert.ok(parts.every(p=>Buffer.byteLength(p,'utf8')<=3
 assert.match(source,/<button[^>]*id="btnUpdateList"[^>]*>/);checks++; // Existing user layout may hide UPDATE.
 assert.match(source,/<button[^>]*id="btnAcceptedNew"[^>]*onclick="btnAcceptSelected_Onclick\(\)"/);checks++;
 assert.equal((source.match(/finishedSelectedRowAttributes\(b\)/g)||[]).length,2);checks++;
+for(const [id,label,handler] of [['btnAcceptedNew','ACCEPTED','btnAcceptSelected_Onclick()'],['btnAccepted','ACCEPTED ALL',"btnAcceptVisible_Onclick('finished')"],['btnAcceptedCancel','ACCEPTED ALL',"btnAcceptVisible_Onclick('cancel')"]]){
+ const tag=source.match(new RegExp('<button\\b[^>]*id="'+id+'"[^>]*>[\\s\\S]*?<\\/button>'))[0];
+ assert.equal(tag.replace(/<[^>]*>/g,'').trim(),label);checks++;
+ assert.ok(tag.includes('onclick="'+handler+'"'));checks++;
+}
 assert.match(source,/#btnDeleteByChecked,[\s\S]*?display: none !important;/);checks++;
 assert.ok(!source.slice(start,end).includes('async: false'));checks++;
 assert.ok(source.includes("api/ActionHistory/CreateActionHistory"));checks++;

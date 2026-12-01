@@ -1,4 +1,8 @@
-ACCEPTED NEW - ListFinishedFlights.aspx (01-12-2026)
+ACCEPTED (CHECKED ONLY) / ACCEPTED ALL - ListFinishedFlights.aspx (01-12-2026)
+
+Nhan nut da doi: Accepted New -> Accepted (chi dong tick chon),
+Accepted cu -> Accepted All (tat ca dong tren trang dang xem).
+ID/ham/API/package SQL giu nguyen; doi nhan chi can copy ASPX, khong chay lai SQL.
 
 1. Backup truoc khi trien khai. Chay spec va body moi:
    20261201_FINISHED_SELECTION_PKG_spec.sql
@@ -29,8 +33,8 @@ ACCEPTED NEW - ListFinishedFlights.aspx (01-12-2026)
    Ban working co san cac chinh sua rieng cua nguoi dung (UPDATE dang an,
    vi tri Search, renderer format...); cac thay doi do duoc giu nguyen.
 
-4. Chi nut ACCEPTED NEW dung checkbox o cot2 cua tbody trang hien tai,
-   chi danh sach Hoan thanh; nut Accepted cu van duyet trang nhu truoc.
+4. Chi nut ACCEPTED (ID btnAcceptedNew) dung checkbox o cot2 cua tbody trang
+   hien tai, chi Hoan thanh; nut Accepted All van duyet trang nhu truoc.
    Khong chon dong nao -> canh bao/khong API. Khong tu chon ca trang.
    Kiem tra du snapshot TRUOC moi request; thieu token thi chan toan bo,
    khong fallback sang FLIGHT_ID (co the trung, ke ca khac trang/ngay).

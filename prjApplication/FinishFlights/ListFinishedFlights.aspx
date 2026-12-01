@@ -494,9 +494,9 @@
         <button type="button" id="btnUpdateList" class="btn btn-sm btn-primary" onclick="btnUpdateList_Onclick()"><i class="fa fa-refresh"></i>UPDATE</button>
         <button type="button" id="btnDeleteByChecked" class="btn btn-sm btn-danger" onclick="btnDeleteByChecked_Onclick()"><i class="fa fa-trash"></i>DELETE</button>
         <button type="button" id="btnClearSearch" class="btn btn-sm btn-default" onclick="btnClearValue_OnClick()"><i class="fa fa-eraser"></i>CLEAR SREACH</button>
-        <button type="button" id="btnAccepted" class="btn btn-sm btn-success" onclick="btnAcceptVisible_Onclick('finished')"><i class="fa fa-check"></i>ACCEPTED</button>
-        <button type="button" id="btnAcceptedCancel" class="btn btn-sm btn-success" onclick="btnAcceptVisible_Onclick('cancel')" style="display:none;"><i class="fa fa-check"></i>ACCEPTED</button>
-        <button type="button" id="btnAcceptedNew" class="btn btn-sm btn-success" onclick="btnAcceptSelected_Onclick()" title="Chỉ duyệt các chuyến bay đã tick chọn"><i class="fa fa-check-square-o"></i>ACCEPTED NEW</button>
+        <button type="button" id="btnAccepted" class="btn btn-sm btn-success" onclick="btnAcceptVisible_Onclick('finished')"><i class="fa fa-check"></i>ACCEPTED ALL</button>
+        <button type="button" id="btnAcceptedCancel" class="btn btn-sm btn-success" onclick="btnAcceptVisible_Onclick('cancel')" style="display:none;"><i class="fa fa-check"></i>ACCEPTED ALL</button>
+        <button type="button" id="btnAcceptedNew" class="btn btn-sm btn-success" onclick="btnAcceptSelected_Onclick()" title="Chỉ duyệt các chuyến bay đã tick chọn"><i class="fa fa-check-square-o"></i>ACCEPTED</button>
         <button type="button" id="btnExport" class="btn btn-sm btn-primary" onclick="openExportPopup('finished')" hidden aria-hidden="true" style="display:none !important;"><i class="fa fa-file-excel-o"></i>EXPORT EXCEL</button>
         <button type="button" id="btnExport80" class="btn btn-sm btn-primary" onclick="openExportPopup('cancel')" hidden aria-hidden="true" style="display:none !important;"><i class="fa fa-file-excel-o"></i>EXPORT EXCEL CANCEL</button>
         <button type="button" id="btnExport801" class="btn btn-sm btn-primary" onclick="ExportBravo()" hidden aria-hidden="true" style="display:none !important;"><i class="fa fa-download"></i>EXPORT BRAVO</button>
