@@ -18,11 +18,13 @@ const ids=Array.from({length:1000},(_,i)=>String(10000000+i)),batches=context.sp
 eq(batches.flat(),ids);assert.ok(batches.every(b=>b.join(',').length<=3500));checks++;
 const notes=('CALLSIGN HVN — cập nhật 😀\n').repeat(2000),parts=context.splitFinishedReviewLogNotes(notes);
 eq(parts.join(''),notes);assert.ok(parts.every(p=>Buffer.byteLength(p,'utf8')<=3000&&!/[\uD800-\uDBFF]$/.test(p)));checks++;
-assert.match(source,/<button[^>]*id="btnUpdateList"(?![^>]*display:none)[^>]*>/);checks++;
-assert.match(source,/id="btnDeleteByChecked" style="display:none !important;"/);checks++;
+assert.match(source,/<button[^>]*id="btnUpdateList"[^>]*>/);checks++; // Existing user layout may hide UPDATE.
+assert.match(source,/<button[^>]*id="btnAcceptedNew"[^>]*onclick="btnAcceptSelected_Onclick\(\)"/);checks++;
+assert.equal((source.match(/finishedSelectedRowAttributes\(b\)/g)||[]).length,2);checks++;
+assert.match(source,/#btnDeleteByChecked,[\s\S]*?display: none !important;/);checks++;
 assert.ok(!source.slice(start,end).includes('async: false'));checks++;
 assert.ok(source.includes("api/ActionHistory/CreateActionHistory"));checks++;
 assert.ok(source.includes("if (finishedReviewLocked()) { syncFinishedReviewButtons(); return false; }"));checks++;
 let scripts=0;for(const m of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){if(m[1].trim()){new vm.Script(m[1].replace(/<%[\s\S]*?%>/g,'QA'));scripts++;}}
-assert.equal(scripts,8);checks++;
+assert.equal(scripts,9);checks++; // Includes the history-viewer script added after the original action tests.
 console.log('PASS:',checks,'finished review parsing/SQL-number/log UTF8/batch/static checks; no API calls.');

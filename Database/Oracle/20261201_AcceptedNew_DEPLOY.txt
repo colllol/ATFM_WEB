@@ -1,0 +1,58 @@
+ACCEPTED NEW - ListFinishedFlights.aspx (01-12-2026)
+
+1. Backup truoc khi trien khai. Chay spec va body moi:
+   20261201_FINISHED_SELECTION_PKG_spec.sql
+   20261201_FINISHED_SELECTION_PKG_body.sql
+   SELECT name,type,line,position,text FROM user_errors
+   WHERE name='FINISHED_SELECTION_PKG' ORDER BY sequence;
+   Khong thay package FINISHED_ACCEPT_PKG cu, khong chay UPDATE du lieu thu.
+
+2. GET_FINISHED_FLIGHTS phai tra DELETE_ROW_ID va DELETE_ROW_VERSION cho
+   danh sach pending P_ISACCEPTED=0. Neu dang dung getter co snapshot
+   20261127_FINISHED_STATUS_PKG_GET_FINISHED_FLIGHTS_body.sql, thay DUY NHAT
+   dieu kien preflight (khoang dong177) trong BODY FINISHED_STATUS_PKG:
+     IF NVL(P_ISACCEPTED,0)=1 AND NVL(PAGESIZE,100)<100000 THEN
+   thanh:
+     IF NVL(P_ISACCEPTED,0) IN (0,1) AND NVL(PAGESIZE,100)<100000 THEN
+   Giu nguyen schema manifest32cot, hash typed-column/ROWID, tham so, bo loc,
+   phan trang va cac procedure khac. Export100000 dong van khong tinh token.
+   Neu getter chua co snapshot, merge body file20261127 truoc roi sua dieu
+   kien tren; can doi chieu filter rieng may chu, khong de mat tuy chinh.
+   Recompile getter vao gio it truy cap de tranh cho library cache pin.
+   Co ban body tham khao day du (chi khac dieu kien token/comment, giu
+   executable tokens phan query cu):
+     20261201_FINISHED_STATUS_PKG_pending_snapshot_body.sql
+   Day la procedure fragment de merge BODY, khong chay nhu package doc lap.
+
+3. Copy TOAN BO prjApplication/FinishFlights/ListFinishedFlights.aspx,
+   Ctrl+F5. Khong build DLL, khong copy codebehind/designer/Web.config.
+   Ban working co san cac chinh sua rieng cua nguoi dung (UPDATE dang an,
+   vi tri Search, renderer format...); cac thay doi do duoc giu nguyen.
+
+4. Chi nut ACCEPTED NEW dung checkbox o cot2 cua tbody trang hien tai,
+   chi danh sach Hoan thanh; nut Accepted cu van duyet trang nhu truoc.
+   Khong chon dong nao -> canh bao/khong API. Khong tu chon ca trang.
+   Kiem tra du snapshot TRUOC moi request; thieu token thi chan toan bo,
+   khong fallback sang FLIGHT_ID (co the trung, ke ca khac trang/ngay).
+   Hai dong cung FLIGHT_ID nhung ROWID khac duoc xu ly doc lap.
+   Du lieu chua luu/F7 chan truoc de tranh mat sua doi khi reload.
+
+5. API PUT JSON:
+   api/ApiExtension/ExcuteReturnInt?packageName=FINISHED_SELECTION_PKG&storeName=AcceptSelectedByRowid
+   P_ROW_ID, P_ROW_VERSION, P_FLIGHT_ID, P_USER, P_USER_ID, P_HOSTIP, P_MENU_ID.
+   Moi dong update chi ISACCEPTED0->1 theo ROWID+FLIGHT_ID va snapshot SHA256;
+   khong sua cac truong noi dung. NOWAIT tranh doi khoa, stale/approved tu choi.
+   Ghi T_ACTIONHISTORY cung transaction; log loi thi rollback viec duyet dong.
+   Shared lock chan bam lap/Accepted cu/UPDATE/Search/phan trang trong khi xu ly.
+   Goi tung dong, khong tu retry timeout/phan hoi khong ro; dung cac dong
+   con lai khi ket qua chua ro. Thanh cong mot phan duoc bao ro va ghi log.
+   Cuoi cung reload pending, giu bo loc, ve trang1 (nhu Accepted cu).
+
+6. Test voi du lieu TEST, khong dung duyet that de thu:
+   - Checkbox0/1/nhieu; dong khong tick khong doi.
+   - Hai dong trung FLIGHT_ID: tick dong2 thi chi dong2 doi.
+   - Sua DB sau khi tai trang: snapshot stale tra0, khong duyet du lieu moi.
+   - Da duyet/bi xoa/bi khoa: khong duyet nham dong cung FLIGHT_ID.
+   - Log bi loi: transaction cua dong do rollback.
+   - Bam lap, Search, doi radio, timeout: khong tu gui lai.
+   Khong su dung che do Cancel voi nut moi (renderer Cancel khong co checkbox).

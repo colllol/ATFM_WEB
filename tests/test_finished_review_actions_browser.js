@@ -11,13 +11,13 @@ code=code.replace(/<%=[\s\S]*?%>/g,'7');
 const mobile=process.argv.includes('--mobile'),profile=path.join(os.tmpdir(),'atfm-finished-review-'+Date.now()),screenshot=profile+'.png';
 let result,finish;const done=new Promise(r=>finish=r);
 const html=String.raw`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px Arial;margin:18px}#wrap{overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:5px}input{width:95px}button{margin:5px;padding:8px}.success{background:#dcf5da}#qaMessage{white-space:pre-wrap;margin:12px 0}</style></head><body>
-<h2>Finished — UPDATE / Accepted</h2><div id="abcxyz"><div id="abcxyzd"><button type="button" id="btnUpdateList" onclick="btnUpdateList_Onclick()">UPDATE</button><button id="btnAccepted" onclick="btnAcceptVisible_Onclick('finished')">ACCEPTED</button><button id="btnAcceptedCancel" onclick="btnAcceptVisible_Onclick('cancel')">ACCEPT CANCEL</button><button id="btnSearch" onclick="btnSearch_OnClick()">SEARCH</button></div><input id="filter" value="LD"/><select id="ddlPageSize"><option>100</option></select><select id="ddlTime"></select><select id="ddlSelect"></select><select id="ddlType"></select><select id="ddlFir"></select></div>
+<h2>Finished — UPDATE / Accepted</h2><div id="abcxyz"><div id="abcxyzd"><button type="button" id="btnUpdateList" onclick="btnUpdateList_Onclick()">UPDATE</button><button id="btnAccepted" onclick="btnAcceptVisible_Onclick('finished')">ACCEPTED</button><button id="btnAcceptedCancel" onclick="btnAcceptVisible_Onclick('cancel')">ACCEPT CANCEL</button><button id="btnAcceptedNew" onclick="btnAcceptSelected_Onclick()">ACCEPTED NEW</button><button id="btnSearch" onclick="btnSearch_OnClick()">SEARCH</button></div><input id="filter" value="LD"/><select id="ddlPageSize"><option>100</option></select><select id="ddlTime"></select><select id="ddlSelect"></select><select id="ddlType"></select><select id="ddlFir"></select></div>
 <label><input type="radio" name="type" id="chkKhb" checked>Hoàn thành</label><label><input type="radio" name="type" id="chkKhbDelete">Cancel</label><div id="qaMessage"></div><div id="totalsfinished"></div>
 <div id="wrap"><table id="tblSource" data-pageIndex="1"><tbody></tbody></table><div id="divPaging">Page 1</div></div><table id="other"><tbody></tbody></table>
 <script src="/jquery.js"></script><script>
 var finishedAcceptedBusy=false,finishedUpdateBusy=false,finishedReviewReadCount=0,finishedReviewRefreshing=false,finishedReviewOperation=null,finishedReviewSequence=0;
 var urlApi='/fixture/',isSearch=false,pageSize=100,ddlPageSize=document.getElementById('ddlPageSize');
-window.qaErrors=[];window.qaRequests=[];window.qaAlerts=[];window.qaLogs=[];window.qaAcceptBatches=[];window.qaUpdates=[];window.qaMode='ok';window.qaDelay=30;window.qaLoadedData=[];
+window.qaErrors=[];window.qaRequests=[];window.qaAlerts=[];window.qaLogs=[];window.qaAcceptBatches=[];window.qaUpdates=[];window.qaSelected=[];window.qaMode='ok';window.qaDelay=30;window.qaLoadedData=[];
 window.alert=s=>{qaAlerts.push(s);document.getElementById('qaMessage').textContent=s};window.confirm=()=>true;
 window.preloadImg=window.unLoadingData=window.reloadCheckValid=function(){};$.fn.paging=$.fn.ValidateTip=$.fn.multiDate=function(){return this};
 function GetFinishedStatusSearchRequest(){return {P_ISACCEPTED:0};}function GetCanceledStatusSearchRequest(){return {P_ISACCEPTED:0};}
@@ -30,6 +30,10 @@ $.ajax=function(o){
    qaUpdates.push(req);
    if(qaMode==='update-http'){d.reject({status:0},'timeout');if(o.complete)o.complete();return;}
    response=qaMode==='update-partial'&&p.FLIGHT_ID==='2'?{Code:'-99',Message:'fixture invalid row'}:qaMode==='update-malformed'?{Code:'junk'}:{Code:'1'};
+  }else if(o.url.includes('AcceptSelectedByRowid')){
+   qaSelected.push(req);
+   if(qaMode==='selected-http'){d.reject({status:0},'timeout');if(o.complete)o.complete();return;}
+   response={Code:'00',ListValue:qaMode==='selected-stale'?'0':qaMode==='selected-lock'?'-4':qaMode==='selected-malformed'?'1bad':'1'};
   }else if(o.url.includes('ACCEPT_')){
    qaAcceptBatches.push(req);
    if(qaMode==='accept-http'){d.reject({status:0},'timeout');if(o.complete)o.complete();return;}
@@ -48,9 +52,9 @@ addEventListener('error',e=>qaErrors.push(e.message));addEventListener('unhandle
 (async()=>{let checks=0,n=0;const el=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function ok(v,s){if(!v)throw Error(s);checks++;}
 async function wait(fn){for(let i=0;i<1200;i++){if(fn())return;await sleep(10);}throw Error('wait timeout');}
-function reset(){if(finishedReviewLocked())throw Error('reset while busy');el('tblSource').tBodies[0].innerHTML='';el('other').tBodies[0].innerHTML='';qaRequests.length=qaLogs.length=qaAlerts.length=qaAcceptBatches.length=qaUpdates.length=0;qaMode='ok';qaLoadedData=[];n=0;el('chkKhb').checked=true;syncFinishedReviewButtons();}
+function reset(){if(finishedReviewLocked())throw Error('reset while busy');el('tblSource').tBodies[0].innerHTML='';el('other').tBodies[0].innerHTML='';qaRequests.length=qaLogs.length=qaAlerts.length=qaAcceptBatches.length=qaUpdates.length=qaSelected.length=0;qaMode='ok';qaLoadedData=[];n=0;el('chkKhb').checked=true;syncFinishedReviewButtons();}
 const base={OPER_ID:'HVN',FLIGHTNBR:'HVN1641',REGISTRATION:'',REALCRAFT:'',PERMCRAFT:'',PURPOSE:'',PERMTYPE:'LD',FROM_AIRP:'VVNB',TO_AIRP:'VVCA',FLIGHTDATE:'19-11-2026',ATD:'',ATA:'200557',VIA:'R1',FPLVIA:'R1',REMARK:'same',ETD:'',ETA:''};
-function row(id,changes={},target='tblSource',checked=false){const tr=document.createElement('tr');tr.id=String(id);tr.setAttribute('data-isUpdate',Object.keys(changes).length?'true':'false');const box=document.createElement('input');box.type='checkbox';box.checked=checked;let td=document.createElement('td');td.appendChild(box);tr.appendChild(td);
+function row(id,changes={},target='tblSource',checked=false){const tr=document.createElement('tr');tr.id=String(id);tr.setAttribute('data-isUpdate',Object.keys(changes).length?'true':'false');tr.setAttribute('data-accept-rowid',('AAAAAAAAAAAAAAAAAA'+String(n++)).slice(-18));tr.setAttribute('data-accept-version','A'.repeat(64));const box=document.createElement('input');box.type='checkbox';box.checked=checked;let td=document.createElement('td');tr.appendChild(td);td=document.createElement('td');td.appendChild(box);tr.appendChild(td);
  for(const [key,old]of Object.entries(base)){let i=document.createElement('input');i.id='txt'+key+(n++);i.value=key in changes?changes[key]:old;i.setAttribute('data-control','_updateAll');i.setAttribute('data-oldValue',old);if(key==='PERMCRAFT')i.setAttribute('data-craftid','7');if(key==='FLIGHTNBR')i.setAttribute('data-minlenght','2');if(key==='ETD')i.setAttribute('data-minlenght','4');if(key==='PURPOSE')i.setAttribute('data-minlenght','1');td=document.createElement('td');td.appendChild(i);tr.appendChild(td);}
  el(target).tBodies[0].appendChild(tr);return tr;
 }
@@ -101,6 +105,21 @@ try{
  ok(qaAlerts.at(-1).includes('Chưa xác định')&&!qaAlerts.at(-1).includes('Accepted 1 dòng'),'malformed 1bad not counted as1');
  reset();row(1);qaMode='refresh-http';btnAcceptVisible_Onclick('finished');await wait(idle);
  ok(qaAlerts.at(-1).includes('Tải lại danh sách lỗi')&&!el('btnAccepted').disabled,'refresh failure releases lock and warns');
+ reset();row(1);btnAcceptSelected_Onclick();ok(qaRequests.length===0&&qaAlerts.at(-1).includes('tick'),'no selected rows means no writes/logs');
+ reset();row(1);r=row(2,{},'tblSource',true);row(3,{},'other',true);const chosen=r.getAttribute('data-accept-rowid');btnAcceptSelected_Onclick();btnAcceptSelected_Onclick();btnAcceptVisible_Onclick('finished');btnSearch_Full();
+ ok(el('btnAcceptedNew').disabled&&el('btnAccepted').disabled&&qaRequests.length===1,'new and old Accepted share lock, no repeat/search');await wait(idle);
+ ok(qaSelected.length===1&&qaSelected[0].payload.P_FLIGHT_ID==='2'&&qaSelected[0].payload.P_ROW_ID===chosen&&qaAcceptBatches.length===0&&qaUpdates.length===0,'only checked main-table row, no legacy bulk or content update');
+ ok(qaLogs.at(-1).payload.ActionsCode==='ACCEPT_SELECTED FINISHED FLIGHTS UI'&&qaLogs.at(-1).payload.Notes.includes('CHECKED_ONLY'),'selection scope audited');
+ reset();row(77);r=row(77,{},'tblSource',true);const second=r.getAttribute('data-accept-rowid');btnAcceptSelected_Onclick();await wait(idle);ok(qaSelected.length===1&&qaSelected[0].payload.P_ROW_ID===second,'duplicate FLIGHT_ID only selected physical sibling sent');
+ reset();row(77,{},'tblSource',true);row(77,{},'tblSource',true);btnAcceptSelected_Onclick();await wait(idle);ok(qaSelected.length===2&&qaSelected[0].payload.P_ROW_ID!==qaSelected[1].payload.P_ROW_ID,'both checked duplicate IDs handled independently');
+ reset();row(1,{REMARK:'unsaved'});row(2,{},'tblSource',true);btnAcceptSelected_Onclick();ok(qaRequests.length===0&&qaAlerts.at(-1).includes('chưa lưu'),'unselected unsaved data protected from refresh');
+ reset();row(1,{},'tblSource',true);row('_1').setAttribute('data-isInsert','true');btnAcceptSelected_Onclick();ok(qaRequests.length===0,'unsaved F7 blocks selected accept');
+ reset();row(1,{},'tblSource',true);r=row(2,{},'tblSource',true);r.removeAttribute('data-accept-version');btnAcceptSelected_Onclick();ok(qaRequests.length===0&&qaAlerts.at(-1).includes('snapshot'),'all selection preflighted, no partial start/missing token fallback');
+ reset();r=row(1,{},'tblSource',true);row(2,{},'tblSource',true).setAttribute('data-accept-rowid',r.getAttribute('data-accept-rowid'));btnAcceptSelected_Onclick();ok(qaRequests.length===0,'duplicate physical row token rejected before writes');
+ reset();row(1,{},'tblSource',true);el('chkKhbDelete').checked=true;btnAcceptSelected_Onclick();ok(qaRequests.length===0,'Cancel mode not approved by new Finished button');
+ reset();row(1,{},'tblSource',true);const confirmFn=window.confirm;window.confirm=()=>false;btnAcceptSelected_Onclick();window.confirm=confirmFn;ok(qaRequests.length===0,'cancel confirmation no writes');
+ for(const mode of ['selected-stale','selected-lock']){reset();row(1,{},'tblSource',true);qaMode=mode;btnAcceptSelected_Onclick();await wait(idle);ok(qaSelected.length===1&&qaAlerts.at(-1).includes('Accepted 0 dòng')&&!el('btnAcceptedNew').disabled,'stale/locked not counted, lock released');}
+ for(const mode of ['selected-http','selected-malformed']){reset();row(1,{},'tblSource',true);row(2,{},'tblSource',true);qaMode=mode;btnAcceptSelected_Onclick();await wait(idle);ok(qaSelected.length===1&&qaAlerts.at(-1).includes('Chưa xác định')&&qaAlerts.at(-1).includes('Chưa gửi 1'),'unknown result no retries or subsequent rows');}
  reset();row(1,{REMARK:'final successful edit'});qaDelay=30;btnUpdateList_Onclick();await wait(idle);
  ok(document.documentElement.scrollWidth<=innerWidth+2,'wide grid scroll contained');ok(qaErrors.length===0,'no JS runtime errors '+qaErrors.join(';'));
  await fetch('/results',{method:'POST',body:JSON.stringify({checks,errors:qaErrors})});

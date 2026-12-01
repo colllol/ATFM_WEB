@@ -496,6 +496,7 @@
         <button type="button" id="btnClearSearch" class="btn btn-sm btn-default" onclick="btnClearValue_OnClick()"><i class="fa fa-eraser"></i>CLEAR SREACH</button>
         <button type="button" id="btnAccepted" class="btn btn-sm btn-success" onclick="btnAcceptVisible_Onclick('finished')"><i class="fa fa-check"></i>ACCEPTED</button>
         <button type="button" id="btnAcceptedCancel" class="btn btn-sm btn-success" onclick="btnAcceptVisible_Onclick('cancel')" style="display:none;"><i class="fa fa-check"></i>ACCEPTED</button>
+        <button type="button" id="btnAcceptedNew" class="btn btn-sm btn-success" onclick="btnAcceptSelected_Onclick()" title="Chỉ duyệt các chuyến bay đã tick chọn"><i class="fa fa-check-square-o"></i>ACCEPTED NEW</button>
         <button type="button" id="btnExport" class="btn btn-sm btn-primary" onclick="openExportPopup('finished')" hidden aria-hidden="true" style="display:none !important;"><i class="fa fa-file-excel-o"></i>EXPORT EXCEL</button>
         <button type="button" id="btnExport80" class="btn btn-sm btn-primary" onclick="openExportPopup('cancel')" hidden aria-hidden="true" style="display:none !important;"><i class="fa fa-file-excel-o"></i>EXPORT EXCEL CANCEL</button>
         <button type="button" id="btnExport801" class="btn btn-sm btn-primary" onclick="ExportBravo()" hidden aria-hidden="true" style="display:none !important;"><i class="fa fa-download"></i>EXPORT BRAVO</button>
@@ -819,7 +820,7 @@
 		    if (_compare==b.FLIGHTNBR + b.FROM_AIRP + b.TO_AIRP)
 		 	{
 			
-			kq += "<tr id='" + b.FLIGHT_ID + "' data-isUpdate='false' onmouseover='rowId=" + b.FLIGHT_ID + ";' onmouseout='rowId=0;'>"
+			kq += "<tr id='" + b.FLIGHT_ID + "' data-isUpdate='false'" + finishedSelectedRowAttributes(b) + " onmouseover='rowId=" + b.FLIGHT_ID + ";' onmouseout='rowId=0;'>"
                    
                     + "<td id='b_" + b.RNUM + "'>" + stt + "</td>"
                     + "<td><input type=\"checkbox\" id='chk_" + b.FLIGHT_ID + "' /></td>"
@@ -853,7 +854,7 @@
 			}	
 		else
 		{
-			kq += "<tr id='" + b.FLIGHT_ID + "' data-isUpdate='false' onmouseover='rowId=" + b.FLIGHT_ID + ";' onmouseout='rowId=0;'>"
+			kq += "<tr id='" + b.FLIGHT_ID + "' data-isUpdate='false'" + finishedSelectedRowAttributes(b) + " onmouseover='rowId=" + b.FLIGHT_ID + ";' onmouseout='rowId=0;'>"
                    
                     + "<td id='b_" + b.RNUM + "'>" + stt + "</td>"
                     + "<td><input type=\"checkbox\" id='chk_" + b.FLIGHT_ID + "' /></td>"
@@ -1636,7 +1637,7 @@
         function finishedReviewLocked() { return finishedAcceptedBusy || finishedUpdateBusy; }
         function syncFinishedReviewButtons() {
             var busy = finishedReviewLocked() || finishedReviewReadCount > 0;
-            $('#btnAccepted,#btnAcceptedCancel').prop('disabled', busy);
+            $('#btnAccepted,#btnAcceptedCancel,#btnAcceptedNew').prop('disabled', busy);
             $('#btnUpdateList').prop('disabled', busy || !$('#chkKhb').prop('checked'));
         }
         function startFinishedReviewOperation(kind, listType, ids) {
@@ -1963,6 +1964,73 @@
             acceptFinishedFlightBatch(splitFinishedFlightIds(ids), 0, op);
             return false;
         }
+        // BEGIN checked-only Accepted New (physical row identity; no FLIGHT_ID fallback).
+        function finishedSelectedRowAttributes(row) {
+            var rid = String(row.DELETE_ROW_ID || ''), version = String(row.DELETE_ROW_VERSION || '');
+            return ' data-accept-rowid="' + (/^[A-Za-z0-9+/]{18}$/.test(rid) ? rid : '') + '"'
+                + ' data-accept-version="' + (/^[A-Fa-f0-9]{64}$/.test(version) ? version.toUpperCase() : '') + '"';
+        }
+        function acceptFinishedSelectedRows(plans, index, op) {
+            if (finishedReviewOperation !== op) return;
+            if (index >= plans.length) { completeFinishedReview(op); return; }
+            var plan = plans[index];
+            function unknown(reason) {
+                op.unknown.push(plan.id);
+                op.unsent = plans.slice(index + 1).map(function (p) { return p.id; });
+                op.logLines.push('ROW_ID=' + plan.rid + '; UNKNOWN; ' + reason);
+                completeFinishedReview(op);
+            }
+            try {
+                $.ajax({ method: 'PUT',
+                    url: urlApi + 'api/ApiExtension/ExcuteReturnInt?packageName=FINISHED_SELECTION_PKG&storeName=AcceptSelectedByRowid',
+                    contentType: 'application/json; charset=utf-8', dataType: 'json', timeout: 30000,
+                    data: JSON.stringify({ P_ROW_ID: plan.rid, P_ROW_VERSION: plan.version, P_FLIGHT_ID: plan.id,
+                        P_USER: '<%= System.Web.HttpUtility.JavaScriptStringEncode(_user.UserName.ToString()) %>',
+                        P_USER_ID: String(Number('<%= _user.UserID %>') || 0),
+                        P_HOSTIP: '<%= System.Web.HttpUtility.JavaScriptStringEncode(Request.UserHostAddress ?? string.Empty) %>',
+                        P_MENU_ID: String((/[?&]Menu_ID=(\d+)(?:&|$)/i.exec(window.location.search) || [0, 0])[1]) })
+                }).done(function (data) {
+                    var value = finishedReviewReturnNumber(data);
+                    if (value === 1) {
+                        op.affected++; op.saved.push(plan.id);
+                        op.logLines.push('ROW_ID=' + plan.rid + '; ID=' + plan.id + '; ACCEPTED=1');
+                    } else if (value === 0 || (data && /^(00|0)$/.test(String(data.Code)) && /^-[234]$/.test(String(data.ListValue)))) {
+                        var reason = value === 0 ? 'Dòng đã thay đổi/đã duyệt/không còn tồn tại.'
+                            : String(data.ListValue) === '-4' ? 'Dòng đang bị khóa.'
+                            : 'Không duyệt được dòng; Oracle đã hoàn tác thao tác này (code ' + data.ListValue + ').';
+                        op.errors.push('ROW_ID=' + plan.rid + '; ' + reason);
+                        op.logLines.push('ROW_ID=' + plan.rid + '; NOT_ACCEPTED; ' + reason);
+                    } else { unknown('API không xác nhận kết quả; không tự gửi lại.'); return; }
+                    acceptFinishedSelectedRows(plans, index + 1, op);
+                }).fail(function (xhr, state) { unknown(state === 'timeout' ? 'timeout' : 'HTTP ' + xhr.status); });
+            } catch (error) { unknown(error.message); }
+        }
+        function btnAcceptSelected_Onclick() {
+            if (finishedReviewLocked() || finishedReviewReadCount > 0) return false;
+            if (!$('#chkKhb').prop('checked')) { alert('Accepted New chỉ áp dụng danh sách Hoàn thành.'); return false; }
+            var rows = $('#tblSource tbody > tr').toArray();
+            var selected = rows.filter(function (row) { return $(row).children('td').eq(1).find('input[type="checkbox"]:checked').length > 0; });
+            if (!selected.length) { alert('Vui lòng tick chọn chuyến bay cần Accepted New.'); return false; }
+            // Do not lose unrelated unsaved edits when the shared completion flow reloads the table.
+            if (rows.some(function (row) { return $(row).attr('data-isInsert') === 'true' || getFinishedReviewChangedInputs(row).length > 0; })) {
+                alert('Có dữ liệu chưa lưu. Hãy lưu hoặc tải lại danh sách trước khi Accepted New.'); return false;
+            }
+            var plans = [], seen = Object.create(null);
+            for (var i = 0; i < selected.length; i++) {
+                var row = selected[i], rid = row.getAttribute('data-accept-rowid') || '', version = row.getAttribute('data-accept-version') || '';
+                if (!/^[1-9]\d*$/.test(row.id) || !/^[A-Za-z0-9+/]{18}$/.test(rid) || !/^[A-Fa-f0-9]{64}$/.test(version) || seen[rid]) {
+                    alert('Thiếu hoặc trùng định danh/snapshot của dòng được chọn. Cần triển khai SQL Accepted New và tải lại danh sách; không duyệt theo FLIGHT_ID để tránh nhầm dòng.'); return false;
+                }
+                seen[rid] = true;
+                plans.push({ id: row.id, rid: rid, version: version.toUpperCase() });
+            }
+            if (!confirm('Accepted New: chỉ duyệt ' + plans.length + ' chuyến bay đã tick chọn trên trang này?')) return false;
+            var op = startFinishedReviewOperation('ACCEPT_SELECTED', 'finished', plans.map(function (p) { return p.id; }));
+            op.logLines.push('SCOPE=CHECKED_ONLY; ROW_IDS=' + plans.map(function (p) { return p.rid; }).join(','));
+            acceptFinishedSelectedRows(plans, 0, op);
+            return false;
+        }
+        // END checked-only Accepted New.
         // END finished review actions.
 
         function btnMakeFinished_Onclick() {
@@ -2121,6 +2189,7 @@
 
             $('#btnAccepted').toggle(khb).prop('disabled', finishedReviewReadCount > 0);
             $('#btnAcceptedCancel').toggle(khb_delete).prop('disabled', finishedReviewReadCount > 0);
+            $('#btnAcceptedNew').toggle(khb).prop('disabled', finishedReviewReadCount > 0);
 
             if (khb) {$('#btnExport80').attr('disabled', 'disabled'); $('#btnInsertList').removeAttr('disabled'); $('#btnUpdateList').removeAttr('disabled'); $('#btnDeleteByChecked').removeAttr('disabled'); $('#btnExport').removeAttr('disabled'); $('#btnMove').attr('disabled', 'disabled'); $('#ddlTime').removeAttr('disabled'); $('#ddlSelect').removeAttr('disabled'); $('#ddlType').removeAttr('disabled'); $('#ddlFir').removeAttr('disabled'); btnSearch(); }
             if (khb_delete) { $('#btnExport80').removeAttr('disabled', 'disabled');$('#btnUpdateList').attr('disabled', 'disabled'); $('#btnDeleteByChecked').attr('disabled', 'disabled'); $('#btnInsertList').attr('disabled', 'disabled'); $('#ddlSelect').attr('disabled', 'disabled'); $('#ddlType').attr('disabled', 'disabled'); $('#ddlTime').attr('disabled', 'disabled'); $('#btnExport').attr('disabled', 'disabled'); $('#btnMove').removeAttr('disabled'); LoadDataGrid_Finished_NotComplate(); }
