@@ -1,0 +1,50 @@
+TRIEN KHAI CHARTREPORT THEO GIO - KHONG BUILD DLL
+
+1. Sao luu A_TEST_SEARCH SPEC/BODY va 2 file JavaScript dang chay.
+2. Tren dung database cua API, them declaration ChartReportHourly vao SPEC
+   tu 20261122_A_TEST_SEARCH_ChartReportHourly_declaration.sql.
+   Them body tu 20261122_A_TEST_SEARCH_ChartReportHourly_body.sql.
+   Day la fragment; KHONG chay doc lap, KHONG ghi de ca package bang fragment.
+   Compile SPEC va BODY, kiem tra USER_ERRORS. DDL co implicit COMMIT;
+   ket thuc giao dich dang mo truoc khi compile.
+3. Chep 2 file vao website, giu nguyen thu muc ReportNew:
+   prjApplication/ReportNew/Dashboard.js
+   prjApplication/ReportNew/ChartReportHourly.js
+   Khong doi C#, ASPX, CSS, csproj hoac DLL. Dashboard.js tu nap module moi.
+4. Ctrl+F5 ChartReport.aspx de bo ban Dashboard.js cu trong cache.
+5. F12/Network: kiem tra file ChartReportHourly.js va API PUT:
+   api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=ChartReportHourly
+   Content-Type: application/json; charset=utf-8
+   Body:
+   {"P_AIRPORT":"ALL","P_PERMTYPE":"LD","P_TIME_BASIS":"ETD_ETA","P_REPORT_DAY":""}
+   Che do thuc te thay P_TIME_BASIS bang ATD_ATA.
+   Ket qua phai Code=00 va ListValue gom 24 dong, HOUR_NO 0..23.
+   P_REPORT_DAY rong = ngay UTC hien tai; YYYY-MM-DD cho phep doi chieu ngay cu.
+
+NGUYEN TAC
+- Cac luot tai san bay Viet Nam, chon dung phia FROM/TO theo cat/ha.
+- Cung bo loc LD/O/F va san bay tren trang, nhan nut Ap dung de tai lai.
+- UTC duoc dung ca cho ngay va gio; khong cong them 7 gio tren trinh duyet.
+  KPI cu van dung ngay SYSDATE theo procedure cu, khong sua trong dot nay.
+  Neu database SYSDATE khac ngay UTC, gan nua dem KPI cu co the khac ngay
+  voi bieu do moi; tren bieu do moi hien ro ngay UTC duoc tra ve tu API.
+- Chi G.ETD/G.ETA hoac G.ATD/G.ATA. Gio thuc te thieu khong lay ke hoach thay.
+  ATDDATE/ATADATE chi bo sung ngay khi raw HHMM khop, khong ghi de gio raw.
+- Loai LETTER_TYPE=CNL va dong khop T_FLIGHTCANCEL theo dieu kien hien co.
+- Gop trung theo FLIGHT_ID/ngay/callsign/FROM/TO; FLIGHT_ID thieu dung ID dong.
+  Cung khung gio gop 1 lan; khac khung gio bao mau thuan, khong tu chon dong.
+- HHMM dung FLIGHTDATE, ETA HHMM som hon ETD thi qua ngay; HHMM+/+1/+2 ho tro.
+  DDHHMM lay ngay hop le gan ngay chuyen trong thang truoc/hien tai/sau.
+  DDHHMM+ hoac chuoi sai dinh dang khong duoc tu suy doan, hien dem sai gio.
+- Cao/thap diem theo TONG luot cat + ha, bao ca gio 0 va cac gio dong muc.
+  ATD-ATA chi xep hang gio CLOSED; CURRENT hien dang cap nhat, FUTURE hien
+  chua den gio. Khong gan FUTURE=0 de ket luan thap diem.
+- Cac chi so thieu/sai/mau thuan la so moc gio, khong phai so chuyen.
+  Pham vi chan doan: nhom co FLIGHTDATE trong ngay bao cao hoac co moc gio
+  xac dinh thuoc ngay bao cao. Khong dung chung tong KPI de doi chieu moi cot.
+- Khong du lieu mau, khong sua du lieu, khong tu deploy SQL.
+
+HOAN TAC
+- Khoi phuc 2 JavaScript da sao luu, Ctrl+F5. Procedure moi chi doc nen co the
+  giu lai; neu can go bo thi xoa dung declaration/body ChartReportHourly,
+  khong rollback/ghi de cac procedure khac trong A_TEST_SEARCH.

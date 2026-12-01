@@ -1,0 +1,74 @@
+TRIEN KHAI FLIGHTTRENDANALYSIS - CHI T_FINISHED_FLIGHTS - KHONG BUILD DLL
+
+1. Sao luu SPEC/BODY ATFM.A_TEST_SEARCH va FlightTrendAnalysis.aspx dang chay.
+2. Tren dung database ma ATFM_API dang ket noi:
+   - Them declaration tu 20261122_A_TEST_SEARCH_FlightTrendSummary_declaration.sql
+     vao SPEC A_TEST_SEARCH (neu da ton tai, thay dung declaration nay).
+   - Them body tu 20261122_A_TEST_SEARCH_FlightTrendSummary_body.sql vao BODY.
+   Hai file la FRAGMENT, khong chay doc lap va khong thay ca package bang fragment.
+   Compile SPEC va BODY; DDL implicit COMMIT, ket thuc giao dich truoc khi compile.
+   SELECT type,line,position,text FROM user_errors
+   WHERE name='A_TEST_SEARCH' ORDER BY type,sequence;
+3. Copy dung 2 file web vao thu muc ReportNew cua website:
+   prjApplication/ReportNew/FlightTrendAnalysis.aspx
+   prjApplication/ReportNew/FlightTrendAnalysisFinished.js
+   Khong copy/doi .cs, designer, csproj hay DLL. Giu nguyen ReportControls.js,
+   ReportNew.css, ReportInteractive.css va cau hinh reportApiBase tren MasterPage.
+   Trang moi khong nap ReportNew.js (du lieu mau) hay FlightTrendAnalysis.js cu.
+4. Mo FlightTrendAnalysis.aspx, Ctrl+F5. Ngay mac dinh: 30 ngay ket thuc hom qua UTC.
+   Bo loc: ngay, nhom DAY/WEEK/MONTH, so sanh YEAR/PREVIOUS, san bay, hang, LD/O/F/ALL.
+5. F12 / Network, request PUT:
+   api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=FlightTrendSummary
+   Header Content-Type: application/json; charset=utf-8
+   Body mau:
+   {"P_MODE":"SUMMARY","P_FROM_DATE":"2026-10-23","P_TO_DATE":"2026-11-21",
+    "P_PERIOD":"DAY","P_COMPARE":"YEAR","P_AIRPORT":"ALL","P_OPER":"ALL",
+    "P_PERMTYPE":"LD","P_DETAIL_SIDE":"CURRENT","P_DETAIL_FROM":"",
+    "P_DETAIL_TO":"","P_PAGE_INDEX":0,"P_PAGE_SIZE":100}
+   Code=00 chua du; ListValue phai la array cac dong META/DAY/OPERATOR/
+   AIRPORT_OPTION/OPER_OPTION. META tra du bo loc va ngay UTC_TODAY.
+   Khong gui JSON null vao tham so Oracle; cac tham so so gui 0/100.
+   DETAIL gui cung bo loc, P_MODE=DETAIL, P_DETAIL_SIDE=CURRENT hoac COMPARE,
+   P_DETAIL_FROM/TO nam trong dung ky, P_PAGE_INDEX tu 0. P_PAGE_SIZE toi da 200.
+   Khong mo URL tren thanh dia chi de thu (GET khong duoc ho tro).
+
+NGUYEN TAC SO LIEU
+- CHI SELECT T_FINISHED_FLIGHTS. Moi ban ghi luu tru dem mot lan (COUNT(*)).
+  Khong tu gop cac ban ghi trung, khong suy dien lai hoan thanh qua ATD/ATA,
+  khong loc ISACCEPTED, khong lay GoingOn/FPL/FlightCancel. Delay da nam trong tong.
+  Neu bang luu tru co trung/sai, bao cao phan anh dung bang, khong tu sua du lieu.
+- Loc san bay: FROM hoac TO khop, mot chuyen noi dia van chi dem mot lan.
+  Loc OPER_ID/PERMTYPE chuan hoa UPPER/TRIM; ten san bay chi la nhan tinh trong JS.
+  Lay danh sach ma san bay/hang tu cung bang, trong hai ky va loai phep duoc chon.
+- Ngay FLIGHTDATE, dieu kien >= tu ngay va < den ngay+1, khong chuyen mui gio
+  hoac cong 7 gio vao ngay luu tru. UTC chi xac dinh hom nay/hom qua.
+- Khong co co kiem chung dong bo/chot ngay trong bang nay. Ngay thieu ban ghi
+  hien khoang trong, khong tu coi la khong co chuyen. Tong la du lieu dang co;
+  binh quan KPI/thu trong tuan chia cho so ngay CO ban ghi, hien ro mau so.
+  Khung thang/tuan thieu ngay van hien tong da co kem *, khong gia du lieu day du.
+- YEAR: cung khoang ngay/thang nam truoc, clamp ngay bien 29/02 ve 28/02
+  neu can; bieu do theo ngay giu 29/02 rieng, khong don/truot du lieu 01/03.
+  Co the co mot moc chi thuoc ky so sanh. KPI lay tat ca ban ghi ca hai khoang.
+- PREVIOUS: khoang lien truoc co cung so ngay, can theo thu tu ngay.
+  WEEK: tung nhom 7 ngay tu dau MOI ky, nhom cuoi co the ngan hon.
+  MONTH: thang lich trong khoang duoc chon; thang dau/cuoi co the chua du thang.
+- Mau so so sanh=0: hien Khong co co so so sanh, khong hien +100% gia.
+  Trung binh 7 ngay chi o DAY, can du 7 ngay co ban ghi lien tiep trong khoang.
+- Chi nhan den hom qua UTC; DAY toi da 366, WEEK 1098, MONTH 3660 ngay.
+  Preset Thang/Nam hien tai vao ngay dau ky se dung ky truoc da ket thuc.
+- Bam moc bieu do hoac nut Hien tai/So sanh trong bang de xem popup phan trang.
+  Co chong response cu, bo du lieu cu khi tai/loi, retry, dong popup bang Esc.
+- Export Excel xuat toan bo bang tong hop dang tai (khong chi trang dang xem),
+  tai truc tiep .xls, khong zip, khong goi WebMethod, khong build DLL.
+
+DOI CHIEU TONG (cung bo loc voi giao dien; DATE literal tranh loi NLS)
+SELECT COUNT(*) FROM T_FINISHED_FLIGHTS F
+WHERE F.FLIGHTDATE >= DATE '2026-10-23' AND F.FLIGHTDATE < DATE '2026-11-22'
+  AND UPPER(TRIM(F.PERMTYPE))='LD';
+
+HOAN TAC
+- Khoi phuc FlightTrendAnalysis.aspx da sao luu, Ctrl+F5. JS cu duoc giu nguyen.
+- Procedure moi chi doc, co the giu lai. Neu go: xoa dung declaration/body
+  FlightTrendSummary, khong ghi de cac procedure khac trong A_TEST_SEARCH.
+- Chua tu dong deploy package len database may chu; script test chi khai bao
+  procedure cuc bo/anonymously, khong DDL/DML va khong sua du lieu.

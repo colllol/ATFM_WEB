@@ -1,0 +1,2 @@
+.lfa-dialog { width: min(1120px, 100%); }
+#lfaPreview { min-height: 340px; width: 100%; border: 1px solid #a9c9df; border-radius: 5px; padding: 7px 9px; color: #173b59; background: #fff; font-family: Consolas, monospace; font-size: 13px; line-height: 1.45; text-transform: none; resize: vertical; }

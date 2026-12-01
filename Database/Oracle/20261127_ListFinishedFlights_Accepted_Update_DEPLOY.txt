@@ -1,0 +1,92 @@
+LISTFINISHEDFLIGHTS: UPDATE / ACCEPTED / T_ACTIONHISTORY (27-11-2026)
+
+TRIỂN KHAI
+1. Sao lưu bản ListFinishedFlights.aspx đang chạy.
+2. Copy đè toàn bộ prjApplication/FinishFlights/ListFinishedFlights.aspx,
+   không chỉ copy btnAcceptVisible_Onclick hoặc một vài hàm.
+3. Ctrl+F5. Không sửa C#, designer, API DLL hay chạy SQL/package mới.
+   Phần sửa sử dụng các endpoint và store đã có, không đổi chữ ký tham số:
+   - PUT api/FinishedFlights/Update (FINISH_FLIGHTS_PKG.oUpdate).
+   - PUT api/ApiExtension/ExcuteReturnInt?packageName=FINISHED_STATUS_PKG&storeName=ACCEPT_FINISHED_FLIGHTS
+   - PUT api/ApiExtension/ExcuteReturnInt?packageName=CANCELED_STATUS_PKG&storeName=ACCEPT_CANCELED_FLIGHTS
+   - POST api/ActionHistory/CreateActionHistory (SYS_PKG.T_ACTIONHISTORY_INSERT).
+4. Xác minh API CreateActionHistory có trong bản đang triển khai và tài
+   khoản API có quyền như luồng ActionHistory hiện tại. Không cấp PUBLIC/DBA.
+
+UPDATE
+- Hiện lại nút UPDATE; vẫn giữ Delete và các nút Export đang ẩn theo bản
+  người dùng cung cấp. UPDATE chỉ dùng cho danh sách Hoàn thành.
+- Chỉ xử lý các dòng thuộc #tblSource, không lấy dòng của bảng khác.
+- Preflight các trường thực sự thay đổi trước khi gửi; không chặn bởi ô
+  PURPOSE/ETD cũ đang trống nhưng không sửa. Kiểm tra ngày thật, min/max,
+  mã ID dương và trùng FLIGHT_ID trong chính danh sách sửa.
+- Chuẩn hóa ngày dd-mm-yyyy hoặc dd/mm/yyyy thành yyyy/mm/dd gửi API.
+  Payload nghiệp vụ giữ nguyên ánh xạ cũ, không đổi ISACCEPTED.
+- Gửi tuần tự bất đồng bộ, không khóa UI bằng async:false.
+- Chỉ phản hồi thành công hợp lệ mới cập nhật data-oldValue theo snapshot
+  đã gửi và bỏ data-isUpdate=true khi hiện không còn thay đổi khác.
+- Dòng API báo lỗi giữ nguyên giá trị/cờ để người dùng sửa. Không reload
+  cả bảng sau UPDATE để tránh mất dòng sửa chưa lưu. Báo tổng đã lưu và lỗi.
+- HTTP/timeout/phản hồi không hợp lệ: giữ cờ, dừng phần chưa gửi, báo kết
+  quả chưa xác định; không tự thử lại. Kiểm tra/tải lại trước khi gửi lại.
+- API oUpdate hiện tại trả 1 khi hoàn tất, không trả SQL%ROWCOUNT thực tế.
+  UI/log dùng số item được API xác nhận, không khẳng định số hàng Oracle
+  vật lý đã đổi. Không sửa điều kiện UPDATE hoặc vấn đề trùng FLIGHT_ID
+  ở backend trong đợt này; các trường hợp đó cần kiểm tra store riêng.
+
+ACCEPTED VÀ KHÓA
+- Giữ phạm vi các ID đang có trên trang hiện tại, không theo checkbox,
+  không tự duyệt các trang khác hoặc toàn bộ bộ lọc.
+- Chặn khi còn thay đổi thật chưa UPDATE hoặc dòng F7 mới chưa lưu.
+- Cờ data-isUpdate=true bị cũ nhưng thực tế không còn thay đổi được dọn
+  lại; ngày cùng giá trị nhưng khác dấu phân cách không bị coi là sửa.
+- finishedAcceptedBusy và finishedUpdateBusy là hai cờ riêng. Cả hai chặn
+  thao tác xung đột; bộ đếm tải danh sách ngăn duyệt dữ liệu đang tải dở.
+- Khóa xuyên suốt batch (chuỗi ID <=3500 ký tự), ghi log kết quả và tải
+  lại danh sách sau Accepted. Search không bật lại nút trong lúc xử lý.
+- Khóa cả bộ lọc/radio, các ô sửa, UPDATE và phân trang; guard JavaScript
+  vẫn chặn gọi trực tiếp. Đang xử lý không thêm F7/xóa hoặc gửi Insert.
+- Kết quả batch phải là số nguyên không âm đầy đủ; không parseInt kiểu
+  chấp nhận "1bad". Dừng batch sau khi gặp lỗi, giữ số hàng đã xác nhận.
+- Timeout/mất phản hồi có thể xảy ra sau khi DB đã COMMIT: luôn cảnh báo
+  kết quả chưa xác định, không suy đoán thất bại hoàn toàn/không tự retry.
+- Tải lại đúng nhánh Hoàn thành hoặc Cancel sau Accepted, kể cả lỗi một
+  phần. Luôn mở khóa sau khi tải lại xong hoặc lỗi tải lại.
+- Đây là khóa trong một trang trình duyệt, không thay khóa/phân quyền DB,
+  không chặn người dùng khác hoặc tab khác gọi API.
+
+T_ACTIONHISTORY (ĐÃ XÁC NHẬN VỚI NGƯỜI DÙNG)
+- Giữ log gốc trong procedure UPDATE/ACCEPTED hiện có.
+- Bổ sung log kết quả UI qua API ActionHistory, không tạo bảng khác:
+    UPDATE FINISHED FLIGHTS UI
+    ACCEPT FINISHED FLIGHTS UI
+    ACCEPT CANCELED FLIGHTS UI
+- Ghi UserID, username, HostIP, thời điểm, Menu_ID hiện tại, OP định danh,
+  loại danh sách, ID đã gửi/xác nhận/lỗi/chưa rõ/chưa gửi và số lượng.
+  UPDATE kèm nội dung trường cũ -> mới theo snapshot người dùng gửi.
+- API_SUCCESS_ITEMS là số item UPDATE được API xác nhận.
+  CONFIRMED_ROWS là tổng số hàng do procedure Accepted trả về. Nếu chỉ
+  một phần batch đổi, log không tự gán toàn bộ ID batch là đã thay đổi.
+- NOTES chia thành nhiều phần tối đa 3000 byte UTF-8 + header OP/PART,
+  giữ Unicode/emoji và không cắt mất nội dung để phù hợp VARCHAR2(4000 BYTE).
+  Các phần cùng OP, PART=n/tổng; trường News_ID chỉ gán khi thao tác 1 ID.
+- Escape & và < trong nội dung log mới vì grid lịch sử cũ bind NOTES dạng
+  HTML. Không cho dữ liệu REMARK/ROUTE cũ-mới trở thành thẻ/script thực thi.
+- Log UI là request riêng sau thao tác, không cùng transaction dữ liệu.
+  Nếu ghi log lỗi, báo rõ riêng, mở khóa và không gửi lại lệnh UPDATE/
+  Accepted. Không hoàn tác các batch đã COMMIT. Không tự retry cả log vì
+  mất phản hồi cũng có thể xảy ra sau khi log đã được ghi.
+- Thời điểm log UI do trình duyệt gửi; log gốc phía procedure dùng thời
+  gian Oracle là nguồn đối chiếu. Log UI không thay audit trigger backend.
+
+KIỂM TRA ĐÃ THỰC HIỆN
+- node tests/test_finished_review_actions.js
+- node tests/test_finished_review_actions_browser.js
+- node tests/test_finished_review_actions_browser.js --mobile
+- Dùng jQuery thật + hàm ASPX thật, API giả trên dữ liệu tổng hợp. Gồm
+  lưu ngày đơn lẻ, lưu lỗi một phần, baseline mới, bấm lặp, Search khi
+  đang xử lý, 430 ID/2 batch, lỗi batch2, timeout, malformed response,
+  log chia phần, log lỗi, tải lại lỗi và mở khóa.
+- Đọc metadata/source Oracle hiện có để xác minh cột NOTES 4000 BYTE,
+  API/stores và mã trả về; không chạy UPDATE, ACCEPTED hoặc ghi log thật.
+- Chưa copy file lên máy chủ trong đợt sửa này.

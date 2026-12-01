@@ -1,0 +1,136 @@
+DAYLYFLIGHT.ASPX - SUA CUON TAI LAP KHI DA HET BAN GHI
+Ngày: 27/11/2026
+File áp dụng: prjApplication/Day_Flights/DaylyFlight.aspx
+Chỉ sửa JavaScript, không sửa C#, không sửa SQL, không build DLL.
+Sao lưu file đang chạy trước khi sửa. Chỉ copy các đoạn CODE của từng mục,
+không copy tiêu đề/hướng dẫn và không thêm thẻ <script> mới.
+
+1. BIẾN TỔNG SỐ DÒNG
+Trong nhóm biến toàn cục, ngay dưới:
+        var hasMoreScrollData = true;
+kiểm tra đã có dòng sau chưa. CHỈ BỔ SUNG NẾU CHƯA CÓ, không khai báo lại:
+
+        var daylyTotalRows = 0;
+
+2. THÊM HAI HÀM HỖ TRỢ
+Đặt ngay TRƯỚC dòng:
+        function DisplayResult(resulf, context) {
+Nếu hai hàm đã có thì thay thân hàm cũ, không tạo thêm bản trùng.
+
+--- BẮT ĐẦU CODE MỤC 2 ---
+        // Search and scroll callbacks both return rows followed by &&&&Total.
+        function parseDaylyGridResponse(result) {
+            var response = String(result || '');
+            var separator = response.lastIndexOf('&&&&');
+            var totalText = separator >= 0 ? $.trim(response.substring(separator + 4)) : '';
+            var total = /^\d+$/.test(totalText) ? parseInt(totalText, 10) : null;
+            var html = total !== null ? response.substring(0, separator) : response;
+            return {
+                rows: $($.parseHTML(html, document, false) || []).filter('tr'),
+                total: total
+            };
+        }
+
+        function canLoadMoreDaylyRows() {
+            return hasMoreScrollData
+                && $('#grdSource tbody > tr').length < daylyTotalRows;
+        }
+--- KẾT THÚC CODE MỤC 2 ---
+
+3. THAY NHÁNH TRẢ KẾT QUẢ TÌM KIẾM
+BÊN TRONG DisplayResult(resulf, context), thay TOÀN BỘ khối:
+        if (context == 'btnSearch_Onclick') { ... }
+bằng đoạn bên dưới. Không thay hàm btnSearch_Onclick() riêng ở bên ngoài.
+Giữ nguyên tất cả các nhánh khác trong DisplayResult.
+Hai lệnh typeof chỉ gọi các hàm bố cục/tải tối thiểu nếu file đang chạy đã có.
+
+--- BẮT ĐẦU CODE MỤC 3 ---
+            if (context == 'btnSearch_Onclick') {
+                var searchResponse = parseDaylyGridResponse(resulf);
+                daylyTotalRows = searchResponse.total !== null
+                    ? searchResponse.total : searchResponse.rows.length;
+                $("#totql").html("Total : <b>" + daylyTotalRows + "</b>");
+
+                $('#grdSource tbody tr').remove();
+                $('#grdSource tbody').append(searchResponse.rows);
+                if (typeof updateDaylyGridHeight === 'function') updateDaylyGridHeight();
+                isScrollRequestPending = false;
+                hasMoreScrollData = searchResponse.rows.length > 0
+                    && $('#grdSource tbody > tr').length < daylyTotalRows;
+                scheduleDaylyStickyFreeze();
+                unPreLoadData();
+
+                highlight_row();
+                if (typeof requestDaylyRowsUntilMinimum === 'function') requestDaylyRowsUntilMinimum();
+            }
+--- KẾT THÚC CODE MỤC 3 ---
+
+4. THAY NHÁNH TRẢ KẾT QUẢ TẢI THÊM
+Vẫn BÊN TRONG DisplayResult(resulf, context), thay TOÀN BỘ khối:
+        if (context == 'LoadGrdSourceScroll') { ... }
+bằng đoạn bên dưới. Không thay hàm LoadGrdSourceScroll() riêng ở bên ngoài.
+
+--- BẮT ĐẦU CODE MỤC 4 ---
+            if (context == 'LoadGrdSourceScroll') {
+                var scrollResponse = parseDaylyGridResponse(resulf);
+                var $currentRows = $('#grdSource tbody > tr');
+                var lastRowNumber = parseInt($currentRows.last().attr('data-RowNumber'), 10) || 0;
+                var existingIds = Object.create(null);
+                $currentRows.each(function () {
+                    var id = $(this).attr('data-id');
+                    if (id) existingIds[id] = true;
+                });
+                var $newRows = scrollResponse.rows.filter(function () {
+                    var $row = $(this);
+                    var rowNumber = parseInt($row.attr('data-RowNumber'), 10);
+                    var id = $row.attr('data-id');
+                    if (!isFinite(rowNumber) || rowNumber <= lastRowNumber
+                        || (id && existingIds[id])) return false;
+                    if (id) existingIds[id] = true;
+                    return true;
+                });
+                // An empty page is returned as &&&&0; retain the known total.
+                if (scrollResponse.total !== null && scrollResponse.total > 0) {
+                    daylyTotalRows = scrollResponse.total;
+                    $("#totql").html("Total : <b>" + daylyTotalRows + "</b>");
+                }
+                if ($newRows.length > 0) {
+                    $('#grdSource tbody').append($newRows);
+                    if (typeof updateDaylyGridHeight === 'function') updateDaylyGridHeight();
+                }
+                hasMoreScrollData = $newRows.length > 0
+                    && $('#grdSource tbody > tr').length < daylyTotalRows;
+                isScrollRequestPending = false;
+                if (typeof requestDaylyRowsUntilMinimum === 'function') requestDaylyRowsUntilMinimum();
+                scheduleDaylyStickyFreeze();
+                unPreLoadData();
+
+                highlight_row();
+            }
+--- KẾT THÚC CODE MỤC 4 ---
+
+5. THÊM ĐIỀU KIỆN DỪNG TRONG SỰ KIỆN CUỘN
+Tìm sự kiện:
+        $tableScroll.off('scroll.daylyLoadMore').on('scroll.daylyLoadMore', function () {
+
+Chỉ trong sự kiện này, tìm dòng:
+                    || !hasMoreScrollData) return;
+
+THAY BẰNG:
+                    || !canLoadMoreDaylyRows()) return;
+
+Phần điều kiện đầy đủ sau khi thay phải là:
+                if (scrollElement.scrollHeight <= scrollElement.clientHeight
+                    || distanceToBottom > 40
+                    || isScrollRequestPending
+                    || !canLoadMoreDaylyRows()) return;
+
+Giữ nguyên phần gửi request, isScrollRequestPending và isSroll bên dưới.
+Không thêm một sự kiện scroll thứ hai. Không sửa sự kiện cuộn tìm kiếm nâng cao.
+
+KIỂM TRA SAU KHI LƯU
+- Ctrl+F5 để trình duyệt nạp lại JavaScript.
+- Có 70 dòng, tải 50 rồi thêm 20: đủ 70 thì cuộn tiếp không gửi request mới.
+- Server trả &&&&0 hoặc không có dòng mới: dừng tải, không chèn &&&& vào bảng.
+- Cuộn liên tục khi request chưa xong: chỉ có một request tải thêm.
+- Tìm kiếm mới vẫn cho phép tải thêm nếu còn dữ liệu.

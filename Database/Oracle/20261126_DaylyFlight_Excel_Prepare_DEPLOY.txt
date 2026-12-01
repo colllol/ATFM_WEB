@@ -1,0 +1,26 @@
+DAYLYFLIGHT EXPORT EXCEL - CHUẨN BỊ MAKE_FINISHED TRƯỚC KHI XUẤT (2026-11-26)
+
+File triển khai: prjApplication/Day_Flights/DaylyFlight.aspx. Không build DLL.
+Chỉ thay JavaScript btnExport_Onclick; giữ nguyên callback và định dạng Excel hiện có.
+
+Luồng mới:
+1. Lấy ngày đang chọn bằng getSelectedFinishedFlightDate giống LoadDataGrid_Finished,
+   chuẩn hóa DD/MM/YYYY thành DD-MM-YYYY; yêu cầu chọn ngày cụ thể hợp lệ.
+2. Chụp bộ lọc hiện tại một lần, hỏi xác nhận xử lý chuyến hoàn thành trước khi xuất.
+   Đây là procedure tổng hợp/chuyển dữ liệu, không phải thao tác chỉ đọc.
+3. PUT JSON tới:
+   api/ApiExtension/ExcuteReturnInt?packageName=MAKE_FINISHED&storeName=make_finished_flights_news4day
+   {"P_STRING":"tài khoản hiện tại","P_DATE":"ngày đã chọn DD-MM-YYYY"}.
+4. Chỉ khi Code=00/0 và kết quả đúng 1 mới gọi GetArgWithPostBack với context
+   btnExport_Onclick và nguyên bộ lọc đã chụp. Không gọi LoadDataGrid_ExportFinish,
+   không đổi sang luồng ba file LD_OF/LD/OF của nút Export Flight Finished.
+5. Kết quả lỗi hoặc mất phản hồi: không xuất Excel; hiện mã/detail. Không tự retry
+   procedure. Mất phản hồi phải kiểm tra trạng thái dữ liệu trước khi bấm lại.
+6. Khóa bấm lặp trong lúc chuẩn bị/gọi callback; nhường 50ms để overlay hiển thị,
+   giải phóng khóa/overlay khi kết thúc. Giữ xử lý một dòng/chuyến của Excel.
+
+Copy TOÀN BỘ ASPX hiện tại lên máy chủ, Ctrl+F5. Package/procedure đã dùng bởi
+LoadDataGrid_Finished nên không tạo hoặc sửa SQL/package trong lần thay đổi này.
+Không sửa C#, DLL, API hay cơ chế xuất Excel của các nút khác.
+
+Đã kiểm thử bằng fixture, chưa gọi procedure trên dữ liệu thật hoặc triển khai máy chủ.

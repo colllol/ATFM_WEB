@@ -1,0 +1,12 @@
+-- New package; do not replace A_TEST_SEARCH or FLIGHT_DAYFLIGHT.
+-- P_FLIGHT_ID is T_DAY_FLIGHTS.FLIGHT_ID, not T_DAY_FLIGHTS_GOINGON.ID.
+CREATE OR REPLACE PACKAGE ATFM.PKG_CanlendarFlights
+AUTHID DEFINER
+AS
+    PROCEDURE moveGoingOn
+    (
+        P_FLIGHT_ID IN NUMBER,
+        P_OUT OUT NUMBER
+    );
+END PKG_CanlendarFlights;
+/

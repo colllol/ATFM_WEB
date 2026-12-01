@@ -1,0 +1,50 @@
+LISTFINISHEDFLIGHTSMILITARYAPP - COT BO SUNG VA EXPORT EXCEL (30-11-2026)
+
+1. Backup file tren may chu, copy de TOAN BO file:
+   prjApplication/FinishFlights/ListFinishedFlightsMilitaryApp.aspx
+   Sau do Ctrl+F5 tren trinh duyet.
+   Khong build/copy DLL, khong can them/sua procedure, khong doi Web.config.
+   Khong copy de form ListFinishedFlightsMilitary.aspx (khong co App).
+
+2. ATD, ATA, PURPOSE, REGIS da co san trong header/renderer/payload API,
+   truoc day bi CSS an. Ban nay bo an 4 cot, giu nguyen 21 vi tri cot de
+   khong anh huong cac ham edit, update, delete, phan trang hien tai.
+   Khong doi popup edit hay quy trinh luu, Accepted, Export Message, Send Mess.
+   Tong so ban ghi hien thi ngay canh nut Send Mess, dung SUMRECORD cua API
+   hien tai (tong ket qua theo bo loc, khong phai so dong cua trang dang xem).
+   Du lieu tbody khong vien/bo bong, ke ca focus/vien inline. Rieng o tim
+   kiem thead co vien xanh nhat1px, focus xanh dam; popup/bo loc ngoai bang
+   va duong ke cot khong doi. O tim kiem tu co theo cot, khong tran o.
+   Khoa chieu rong FROM/TO80px, VIA56px, ETD/PURPOSE/ATD/ATA64px,
+   REGIS72px; Remark nhan phan rong con lai (toi thieu khoang180px).
+   Bang table-layout fixed, min-width1180px; man nho cuon ngang trong bang.
+
+3. Nut Export Excel moi goi PUT JSON den API hien tai:
+   api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=GET_FINISHED_FLIGHTS_MINITARY
+   Giu P_ISACCEPTED=1 va toan bo bo loc cua form tai thoi diem bam nut.
+   Xuat tat ca ket qua DA LUU khop bo loc, khong chi trang hien thi va khong
+   phu thuoc cac checkbox. Khong doi trang/so dong/tong so/isSearch cua luoi.
+   Khong goi MAKE_FINISHED, procedure ghi hay route export thuong mai cu.
+
+4. File gom No, OPER, FLIGHTDATE, CALLSIGN, FROM, TO, VIA, ETD, REGIS,
+   PURPOSE, ATD, ATA, REMARK, LASTUSER. Khong xuat checkbox/icon/cot noi bo.
+   Mot file .xls (HTML Excel tuong tu luong cu), UTF-8; khong zip.
+   Excel co the hoi xac nhan vi noi dung HTML khac dinh dang XLS nhi phan.
+   Du lieu gio dang text de giu so 0 dau; ATD/ATA NULL de trong.
+   Ma HTML/cong thuc duoc vo hieu hoa; xuong dong trong text chuyen thanh
+   dau cach de moi chuyen bay nam tren mot dong. Khong gop theo FLIGHT_ID.
+
+5. An toan: khoa bam lap trong luc cho, thong bao ngay canh nut; kiem tra
+   ngay, chan dong chua luu (ke ca input dang focus/F7); request timeout 120s.
+   Mot request/cursor voi P_PAGEINDEX=0, P_PAGESIZE=20000 (gioi han an toan).
+   SUMRECORD phai bang so dong nhan duoc; neu API gioi han so dong, bao loi
+   va yeu cau thu hep ngay/bo loc, KHONG tao file bi thieu. Qua 20000 dong
+   cung phai thu hep bo loc. Loi/API -99/mang sai/het gio cho deu mo lai nut.
+   Neu bo loc thay doi luc dang xuat, file van dung bo loc luc bam nut.
+
+6. Kiem thu fixture (chi API gia lap, khong gui/ghi du lieu Oracle that):
+   node tests/test_military_app_excel_browser.js
+   node tests/test_military_app_excel_browser.js --mobile
+   Can Chrome tren may kiem thu; co the gan BROWSER_EXECUTABLE.
+   Tren may chu, test bo loc REGIS/PURPOSE/ATD/ATA, doi so dong/trang,
+   kiem tra du so dong file va gio co so 0 dau. Nen thu tren khoang ngay nho.

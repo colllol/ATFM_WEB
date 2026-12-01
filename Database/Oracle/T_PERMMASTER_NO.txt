@@ -1,0 +1,137 @@
+HUONG DAN EXPORT VA IMPORT T_PERMMASTER_NO
+===========================================
+
+PHAM VI VA THU TU
+-----------------
+T_PERMMASTER_NO la bang cha logic cua T_PERMDETAIL_NO qua PERM_ID. Dong bo cac
+master co PERMDATE tu 01/10/2026 tro di. Xoa con truoc cha; import cha truoc con.
+
+TRIGGER
+-------
+De giu nguyen du lieu goc va khong sinh lich su/xu ly nghiep vu khi DELETE va
+impdp APPEND, tam dung trigger tren ca hai bang trong cua chuyen doi. Luu trang
+thai trigger va chi bat lai cac trigger von ENABLE.
+
+1. KIEM TRA DB19, QUAN HE VA TRIGGER
+------------------------------------
+  sqlplus ATFM@//db19:1521/PDBORCL
+
+  SELECT SYS_CONTEXT('USERENV', 'DB_NAME') AS db_name,
+         SYS_CONTEXT('USERENV', 'SERVICE_NAME') AS service_name,
+         SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS current_schema
+  FROM dual;
+
+  SELECT child.table_name AS child_table, child.constraint_name,
+         parent.table_name AS parent_table, child.status
+  FROM user_constraints child JOIN user_constraints parent
+    ON parent.owner = child.r_owner AND parent.constraint_name = child.r_constraint_name
+  WHERE child.constraint_type = 'R'
+    AND child.table_name IN ('T_PERMMASTER_NO', 'T_PERMDETAIL_NO')
+  ORDER BY child.table_name, parent.table_name;
+
+  CREATE TABLE MIG_TRIGGER_STATUS_PERMNO_202610 AS
+  SELECT table_name, trigger_name, status
+  FROM user_triggers
+  WHERE table_name IN ('T_PERMMASTER_NO', 'T_PERMDETAIL_NO');
+
+  SELECT table_name, trigger_name, status, triggering_event
+  FROM user_triggers
+  WHERE table_name IN ('T_PERMMASTER_NO', 'T_PERMDETAIL_NO')
+  ORDER BY table_name, trigger_name;
+
+  SELECT COUNT(*) AS master_rows, MIN(PERMDATE) AS min_permdate,
+         MAX(PERMDATE) AS max_permdate
+  FROM T_PERMMASTER_NO
+  WHERE PERMDATE >= DATE '2026-10-01';
+
+  SELECT COUNT(*) AS detail_rows
+  FROM T_PERMDETAIL_NO d
+  WHERE EXISTS (SELECT 1 FROM T_PERMMASTER_NO m
+                WHERE m.PERM_ID = d.PERM_ID
+                  AND m.PERMDATE >= DATE '2026-10-01');
+
+2. SAO LUU, TAT TRIGGER VA XOA TREN DB19
+-----------------------------------------
+  CREATE TABLE T_PERMDETAIL_NO_BAK_202610 AS
+  SELECT d.* FROM T_PERMDETAIL_NO d
+  WHERE EXISTS (SELECT 1 FROM T_PERMMASTER_NO m
+                WHERE m.PERM_ID = d.PERM_ID
+                  AND m.PERMDATE >= DATE '2026-10-01');
+
+  CREATE TABLE T_PERMMASTER_NO_BAK_202610 AS
+  SELECT * FROM T_PERMMASTER_NO
+  WHERE PERMDATE >= DATE '2026-10-01';
+
+  ALTER TABLE T_PERMDETAIL_NO DISABLE ALL TRIGGERS;
+  ALTER TABLE T_PERMMASTER_NO DISABLE ALL TRIGGERS;
+
+  DELETE FROM T_PERMDETAIL_NO d
+  WHERE EXISTS (SELECT 1 FROM T_PERMMASTER_NO m
+                WHERE m.PERM_ID = d.PERM_ID
+                  AND m.PERMDATE >= DATE '2026-07-01');
+
+  DELETE FROM T_PERMMASTER_NO
+  WHERE PERMDATE >= DATE '2026-07-01';
+  COMMIT;
+
+  SELECT COUNT(*) AS remaining_master_rows FROM T_PERMMASTER_NO
+  WHERE PERMDATE >= DATE '2026-05-01';
+
+3. EXPORT MASTER TREN ORACLE 12c NGUON
+---------------------------------------
+Lay SCN mot lan, dung cung gia tri nay cho ca master va detail:
+
+  SELECT DBMS_FLASHBACK.GET_SYSTEM_CHANGE_NUMBER AS export_scn FROM dual;
+
+Luu y Oracle 12c: ham khong co tham so nay phai viet khong co cap dau ngoac rong ().
+Neu tai khoan ATFM khong duoc quyen thuc thi DBMS_FLASHBACK, DBA co the cap quyen hoac lay SCN bang:
+
+  SELECT CURRENT_SCN AS export_scn FROM V$DATABASE;
+
+Tai khoan chay cau lenh thay the can co quyen SELECT tren V_$DATABASE.
+
+Tao /home/oracle/backup/exp_t_permmaster_no_202610.par. EOF phai o dau dong:
+
+mkdir -p /home/oracle/backup
+cat > /home/oracle/backup/exp_t_permmaster_no_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_permmaster_no_ge_20261001_%U.dmp
+LOGFILE=exp_t_permmaster_no_ge_20261001.log
+TABLES=ATFM.T_PERMMASTER_NO
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_PERMMASTER_NO:"WHERE PERMDATE >= DATE '2026-10-01'"
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_t_permmaster_no_202610.par
+
+Chep t_permmaster_no_ge_20261001_*.dmp sang /home/oracle/backup tren db19.
+
+4. IMPORT MASTER TREN DB19
+--------------------------
+Tao /home/oracle/backup/imp_t_permmaster_no_202610.par:
+
+cat > /home/oracle/backup/imp_t_permmaster_no_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_permmaster_no_ge_20261001_%U.dmp
+LOGFILE=imp_t_permmaster_no_ge_20261001.log
+TABLES=ATFM.T_PERMMASTER_NO
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_permmaster_no_202610.par
+
+Khong bat lai trigger truoc khi import xong T_PERMDETAIL_NO.
+
+5. DOI SOAT MASTER
+------------------
+  SELECT COUNT(*) AS master_rows, MIN(PERMDATE) AS min_permdate,
+         MAX(PERMDATE) AS max_permdate
+  FROM T_PERMMASTER_NO
+  WHERE PERMDATE >= DATE '2026-10-01';
+
+Xac nhan log imp_t_permmaster_no_ge_20261001.log khong co loi ORA-.

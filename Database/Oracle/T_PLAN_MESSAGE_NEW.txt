@@ -1,0 +1,273 @@
+HUONG DAN DONG BO DU LIEU T_PLAN_MESSAGE_NEW
+=============================================
+
+Muc dich va pham vi
+-------------------
+Dong bo T_PLAN_MESSAGE_NEW co FLIGHTDATE tu 01/10/2026 tro di tu Oracle 12c
+nguon sang Oracle 19c dich (service PDBORCL). Du lieu truoc moc nay tren DB
+dich duoc giu nguyen. Ma nguon va script toi uu hien co deu su dung FLIGHTDATE
+nhu DATE; khoa chinh da biet tren moi truong la T_PLAN_MESSAGE_NEW_PK(ID),
+nhung van phai kiem tra lai tren DB dich truoc chuyen doi.
+
+CANH BAO VE TRIGGER VA KHOA
+---------------------------
+DELETE va impdp CONTENT=DATA_ONLY, TABLE_EXISTS_ACTION=APPEND deu thuc thi
+trigger DML dang ENABLE. Luu trang thai trigger, tat tat ca trigger tren bang
+dich truoc khi DELETE/import, va chi bat lai trigger von ENABLE sau doi soat.
+Khong tat primary key/unique constraint. Neu co ORA-00001, dung staging o Muc
+5 thay vi import APPEND lai.
+
+1. KIEM TRA TREN DB DICH
+------------------------
+Ket noi DB dich:
+
+  sqlplus ATFM@//db19:1521/PDBORCL
+
+Xac nhan DB/schema, kieu cot va so lieu se thay the:
+
+  SELECT SYS_CONTEXT('USERENV', 'DB_NAME') AS db_name,
+         SYS_CONTEXT('USERENV', 'SERVICE_NAME') AS service_name,
+         SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS current_schema
+  FROM dual;
+
+  SELECT column_name, data_type, data_length, data_precision, data_scale
+  FROM user_tab_columns
+  WHERE table_name = 'T_PLAN_MESSAGE_NEW'
+    AND column_name = 'FLIGHTDATE';
+
+  SELECT COUNT(*) AS rows_from_october,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM T_PLAN_MESSAGE_NEW
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+Ket qua DATA_TYPE cua FLIGHTDATE phai la DATE. Kiem ke, luu trang thai trigger
+va kiem tra khoa chinh/unique:
+
+  SELECT trigger_name, status, triggering_event, trigger_type
+  FROM user_triggers
+  WHERE table_name = 'T_PLAN_MESSAGE_NEW'
+  ORDER BY trigger_name;
+
+  CREATE TABLE MIG_TRIGGER_STATUS_TPMN_202610 AS
+  SELECT table_name, trigger_name, status
+  FROM user_triggers
+  WHERE table_name = 'T_PLAN_MESSAGE_NEW';
+
+  SELECT c.constraint_name, c.constraint_type, cc.position, cc.column_name
+  FROM user_constraints c
+  JOIN user_cons_columns cc ON cc.constraint_name = c.constraint_name
+  WHERE c.table_name = 'T_PLAN_MESSAGE_NEW'
+    AND c.constraint_type IN ('P', 'U')
+  ORDER BY c.constraint_name, cc.position;
+
+Xac nhan T_PLAN_MESSAGE_NEW_PK co cot ID truoc khi dung cac lenh staging o
+Muc 5. Neu khoa thuc te khac, thay ID bang tat ca cot khoa tuong ung.
+
+2. SAO LUU, TAT TRIGGER VA XOA DU LIEU DICH
+--------------------------------------------
+Kiem tra ten bang sao luu chua ton tai. Neu da ton tai, doi ten theo dot
+chuyen doi moi hoac xac nhan co the su dung lai truoc CREATE TABLE:
+
+  SELECT table_name
+  FROM user_tables
+  WHERE table_name = 'T_PLAN_MESSAGE_NEW_PREIMP_202610';
+
+  CREATE TABLE T_PLAN_MESSAGE_NEW_PREIMP_202610 AS
+  SELECT *
+  FROM T_PLAN_MESSAGE_NEW
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  SELECT COUNT(*) AS backup_rows
+  FROM T_PLAN_MESSAGE_NEW_PREIMP_202610;
+
+Tat toan bo trigger cua bang dich truoc DELETE va import:
+
+  ALTER TABLE T_PLAN_MESSAGE_NEW DISABLE ALL TRIGGERS;
+
+  SELECT trigger_name, status
+  FROM user_triggers
+  WHERE table_name = 'T_PLAN_MESSAGE_NEW'
+  ORDER BY trigger_name;
+
+Xoa du lieu dich thuoc pham vi import:
+
+  DELETE FROM T_PLAN_MESSAGE_NEW
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  COMMIT;
+
+  SELECT COUNT(*) AS remaining_rows_from_october
+  FROM T_PLAN_MESSAGE_NEW
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+Ket qua remaining_rows_from_october phai bang 0 truoc khi import.
+
+3. EXPORT TREN ORACLE 12c NGUON
+-------------------------------
+DBA kiem tra DIRECTORY tren nguon:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Khong sua/xoa du lieu thuoc pham vi export tren nguon trong luc thuc hien. Tao
+parameter file:
+
+  mkdir -p /home/oracle/backup
+  cat > /home/oracle/backup/exp_t_plan_message_new_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_plan_message_new_ge_20261001_%U.dmp
+LOGFILE=exp_t_plan_message_new_ge_20261001.log
+TABLES=ATFM.T_PLAN_MESSAGE_NEW
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_PLAN_MESSAGE_NEW:"WHERE FLIGHTDATE >= DATE '2026-10-01'"
+METRICS=Y
+LOGTIME=ALL
+EOF
+  chmod 640 /home/oracle/backup/exp_t_plan_message_new_202610.par
+
+Chay export (se hoi password):
+
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_t_plan_message_new_202610.par
+
+Kiem tra log phai co TABLE_DATA hoan thanh va khong co ORA-. Chep tat ca file
+t_plan_message_new_ge_20261001_*.dmp sang /home/oracle/backup tren DB dich.
+
+4. IMPORT TRUC TIEP TREN ORACLE DICH DB19
+------------------------------------------
+Chi thuc hien khi Muc 2 da xoa sach du lieu tu 01/10/2026. DBA kiem tra
+DIRECTORY tren dich:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+  cat > /home/oracle/backup/imp_t_plan_message_new_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_plan_message_new_ge_20261001_%U.dmp
+LOGFILE=imp_t_plan_message_new_ge_20261001.log
+TABLES=ATFM.T_PLAN_MESSAGE_NEW
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+  chmod 640 /home/oracle/backup/imp_t_plan_message_new_202610.par
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_plan_message_new_202610.par
+
+Neu log bao ORA-00001, khong tat constraint; dung Muc 5.
+
+5. PHUONG AN STAGING KHI CO ID TRUNG
+------------------------------------
+Tao bang staging khong co trigger/constraint. Neu bang da ton tai, TRUNCATE
+bang do hoac doi ten theo dot chuyen doi truoc khi import:
+
+  CREATE TABLE T_PLAN_MESSAGE_NEW_STG_202610 AS
+  SELECT * FROM T_PLAN_MESSAGE_NEW WHERE 1 = 0;
+
+  cat > /home/oracle/backup/imp_t_plan_message_new_stg_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_plan_message_new_ge_20261001_%U.dmp
+LOGFILE=imp_t_plan_message_new_stg_202610.log
+TABLES=ATFM.T_PLAN_MESSAGE_NEW
+REMAP_TABLE=ATFM.T_PLAN_MESSAGE_NEW:T_PLAN_MESSAGE_NEW_STG_202610
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=TRUNCATE
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_plan_message_new_stg_202610.par
+
+Xac nhan staging da nhan du lieu va kiem tra trung khoa ID:
+
+  SELECT COUNT(*) AS staging_rows
+  FROM T_PLAN_MESSAGE_NEW_STG_202610;
+
+  SELECT COUNT(*) AS duplicate_id_rows
+  FROM T_PLAN_MESSAGE_NEW d
+  JOIN T_PLAN_MESSAGE_NEW_STG_202610 s ON s.ID = d.ID;
+
+Sao luu va thay dung cac dong trung ID khi trigger van DISABLED:
+
+  CREATE TABLE T_PLAN_MESSAGE_NEW_BAK_202610_R1 AS
+  SELECT d.*
+  FROM T_PLAN_MESSAGE_NEW d
+  WHERE EXISTS (
+      SELECT 1 FROM T_PLAN_MESSAGE_NEW_STG_202610 s WHERE s.ID = d.ID
+  );
+
+  DELETE FROM T_PLAN_MESSAGE_NEW d
+  WHERE d.ROWID IN (
+      SELECT d1.ROWID
+      FROM T_PLAN_MESSAGE_NEW_STG_202610 s
+      JOIN T_PLAN_MESSAGE_NEW d1 ON d1.ID = s.ID
+  );
+
+  INSERT INTO T_PLAN_MESSAGE_NEW
+  SELECT * FROM T_PLAN_MESSAGE_NEW_STG_202610;
+  COMMIT;
+
+  SELECT COUNT(*) AS missing_rows
+  FROM T_PLAN_MESSAGE_NEW_STG_202610 s
+  WHERE NOT EXISTS (
+      SELECT 1 FROM T_PLAN_MESSAGE_NEW d WHERE d.ID = s.ID
+  );
+
+Ket qua missing_rows phai bang 0.
+
+6. KHOI PHUC TRIGGER VA DOI SOAT
+--------------------------------
+Chi bat lai cac trigger von ENABLE truoc chuyen doi:
+
+  BEGIN
+      FOR r IN (
+          SELECT trigger_name
+          FROM MIG_TRIGGER_STATUS_TPMN_202610
+          WHERE status = 'ENABLED'
+      ) LOOP
+          EXECUTE IMMEDIATE 'ALTER TRIGGER "' || r.trigger_name || '" ENABLE';
+      END LOOP;
+  END;
+  /
+
+Kiem tra trang thai trigger va doi soat du lieu:
+
+  SELECT t.trigger_name,
+         t.status AS current_status,
+         s.status AS status_before_migration
+  FROM user_triggers t
+  LEFT JOIN MIG_TRIGGER_STATUS_TPMN_202610 s
+    ON s.trigger_name = t.trigger_name
+  WHERE t.table_name = 'T_PLAN_MESSAGE_NEW'
+  ORDER BY t.trigger_name;
+
+  SELECT COUNT(*) AS rows_from_october,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM T_PLAN_MESSAGE_NEW
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  SELECT TRUNC(FLIGHTDATE) AS flight_day,
+         MESS_TYPE,
+         COUNT(*) AS row_count
+  FROM T_PLAN_MESSAGE_NEW
+  WHERE FLIGHTDATE >= DATE '2026-10-01'
+  GROUP BY TRUNC(FLIGHTDATE), MESS_TYPE
+  ORDER BY flight_day, MESS_TYPE;
+
+Chay cac cau lenh doi soat tren ca nguon va dich. Xac nhan tong so dong, so
+dong theo ngay/loai dien van trung khop va log import khong co ORA-.
+
+PHUONG AN QUAY LUI
+------------------
+Neu import hoac doi soat that bai, giu trigger o trang thai DISABLED, xoa du
+lieu tu 01/10/2026 va phuc hoi ban sao truoc import sau khi duoc phe duyet:
+
+  DELETE FROM T_PLAN_MESSAGE_NEW
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  INSERT INTO T_PLAN_MESSAGE_NEW
+  SELECT * FROM T_PLAN_MESSAGE_NEW_PREIMP_202610;
+  COMMIT;
+
+Sau khi phuc hoi, chay khoi phuc trigger o Muc 6 va doi soat lai so dong.

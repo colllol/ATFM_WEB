@@ -1,0 +1,8 @@
+-- Them vao SPEC ATFM.A_TEST_SEARCH; khong ghi de toan bo package.
+-- P_ID = T_DAY_FLIGHTS_GOINGON.ID, KHONG phai FLIGHT_ID.
+PROCEDURE MOVEDATE_GOINGON_ByID
+(
+    P_ID NUMBER,
+    P_USER VARCHAR2,
+    P_OUT OUT NUMBER
+);

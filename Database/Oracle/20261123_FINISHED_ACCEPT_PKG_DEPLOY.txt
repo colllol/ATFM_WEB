@@ -1,0 +1,109 @@
+PACKAGE RIÊNG FINISHED_ACCEPT_PKG - THÊM MỚI ĐÃ DUYỆT
+Ngày: 2026-11-23
+
+1. PHẠM VI
+Package mới: ATFM.FINISHED_ACCEPT_PKG.
+Procedure: InsertFinishedFlightAccepted.
+Giữ nguyên logic, 21 IN VARCHAR2, P_OUT_ID OUT NUMBER, INSERT ISACCEPTED=1,
+RETURNING kiểm tra ID/trạng thái, audit và commit một lần cho mỗi dòng.
+Không gọi/wrap procedure trong A_TEST_SEARCH; không phụ thuộc T_CURSOR của package cũ.
+Không sửa/compile/drop A_TEST_SEARCH. Các procedure đã có trong đó được giữ nguyên.
+Không đổi default 0 của bảng hoặc oInsert chung, không duyệt lại dữ liệu cũ/xóa dòng trùng.
+Không sửa C#/API/model/designer/csproj và không build/copy DLL.
+
+2. TRIỂN KHAI ORACLE
+Chọn đúng database máy chủ cần triển khai (theo môi trường của bạn hiện là db19);
+không dùng nhầm database của máy phát triển. Dùng kết nối triển khai riêng, không có DML chờ commit.
+Kiểm tra kết nối:
+SELECT SYS_CONTEXT('USERENV','DB_NAME') AS DB_NAME,
+       SYS_CONTEXT('USERENV','SESSION_USER') AS SESSION_USER FROM DUAL;
+
+Trước tiên kiểm tra tên mới chưa được dùng cho nội dung khác:
+SELECT OBJECT_NAME, OBJECT_TYPE, STATUS
+FROM ALL_OBJECTS
+WHERE OWNER='ATFM' AND OBJECT_NAME='FINISHED_ACCEPT_PKG';
+Nếu đã tồn tại package khác cùng tên, sao lưu và đối chiếu trước khi CREATE OR REPLACE.
+
+Chạy theo thứ tự, mỗi file là một lệnh CREATE hoàn chỉnh (không ghép vào A_TEST_SEARCH):
+1) Database/Oracle/20261123_FINISHED_ACCEPT_PKG_spec.sql
+2) Database/Oracle/20261123_FINISHED_ACCEPT_PKG_body.sql
+SQLPlus: dùng @đường_dẫn_file.
+DBeaver: chạy toàn file bằng Execute SQL Script, không chỉ chọn phần PROCEDURE.
+Dấu / cuối file là delimiter PL/SQL khi chạy script, không phải một phần nội dung package.
+Hai file dùng được cho non-CDB như db19; không có CONTAINER=CURRENT.
+
+Kiểm tra sau khi tạo (không thực hiện INSERT thử trên dữ liệu thật):
+SELECT OBJECT_NAME, OBJECT_TYPE, STATUS
+FROM ALL_OBJECTS
+WHERE OWNER='ATFM' AND OBJECT_NAME='FINISHED_ACCEPT_PKG';
+
+SELECT TYPE, LINE, POSITION, TEXT
+FROM ALL_ERRORS
+WHERE OWNER='ATFM' AND NAME='FINISHED_ACCEPT_PKG'
+ORDER BY TYPE, SEQUENCE;
+Cả PACKAGE và PACKAGE BODY phải VALID; ALL_ERRORS không có dòng.
+
+SELECT ARGUMENT_NAME, DATA_TYPE, IN_OUT, POSITION
+FROM ALL_ARGUMENTS
+WHERE OWNER='ATFM'
+  AND PACKAGE_NAME='FINISHED_ACCEPT_PKG'
+  AND OBJECT_NAME='INSERTFINISHEDFLIGHTACCEPTED'
+ORDER BY POSITION;
+Phải có 21 IN VARCHAR2 và duy nhất 1 OUT NUMBER tên P_OUT_ID, không có RefCursor/overload khác.
+
+Package thuộc ATFM và AUTHID DEFINER, truy cập các bảng ATFM hiện có.
+Nếu API kết nối bằng ATFM thì không cần cấp quyền bổ sung cho package.
+Không cấp DBA/PUBLIC hoặc tạo synonym chỉ để gọi package mới.
+Giữ trigger cấp ID T_FINISHED_FLIGHTS và trigger cấp ID T_ACTIONHISTORY hiện có.
+
+3. COPY FILE WEB
+Tạm dừng thao tác thêm mới trên màn hình Accepts trong lúc đổi file; đóng các tab cũ,
+nhất là tab dùng ExcuteTable gây INSERT hai lần.
+Copy toàn bộ:
+prjApplication/FinishFlights/ListFinishedFlightAccepts.aspx
+Sau đó Ctrl+F5.
+
+URL mới:
+PUT api/ApiExtension/ExcutePostReturnInt?packageName=FINISHED_ACCEPT_PKG&storeName=InsertFinishedFlightAccepted
+Hai nhánh btnInsertList_Onclick (F7/copy) và btnInsertFlight_Onclick dùng cùng URL này.
+Không fallback sang A_TEST_SEARCH hoặc api/FinishedFlights/Insert.
+PackageName mới tạo khóa metadata cache mới trong provider API; không cần recycle IIS
+chỉ để xóa cache RefCursor cũ của A_TEST_SEARCH. Không tự dừng/recycle pool hoặc kill session.
+
+Nếu vẫn có Compile A_TEST_SEARCH cũ đang chờ library cache pin:
+hủy riêng thao tác Compile cũ theo đúng SID/SERIAL# đã kiểm tra; tạo package mới KHÔNG tự hủy
+phiên đang chờ và KHÔNG tự giải phóng các khóa cũ. Không tiếp tục Compile A_TEST_SEARCH.
+Tạo package mới tránh việc thay đổi trực tiếp package đang được web sử dụng, nhưng không cam kết
+loại bỏ mọi loại chờ DDL/khóa khác trên database.
+
+4. HỢP ĐỒNG GIỮ NGUYÊN
+JSON có 21 IN dạng chuỗi, không gửi JSON null; số trống là "".
+P_FLIGHTDATE: YYYY-MM-DD. Không gửi P_OUT_ID hay P_ISACCEPTED từ JavaScript.
+Phản hồi thành công ví dụ: {"Code":"00","ListValue":"18530001"}.
+Chỉ Code=00/0 và ID nguyên dương hợp lệ mới tính là đã lưu.
+P_OUT_ID=-2: invalid trước DML; P_OUT_ID=-3: đã rollback INSERT/trigger/audit.
+-1/0/Code=-99/mất phản hồi/ID lỗi: UNKNOWN, không tự gửi lại.
+Giữ preflight toàn bộ draft, khóa bấm lặp, gửi tuần tự và dừng khi lỗi.
+Dòng đã lưu/unknown tạm chỉ đọc, khóa checkbox tới khi tải lại; giữ draft chưa gửi.
+Mỗi dòng có giao dịch riêng; những dòng đã commit trước lỗi vẫn được giữ.
+
+5. KIỂM THỬ / GIỚI HẠN
+test_finished_accepts_insert_sql.py đọc SPEC/BODY của package mới, đối chiếu logic với bản
+procedure cũ, compile declaration/body trong anonymous block không tạo object;
+mọi runtime test đã thay DML/COMMIT bằng mô phỏng, không thêm chuyến bay thật.
+Các test JavaScript/browser/HTTP dùng URL package mới và kiểm tra một dòng một PUT.
+Đối chiếu F12 Network sau triển khai: packageName=FINISHED_ACCEPT_PKG,
+endpoint=ExcutePostReturnInt, ListValue là ID mới.
+Khi người vận hành thực sự thêm một dòng, kiểm tra T_FINISHED_FLIGHTS theo ID đó, ISACCEPTED=1.
+Không dùng ExcuteTable để test procedure ghi dữ liệu.
+Bản giao này chưa chạy CREATE PACKAGE trên máy chủ, chưa gọi INSERT thật hoặc ngắt phiên nào.
+
+6. SỬA GIỚI HẠN Ô GIỜ F7 (2026-11-26)
+Nếu FINISHED_ACCEPT_PKG ở trên đã triển khai: chỉ copy lại toàn bộ
+prjApplication/FinishFlights/ListFinishedFlightAccepts.aspx rồi Ctrl+F5, tạo lại dòng F7.
+Không cần chạy lại SPEC/BODY, đổi API hoặc build DLL cho bản sửa giao diện này.
+Các ô ETD/ETA/ATD/ATA trên danh sách và mẫu F7 đổi maxlength từ 6 thành 10,
+đồng bộ giới hạn cột/procedure đã có. Chuỗi sáu số kèm dấu + (ví dụ 140125+)
+được giữ nguyên khi sao chép, kiểm tra và gửi API; không cắt/bỏ + hoặc tự cộng ngày.
+Chuỗi dài hơn 10 vẫn bị chặn; lỗi hiển thị ETA thay vì tên DOM nội bộ ETA56abc.
+Không tự thay đổi dữ liệu chuyến bay đã lưu.

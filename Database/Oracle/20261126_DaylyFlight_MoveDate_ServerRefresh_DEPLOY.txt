@@ -1,0 +1,32 @@
+DAYLYFLIGHT.ASPX - BỔ SUNG MOVE DATE TRÊN BẢN MỚI LẤY TỪ MÁY CHỦ (2026-11-26)
+
+Bản gốc trước sửa là chính file người dùng vừa copy từ máy chủ:
+prjApplication/Day_Flights/DaylyFlight.aspx
+SHA256 nguyên bản: 406CC6648B09F130C10923216CC6FE9D63C73358596A8C192F668F14D6B95D9F
+Đã lưu bản sao trước sửa trong C:/Users/Dell 3567/Documents/Codex/backups/.
+Không lấy lại toàn bộ file cũ từ Git để ghi đè lên bản máy chủ này.
+
+Chỉ bổ sung 5 vùng:
+1. Nút btnMoveFinishFlight (Move Date) cạnh Move Finished.
+2. Hai map giữ trạng thái Move Date theo ID (đã xử lý/chưa xác định).
+3. fnMoveFinisFlight() theo tên người dùng yêu cầu; fnMoveFinishFlight() gọi tương thích.
+4. Xóa ID Move Date khi clear/tạo popup mới.
+5. Gắn ID đã xác minh khi nạp popup từ dòng đang chọn.
+Các phần khác của bản máy chủ giữ nguyên, có kiểm tra bỏ 5 vùng bổ sung sẽ khớp chính xác
+với bản sao trước sửa sau chuẩn hóa xuống dòng.
+
+Hàm dùng T_DAY_FLIGHTS_GOINGON.ID, không dùng txt_FID/FLIGHT_ID.
+PUT api/ApiExtension/ExcutePostReturnInt?packageName=PKG_DaylyFlight_New&storeName=MOVEDATE_GOINGON_ByID
+Giữ kiểm tra Code/ListValue, chống bấm lặp, UNKNOWN không tự gửi lại, đóng popup và tải lại
+danh sách khi thành công. Không sửa logic Update/Move Finished/moveDate(id) cũ.
+daylyMoveFlightBusy vẫn là khóa dùng chung trong tab như đã giải thích; lần này không tách khóa.
+
+Triển khai:
+- Nếu PKG_DaylyFlight_New đã VALID: chỉ sao lưu file trên máy chủ, copy đè toàn bộ ASPX
+  đã bổ sung, Ctrl+F5/mở tab mới. Không cần chạy lại SQL hoặc build DLL.
+- Nếu package chưa được tạo: triển khai SPEC/BODY 20261126_PKG_DaylyFlight_New_* trước
+  theo hướng dẫn riêng, kiểm tra VALID rồi mới dùng nút Move Date.
+- Không sửa/compile A_TEST_SEARCH, không tự recycle IIS/kill session.
+- Không chỉ chép một hàm JavaScript: nút, map trạng thái, clear/gắn ID và helper phải đi cùng.
+
+Đã kiểm thử trên fixture và so khớp bản gốc; chưa copy lên máy chủ hoặc Move Date thật.

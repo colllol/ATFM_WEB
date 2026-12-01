@@ -1,0 +1,235 @@
+HUONG DAN DONG BO DU LIEU T_FLIGHTCANCEL
+=========================================
+
+Muc dich va pham vi
+-------------------
+Dong bo du lieu T_FLIGHTCANCEL co FLIGHTDATE tu 01/07/2026 tro di tu Oracle 12c
+nguon sang Oracle dich db19/PDBORCL. Du lieu truoc moc nay tren DB dich duoc giu
+nguyen. Ma nguon dang so sanh T_FLIGHTCANCEL.FLIGHTDATE voi gia tri
+TO_CHAR(..., 'DD-Mon-YY'), do do huong dan nay gia dinh FLIGHTDATE la VARCHAR2
+theo dinh dang DD-MON-RR; phai xac nhan kieu cot truoc khi thao tac.
+
+CANH BAO VE TRIGGER
+-------------------
+DELETE va impdp CONTENT=DATA_ONLY, TABLE_EXISTS_ACTION=APPEND deu goi trigger
+DML dang ENABLE. Phai luu trang thai trigger, tat tat ca trigger tren bang dich
+truoc khi xoa/import va chi bat lai cac trigger von ENABLE sau khi doi soat.
+
+1. KIEM TRA KIEU COT, DU LIEU VA TRIGGER TREN DB DICH
+-----------------------------------------------------
+Ket noi DB dich:
+
+  sqlplus ATFM@//db19:1521/PDBORCL
+
+Xac nhan DB/schema va kieu cot FLIGHTDATE:
+
+  SELECT SYS_CONTEXT('USERENV', 'DB_NAME') AS db_name,
+         SYS_CONTEXT('USERENV', 'SERVICE_NAME') AS service_name,
+         SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS current_schema
+  FROM dual;
+
+  SELECT column_name, data_type, data_length
+  FROM user_tab_columns
+  WHERE table_name = 'T_FLIGHTCANCEL'
+    AND column_name = 'FLIGHTDATE';
+
+Lenh phia duoi ap dung khi FLIGHTDATE la VARCHAR2 va luu theo DD-MON-RR. Neu
+ket qua cho thay FLIGHTDATE la DATE, thay toan bo bieu thuc TO_DATE(TRIM(FLIGHTDATE),
+'DD-MON-RR', 'NLS_DATE_LANGUAGE=ENGLISH') bang FLIGHTDATE.
+
+Kiem tra gia tri ngay khong dung dinh dang truoc khi export/import:
+
+  SELECT FLIGHTDATE, COUNT(*) AS row_count
+  FROM T_FLIGHTCANCEL
+  WHERE FLIGHTDATE IS NOT NULL
+    AND NOT REGEXP_LIKE(TRIM(FLIGHTDATE), '^[0-9]{2}-[[:alpha:]]{3}-[0-9]{2}$')
+  GROUP BY FLIGHTDATE
+  ORDER BY FLIGHTDATE;
+
+Kiem ke trigger va luu trang thai hien tai:
+
+  SELECT trigger_name, status, triggering_event, trigger_type
+  FROM user_triggers
+  WHERE table_name = 'T_FLIGHTCANCEL'
+  ORDER BY trigger_name;
+
+  CREATE TABLE MIG_TRIGGER_STATUS_TFC_202610 AS
+  SELECT table_name, trigger_name, status
+  FROM user_triggers
+  WHERE table_name = 'T_FLIGHTCANCEL';
+
+Thong ke du lieu se thay the tren DB dich:
+
+  SELECT COUNT(*) AS rows_from_july,
+         MIN(FLIGHTDATE) AS min_flightdate_text,
+         MAX(FLIGHTDATE) AS max_flightdate_text
+  FROM T_FLIGHTCANCEL
+  WHERE TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR', 'NLS_DATE_LANGUAGE=ENGLISH')
+        >= DATE '2026-07-01';
+
+2. SAO LUU, TAT TRIGGER VA XOA DU LIEU DICH
+--------------------------------------------
+Kiem tra bang sao luu chua ton tai, sau do sao luu dung pham vi tu 01/07/2026:
+
+  SELECT table_name
+  FROM user_tables
+  WHERE table_name = 'T_FLIGHTCANCEL_PREIMP_202610';
+
+  CREATE TABLE T_FLIGHTCANCEL_PREIMP_202610 AS
+  SELECT *
+  FROM T_FLIGHTCANCEL
+  WHERE TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR', 'NLS_DATE_LANGUAGE=ENGLISH')
+        >= DATE '2026-07-01';
+
+  SELECT COUNT(*) AS backup_rows
+  FROM T_FLIGHTCANCEL_PREIMP_202610;
+
+Tat tat ca trigger tren bang dich truoc khi DELETE va impdp:
+
+  ALTER TABLE T_FLIGHTCANCEL DISABLE ALL TRIGGERS;
+
+  SELECT trigger_name, status
+  FROM user_triggers
+  WHERE table_name = 'T_FLIGHTCANCEL'
+  ORDER BY trigger_name;
+
+Xoa du lieu dich thuoc pham vi import:
+
+  DELETE FROM T_FLIGHTCANCEL
+  WHERE TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR', 'NLS_DATE_LANGUAGE=ENGLISH')
+        >= DATE '2026-07-01';
+  COMMIT;
+
+  SELECT COUNT(*) AS remaining_rows_from_july
+  FROM T_FLIGHTCANCEL
+  WHERE TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR', 'NLS_DATE_LANGUAGE=ENGLISH')
+        >= DATE '2026-07-01';
+
+Ket qua remaining_rows_from_july phai bang 0 truoc khi import.
+
+3. EXPORT TREN ORACLE 12c NGUON
+-------------------------------
+DBA kiem tra DIRECTORY tren nguon:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Dung ghi du lieu huy chuyen bay tren nguon trong cua export. Tao parameter file:
+
+  mkdir -p /home/oracle/backup
+  cat > /home/oracle/backup/exp_t_flightcancel_202607.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_flightcancel_ge_20260701_%U.dmp
+LOGFILE=exp_t_flightcancel_ge_20260701.log
+TABLES=ATFM.T_FLIGHTCANCEL
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_FLIGHTCANCEL:"WHERE TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR', 'NLS_DATE_LANGUAGE=ENGLISH') >= DATE '2026-10-01'"
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+cat > /home/oracle/backup/exp_t_flightcancel_202607.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_flightcancel_ge_20261001_%U.dmp
+LOGFILE=exp_t_flightcancel_ge_20261001.log
+TABLES=ATFM.T_FLIGHTCANCEL
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_FLIGHTCANCEL:"WHERE ATFM.FN_SAFE_FLIGHTCANCEL_DATE(FLIGHTDATE) >= DATE '2026-10-01'"
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+  chmod 640 /home/oracle/backup/exp_t_flightcancel_202607.par
+
+Chay export (se hoi password):
+
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_t_flightcancel_202607.par
+
+Kiem tra log export khong co ORA-, sau do chep tat ca file
+t_flightcancel_ge_20260701_*.dmp sang /home/oracle/backup tren DB dich.
+
+4. IMPORT TREN ORACLE DICH DB19
+-------------------------------
+DBA kiem tra DIRECTORY tren dich:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Tao parameter file import. Chi import khi buoc 2 da xoa sach du lieu tu 01/07:
+
+  cat > /home/oracle/backup/imp_t_flightcancel_202607.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_flightcancel_ge_20261001_%U.dmp
+LOGFILE=imp_t_flightcancel_ge_01.log
+TABLES=ATFM.T_FLIGHTCANCEL
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+  chmod 640 /home/oracle/backup/imp_t_flightcancel_202607.par
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_flightcancel_202607.par
+
+5. KHOI PHUC TRIGGER VA DOI SOAT
+--------------------------------
+Chi bat lai cac trigger von ENABLE truoc cua chuyen doi:
+
+  BEGIN
+      FOR r IN (
+          SELECT trigger_name
+          FROM MIG_TRIGGER_STATUS_TFC_202610
+          WHERE status = 'ENABLED'
+      ) LOOP
+          EXECUTE IMMEDIATE 'ALTER TRIGGER "' || r.trigger_name || '" ENABLE';
+      END LOOP;
+  END;
+  /
+
+Kiem tra lai trigger va du lieu import:
+
+  SELECT t.trigger_name,
+         t.status AS current_status,
+         s.status AS status_before_migration
+  FROM user_triggers t
+  LEFT JOIN MIG_TRIGGER_STATUS_TFC_202610 s
+    ON s.trigger_name = t.trigger_name
+  WHERE t.table_name = 'T_FLIGHTCANCEL'
+  ORDER BY t.trigger_name;
+
+  SELECT COUNT(*) AS rows_from_july,
+         MIN(FLIGHTDATE) AS min_flightdate_text,
+         MAX(FLIGHTDATE) AS max_flightdate_text
+  FROM T_FLIGHTCANCEL
+  WHERE TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR', 'NLS_DATE_LANGUAGE=ENGLISH')
+        >= DATE '2026-07-01';
+
+Doi soat theo ngay tren ca DB nguon va dich:
+
+  SELECT TRUNC(TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR',
+                         'NLS_DATE_LANGUAGE=ENGLISH')) AS flight_day,
+         COUNT(*) AS row_count
+  FROM T_FLIGHTCANCEL
+  WHERE TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR', 'NLS_DATE_LANGUAGE=ENGLISH')
+        >= DATE '2026-07-01'
+  GROUP BY TRUNC(TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR',
+                           'NLS_DATE_LANGUAGE=ENGLISH'))
+  ORDER BY flight_day;
+
+Xac nhan imp_t_flightcancel_ge_20260701.log khong co loi ORA- truoc khi dong
+cua chuyen doi.
+
+PHUONG AN QUAY LUI
+------------------
+Neu import/doi soat that bai, giu trigger o trang thai DISABLED, xoa du lieu
+tu 01/07/2026 va phuc hoi ban sao truoc import sau khi duoc phe duyet:
+
+  DELETE FROM T_FLIGHTCANCEL
+  WHERE TO_DATE(TRIM(FLIGHTDATE), 'DD-MON-RR', 'NLS_DATE_LANGUAGE=ENGLISH')
+        >= DATE '2026-07-01';
+
+  INSERT INTO T_FLIGHTCANCEL
+  SELECT * FROM T_FLIGHTCANCEL_PREIMP_202610;
+  COMMIT;
+
+Sau khi phuc hoi, chay khoi phuc trigger o Muc 5 va doi soat lai so dong.

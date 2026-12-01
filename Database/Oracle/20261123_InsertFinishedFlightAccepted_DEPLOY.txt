@@ -1,0 +1,25 @@
+HƯỚNG DẪN CŨ - KHÔNG TIẾP TỤC GHÉP PROCEDURE VÀO A_TEST_SEARCH
+
+Theo yêu cầu tách package ngày 2026-11-23, triển khai thay thế bằng:
+ATFM.FINISHED_ACCEPT_PKG.InsertFinishedFlightAccepted.
+
+Dùng các file mới:
+1. 20261123_FINISHED_ACCEPT_PKG_spec.sql
+2. 20261123_FINISHED_ACCEPT_PKG_body.sql
+3. 20261123_FINISHED_ACCEPT_PKG_DEPLOY.txt
+
+Sau đó copy toàn bộ:
+prjApplication/FinishFlights/ListFinishedFlightAccepts.aspx
+và Ctrl+F5.
+
+URL mới:
+PUT api/ApiExtension/ExcutePostReturnInt?packageName=FINISHED_ACCEPT_PKG&storeName=InsertFinishedFlightAccepted
+
+Giữ ISACCEPTED=1 và P_OUT_ID NUMBER; không build DLL.
+Không cần compile/sửa/drop A_TEST_SEARCH hoặc recycle API chỉ để xóa cache package cũ.
+Hai file 20261123_A_TEST_SEARCH_InsertFinishedFlightAccepted_declaration.sql và _body.sql
+chỉ giữ làm tham chiếu lịch sử, không dùng cho đợt triển khai mới.
+Không xóa procedure đã có trong A_TEST_SEARCH vì có thể còn caller cũ.
+Nếu lệnh Compile cũ vẫn đang chờ, phải hủy riêng thao tác đó; package mới không tự ngắt session.
+Xem đầy đủ kiểm tra VALID/ALL_ERRORS/ALL_ARGUMENTS và các lưu ý an toàn trong hướng dẫn mới.
+Chưa deploy package lên máy chủ hoặc thêm chuyến bay thật.

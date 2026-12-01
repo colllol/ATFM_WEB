@@ -1,0 +1,92 @@
+IMPORT CHUYẾN BAY HỦY — KHÔNG BUILD DLL (22-11-2026)
+
+1. TRIỂN KHAI SQL TRƯỚC
+Sao lưu SPEC/BODY hiện tại của ATFM.A_TEST_SEARCH.
+- Thêm khai báo trong 20261122_A_TEST_SEARCH_ImportFlightCancelSafe_declaration.sql vào SPEC.
+- Thêm procedure trong 20261122_A_TEST_SEARCH_ImportFlightCancelSafe_body.sql vào BODY.
+- Thay duy nhất BODY của INERT_T_FLIGHTCANCEL bằng nội dung file
+  20261122_A_TEST_SEARCH_INERT_T_FLIGHTCANCEL_safe_body.sql.
+  Giữ signature cũ. Đặt ImportFlightCancelSafe trước wrapper hoặc giữ khai báo trong SPEC.
+Các file là ĐOẠN KHAI BÁO/BODY, không phải CREATE OR REPLACE toàn bộ package.
+Compile SPEC và BODY, kiểm tra USER_ERRORS; các procedure khác phải được giữ nguyên.
+CREATE/REPLACE package có implicit commit: không chạy chung phiên đang có DML chưa xử lý.
+Script tương thích Oracle 12.1.0.2, không yêu cầu JSON_OBJECT của 12.2.
+Không tạo bảng/index/trigger/job; không cập nhật hàng loạt dữ liệu ngày cũ.
+
+2. COPY HAI FILE WEB
+- prjApplication/Tool/ImportFlightCancel.aspx
+- prjApplication/Tool/ImportFlightCancel.js
+Giữ đúng thư mục Tool trên máy chủ. Ctrl+F5 sau khi copy.
+Không copy/biên dịch C#, designer, csproj hay DLL cho thay đổi này.
+Trang giữ lblListNotFromTo để khớp lớp đã biên dịch. Không dùng callback/VIA cũ nữa.
+Địa chỉ API dùng window.reportApiBase đã khai báo trong ATFM_New.Master hiện tại.
+
+3. HỢP ĐỒNG API
+PUT <ApplicationPath.API>/api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=ImportFlightCancelSafe
+Content-Type: application/json; charset=utf-8
+Ví dụ chỉ kiểm tra, không ghi:
+{
+  "P_MODE": "VALIDATE",
+  "P_ROWS_JSON": "[{\"ROW_NO\":1,\"FLIGHTDATE\":\"2026-07-11\",\"CALLSIGN\":\"HVN123\",\"FROM_AIRP\":\"VVNB\",\"TO_AIRP\":\"VVTS\",\"ETD\":\"0800\",\"ETD_PERM\":\"\",\"REMARK\":\"\",\"OPER_ID\":\"HVN\"}]",
+  "P_OPER": "HVN", "P_DATE": "", "P_PAGE_INDEX": 0, "P_PAGE_SIZE": 100, "P_USER": "admin"
+}
+P_ROWS_JSON là CHUỖI JSON, không phải một array trực tiếp; không gửi JSON null.
+P_MODE: LOOKUPS lấy OPER; VALIDATE chỉ kiểm tra; IMPORT lưu; LIST đọc T_FLIGHTCANCEL.
+LIST gửi P_ROWS_JSON="[]", P_OPER và P_DATE ISO; phân trang 100 hàng từ chỉ số 0.
+API Code=00 chỉ là gọi procedure thành công, phải đọc STATUS/MESSAGE của từng dòng.
+SAVED là đã commit; DUPLICATE là bỏ qua; INVALID/ERROR/BUSY/NOT_SAVED không phải thành công.
+
+4. ĐỊNH DẠNG VÀ QUY TẮC
+Mẫu 7 cột TAB (mẫu KQ4_021126_HVN.xlsx):
+STT | FLIGHTDATE | CALLSIGN | FROM_AIRP | TO_AIRP | ETD | REMARK
+Cột G là Ghi chú, tự gửi ETD_PERM=""; không đoán ghi chú là giờ dù nội dung là số.
+Vẫn nhận mẫu 8 cột cũ:
+STT | FLIGHTDATE | CALLSIGN | FROM_AIRP | TO_AIRP | ETD | ETD_PERM | REMARK
+Mẫu 8 cột giữ đúng ô trống. Chỉ 6 cột thì ETD_PERM và REMARK đều trống.
+Nếu dán header có ETD_PERM ở cột 7, cột 7 vẫn được đọc là ETD_PERM theo header,
+kể cả dòng thiếu ô REMARK cuối. Không có header: 7 cột luôn đọc cột cuối là REMARK.
+STT được để trống nhưng vẫn phải giữ cột. Tiêu đề cột tiếng Việt/Anh tùy chọn.
+Với mẫu KQ4, chọn A5:G29 (dữ liệu) hoặc A4:G29 (kèm tiêu đề cột), bỏ 3 dòng đầu.
+Copy lại cả ASPX + JS, Ctrl+F5; cache script đã tăng lên 20261122-2.
+Thay đổi mẫu 7 cột chỉ ở web, không đổi API/procedure/C#/DLL.
+Giữ mọi cột rỗng, hỗ trợ ô Excel có dấu nháy và ghi chú nhiều dòng/tab.
+Ngày: 11/07/2026, 11/7/2026, 11-Jul-26, 11-JUL-26 đều thành 11-Jul-26.
+Không dùng Date.parse theo thiết lập ngày của máy. Năm hai chữ số theo cửa sổ cố định
+1950–2049 (00–49 -> 2000–2049; 50–99 -> 1950–1999), từ chối năm ngoài cửa sổ
+để không nhầm thế kỷ khi lưu trường VARCHAR DD-Mon-YY của hệ thống hiện tại.
+Giờ: 0800, 800, 08:00 -> 0800; chỉ 0000–2359, không tự đoán 2400/DDHHMM.
+CALLSIGN/OPER/sân bay được chuẩn hóa mã hoa; REMARK giữ nội dung/case, giới hạn 500 byte UTF-8 phía web.
+OPER phải có trong M_OPER. IATA phải ánh xạ duy nhất sang ICAO trong M_AERO; nếu mơ hồ, dùng ICAO.
+Chuẩn ngày lưu DD-Mon-YY tiếng Anh khớp danh sách hủy và các điều kiện loại trừ đang dùng.
+Kiểm tra trùng còn nhận các biến thể ngày cũ và mã IATA cũ; KHÔNG sửa các hàng cũ.
+Khóa trùng: ngày bay + CALLSIGN + FROM_AIRP + TO_AIRP, không gồm OPER/ETD.
+Dòng trùng dữ liệu dán nhưng khác giờ/ghi chú là lỗi cần chọn lại bản đúng.
+Nếu khóa đã có trong database thì bỏ qua, không ghi đè giờ/ghi chú/OPER cũ.
+
+5. TRÌNH TỰ LƯU / AN TOÀN
+- Kiểm tra toàn bộ dữ liệu phía trình duyệt trước. Có lỗi cục bộ thì chưa gọi lưu.
+- VALIDATE tất cả nhóm trên database. Có bất kỳ dòng lỗi thì không bật Import.
+- Bấm Import mới gửi từng nhóm tuần tự, tối đa 10 dòng và 3500 byte JSON/nhóm.
+- Mỗi nhóm: kiểm tra lại -> khóa T_FLIGHTCANCEL ngắn hạn NOWAIT -> chống trùng lần cuối
+  -> insert -> ghi T_LOG -> commit. Lỗi thì rollback toàn nhóm và dừng nhóm tiếp theo.
+- Đây là giao dịch THEO NHÓM, không phải rollback toàn bộ file. Các nhóm đã commit được giữ.
+- Nút và ô nhập bị khóa lúc xử lý, chặn bấm nhiều lần. Sửa dữ liệu phải kiểm tra lại.
+- Nếu mất kết nối/phản hồi không xác định trong lúc lưu: đánh UNKNOWN, dừng, không tự gửi lại.
+  Kiểm tra danh sách DB, bấm Kiểm tra dữ liệu lại; các dòng đã commit sẽ được nhận diện trùng.
+- Sau lưu đọc lại đúng T_FLIGHTCANCEL theo OPER/ngày. Có nút chọn từng ngày trong dữ liệu dán.
+- T_LOG ghi theo nhóm trong cùng giao dịch. WEB_USER là giá trị từ giao diện, không phải
+  thay thế xác thực API; DB_USER lấy từ phiên Oracle.
+- Khóa bảng ngắn hạn có thể tranh chấp với thao tác ghi khác; báo BUSY để người dùng thử lại
+  sau khi kiểm tra. Không khóa đọc thông thường. Không tự thêm unique index do dữ liệu cũ
+  có thể đã trùng và ngày VARCHAR có nhiều định dạng.
+- New importer + wrapper cũ đều qua cùng khóa. Các lệnh INSERT trực tiếp/ứng dụng khác
+  bỏ qua procedure vẫn cần được kiểm soát riêng; đây không phải ràng buộc unique toàn DB.
+
+6. KIỂM TRA / HOÀN TÁC
+Kiểm tra bằng mẫu nhỏ được phép trên hệ thống thử nghiệm trước khi nhập dữ liệu thật.
+Node tests: tests/test_import_flight_cancel.js và tests/test_import_flight_cancel_browser.js.
+Oracle tests: tests/test_import_flight_cancel_sql.py — chỉ compile/đọc; nhánh ghi mô phỏng,
+không deploy procedure, không khóa bảng, không insert dữ liệu thật.
+Nếu hoàn tác giao diện: phục hồi đồng bộ ASPX cũ và bỏ tham chiếu JS mới.
+Nếu hoàn tác SQL: khôi phục đúng SPEC/BODY đã sao lưu, không ghi đè các chỉnh sửa khác.
+Bản giao này chưa triển khai package và chưa chạy import dữ liệu thật.

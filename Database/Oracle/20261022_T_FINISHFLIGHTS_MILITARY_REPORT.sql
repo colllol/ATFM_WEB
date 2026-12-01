@@ -1,0 +1,310 @@
+-- Creates an independent report table based on T_FINISHFLIGHTS_MILITARY,
+-- copies the current rows once, and provides report-specific search/insert APIs.
+-- Run the entire file in DBeaver using Execute SQL Script (Alt+X), connected
+-- as ATFM. Do not execute only the selected PL/SQL fragment.
+
+DECLARE
+    v_count NUMBER;
+    v_start NUMBER;
+    v_current_schema VARCHAR2(128) := SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA');
+BEGIN
+    -- This script creates the table and package in the connected schema.
+    -- The application expects these objects to belong to ATFM.
+    IF UPPER(v_current_schema) <> 'ATFM' THEN
+        RAISE_APPLICATION_ERROR(
+            -20001,
+            'Run this deployment as schema ATFM. Current schema is ' || v_current_schema
+        );
+    END IF;
+
+    SELECT COUNT(*) INTO v_count
+      FROM USER_TABLES
+     WHERE TABLE_NAME = 'T_FINISHFLIGHTS_MILITARY';
+    IF v_count = 0 THEN
+        RAISE_APPLICATION_ERROR(
+            -20002,
+            'Source table T_FINISHFLIGHTS_MILITARY is not visible in schema ATFM.'
+        );
+    END IF;
+
+    SELECT COUNT(*) INTO v_count
+      FROM USER_TABLES
+     WHERE TABLE_NAME = 'T_FINISHFLIGHTS_MIL_REPORT';
+
+    IF v_count = 0 THEN
+        EXECUTE IMMEDIATE
+            'CREATE TABLE T_FINISHFLIGHTS_MIL_REPORT AS '
+            || 'SELECT * FROM T_FINISHFLIGHTS_MILITARY';
+        -- CTAS creates the independent report table and copies current rows in
+        -- one operation. The source table remains untouched.
+    END IF;
+
+    -- Fail with a clear message here if the deployment tool ran only part of
+    -- the script or the table could not be created, rather than at MAX(FLIGHT_ID).
+    SELECT COUNT(*) INTO v_count
+      FROM USER_TABLES
+     WHERE TABLE_NAME = 'T_FINISHFLIGHTS_MIL_REPORT';
+    IF v_count = 0 THEN
+        RAISE_APPLICATION_ERROR(
+            -20003,
+            'T_FINISHFLIGHTS_MIL_REPORT was not created. Check CREATE TABLE privilege and deployment output.'
+        );
+    END IF;
+
+    SELECT COUNT(*) INTO v_count
+      FROM USER_CONSTRAINTS
+     WHERE TABLE_NAME = 'T_FINISHFLIGHTS_MIL_REPORT'
+       AND CONSTRAINT_TYPE = 'P';
+    IF v_count = 0 THEN
+        EXECUTE IMMEDIATE
+            'ALTER TABLE T_FINISHFLIGHTS_MIL_REPORT '
+            || 'ADD CONSTRAINT PK_TFFM_REPORT PRIMARY KEY (FLIGHT_ID)';
+    END IF;
+
+    SELECT COUNT(*) INTO v_count
+      FROM USER_INDEXES
+     WHERE INDEX_NAME = 'IX_TFFM_REPORT_DATE';
+    IF v_count = 0 THEN
+        EXECUTE IMMEDIATE
+            'CREATE INDEX IX_TFFM_REPORT_DATE '
+            || 'ON T_FINISHFLIGHTS_MIL_REPORT (FLIGHTDATE, CALLSIGN)';
+    END IF;
+
+    SELECT NVL(MAX(FLIGHT_ID), 0) + 1 INTO v_start
+      FROM T_FINISHFLIGHTS_MIL_REPORT;
+    SELECT COUNT(*) INTO v_count
+      FROM USER_SEQUENCES
+     WHERE SEQUENCE_NAME = 'SEQ_TFFM_REPORT';
+    IF v_count = 0 THEN
+        EXECUTE IMMEDIATE
+            'CREATE SEQUENCE SEQ_TFFM_REPORT START WITH ' || TO_CHAR(v_start)
+            || ' INCREMENT BY 1 NOCACHE NOCYCLE';
+    END IF;
+    COMMIT;
+END;
+/
+
+CREATE OR REPLACE PACKAGE FIN_MIL_REPORT_PKG AS
+    TYPE T_CURSOR IS REF CURSOR;
+
+    PROCEDURE GET_REPORT_FLIGHTS
+    (
+        P_PAGESIZE   IN NUMBER DEFAULT 100,
+        P_PAGEINDEX  IN NUMBER DEFAULT 0,
+        P_CALLSIGN   IN VARCHAR2 DEFAULT NULL,
+        P_REGIS      IN VARCHAR2 DEFAULT NULL,
+        P_FROM_AIRP  IN VARCHAR2 DEFAULT NULL,
+        P_TO_AIRP    IN VARCHAR2 DEFAULT NULL,
+        P_PURPOSE    IN VARCHAR2 DEFAULT NULL,
+        P_OPER       IN VARCHAR2 DEFAULT NULL,
+        P_FCRAFT     IN VARCHAR2 DEFAULT NULL,
+        P_RCRAFT     IN VARCHAR2 DEFAULT NULL,
+        P_P_TYPE     IN VARCHAR2 DEFAULT NULL,
+        P_VIA        IN VARCHAR2 DEFAULT NULL,
+        P_FPLVIA     IN VARCHAR2 DEFAULT NULL,
+        P_REMARK     IN VARCHAR2 DEFAULT NULL,
+        P_ETA        IN VARCHAR2 DEFAULT NULL,
+        P_ETD        IN VARCHAR2 DEFAULT NULL,
+        P_ATA        IN VARCHAR2 DEFAULT NULL,
+        P_ATD        IN VARCHAR2 DEFAULT NULL,
+        P_STARTDATE  IN VARCHAR2,
+        P_FINISHDATE IN VARCHAR2,
+        P_KHUNGGIO1  IN VARCHAR2 DEFAULT '0000',
+        P_KHUNGGIO2  IN VARCHAR2 DEFAULT '2359',
+        P_CAT_HA     IN NUMBER DEFAULT 0,
+        P_ISACCEPTED IN NUMBER DEFAULT 1,
+        P_OUT_CURSOR OUT T_CURSOR
+    );
+
+    PROCEDURE INSERT_REPORT_FLIGHT
+    (
+        P_FLIGHT_ID  IN NUMBER,
+        P_FLIGHTDATE IN VARCHAR2,
+        P_OPER       IN VARCHAR2 DEFAULT NULL,
+        P_CALLSIGN   IN VARCHAR2,
+        P_REGIS      IN VARCHAR2 DEFAULT NULL,
+        P_RCRAFT     IN VARCHAR2 DEFAULT NULL,
+        P_FCRAFT     IN VARCHAR2 DEFAULT NULL,
+        P_PURPOSE    IN VARCHAR2 DEFAULT NULL,
+        P_PTYPE      IN VARCHAR2 DEFAULT NULL,
+        P_FROM_AIRP  IN VARCHAR2 DEFAULT NULL,
+        P_TO_AIRP    IN VARCHAR2 DEFAULT NULL,
+        P_ATD        IN VARCHAR2 DEFAULT NULL,
+        P_ATA        IN VARCHAR2 DEFAULT NULL,
+        P_VIA        IN VARCHAR2 DEFAULT NULL,
+        P_FPLVIA     IN VARCHAR2 DEFAULT NULL,
+        P_ETD        IN VARCHAR2 DEFAULT NULL,
+        P_ETA        IN VARCHAR2 DEFAULT NULL,
+        P_USERCREATE IN VARCHAR2 DEFAULT NULL,
+        P_DATECREATE IN VARCHAR2 DEFAULT NULL,
+        P_REMARK     IN VARCHAR2 DEFAULT NULL,
+        P_RETURNCODE OUT NUMBER
+    );
+
+    PROCEDURE DELETE_REPORT_FLIGHT
+    (
+        P_FLIGHT_ID IN NUMBER,
+        P_USER      IN VARCHAR2 DEFAULT NULL,
+        P_RETURNCODE OUT NUMBER
+    );
+END FIN_MIL_REPORT_PKG;
+/
+
+CREATE OR REPLACE PACKAGE BODY FIN_MIL_REPORT_PKG AS
+    FUNCTION PARSE_DATE(P_VALUE IN VARCHAR2) RETURN DATE IS
+    BEGIN
+        RETURN TO_DATE(TRIM(P_VALUE), 'FXDD-MM-YYYY');
+    EXCEPTION WHEN OTHERS THEN
+        BEGIN
+            RETURN TO_DATE(TRIM(P_VALUE), 'FXYYYY/MM/DD');
+        EXCEPTION WHEN OTHERS THEN
+            RETURN TO_DATE(TRIM(P_VALUE), 'FXYYYY-MM-DD');
+        END;
+    END PARSE_DATE;
+
+    PROCEDURE GET_REPORT_FLIGHTS
+    (
+        P_PAGESIZE NUMBER, P_PAGEINDEX NUMBER, P_CALLSIGN VARCHAR2,
+        P_REGIS VARCHAR2, P_FROM_AIRP VARCHAR2, P_TO_AIRP VARCHAR2,
+        P_PURPOSE VARCHAR2, P_OPER VARCHAR2, P_FCRAFT VARCHAR2,
+        P_RCRAFT VARCHAR2, P_P_TYPE VARCHAR2, P_VIA VARCHAR2,
+        P_FPLVIA VARCHAR2, P_REMARK VARCHAR2, P_ETA VARCHAR2,
+        P_ETD VARCHAR2, P_ATA VARCHAR2, P_ATD VARCHAR2,
+        P_STARTDATE VARCHAR2, P_FINISHDATE VARCHAR2,
+        P_KHUNGGIO1 VARCHAR2, P_KHUNGGIO2 VARCHAR2,
+        P_CAT_HA NUMBER, P_ISACCEPTED NUMBER, P_OUT_CURSOR OUT T_CURSOR
+    ) IS
+        v_start DATE;
+        v_finish DATE;
+        v_page_size NUMBER := GREATEST(NVL(TRUNC(P_PAGESIZE), 100), 1);
+        v_page_index NUMBER := GREATEST(NVL(TRUNC(P_PAGEINDEX), 0), 0);
+    BEGIN
+        v_start := PARSE_DATE(P_STARTDATE);
+        v_finish := PARSE_DATE(P_FINISHDATE);
+        IF TRUNC(v_start) > TRUNC(v_finish) THEN
+            RAISE_APPLICATION_ERROR(-20001, 'P_FINISHDATE must be >= P_STARTDATE');
+        END IF;
+
+        OPEN P_OUT_CURSOR FOR
+            WITH filtered AS
+            (
+                SELECT a.*
+                  FROM T_FINISHFLIGHTS_MIL_REPORT a
+                 WHERE a.FLIGHTDATE >= TRUNC(v_start)
+                   AND a.FLIGHTDATE < TRUNC(v_finish) + 1
+                   AND (NVL(P_ISACCEPTED, 1) = -1 OR a.ISACCEPTED = NVL(P_ISACCEPTED, 1))
+                   AND (TRIM(P_CALLSIGN) IS NULL OR UPPER(a.CALLSIGN) LIKE '%' || UPPER(TRIM(P_CALLSIGN)) || '%')
+                   AND (TRIM(P_REGIS) IS NULL OR UPPER(a.REGIS) LIKE '%' || UPPER(TRIM(P_REGIS)) || '%')
+                   AND (TRIM(P_FROM_AIRP) IS NULL OR UPPER(a.FROM_AIRP) LIKE '%' || UPPER(TRIM(P_FROM_AIRP)) || '%')
+                   AND (TRIM(P_TO_AIRP) IS NULL OR UPPER(a.TO_AIRP) LIKE '%' || UPPER(TRIM(P_TO_AIRP)) || '%')
+                   AND (TRIM(P_PURPOSE) IS NULL OR UPPER(a.PURPOSE) LIKE '%' || UPPER(TRIM(P_PURPOSE)) || '%')
+                   AND (TRIM(P_OPER) IS NULL OR UPPER(a.OPER) LIKE '%' || UPPER(TRIM(P_OPER)) || '%')
+                   AND (TRIM(P_FCRAFT) IS NULL OR UPPER(a.FCRAFT) LIKE '%' || UPPER(TRIM(P_FCRAFT)) || '%')
+                   AND (TRIM(P_RCRAFT) IS NULL OR UPPER(a.RCRAFT) LIKE '%' || UPPER(TRIM(P_RCRAFT)) || '%')
+                   AND (TRIM(P_P_TYPE) IS NULL OR UPPER(a.P_TYPE) LIKE '%' || UPPER(TRIM(P_P_TYPE)) || '%')
+                   AND (TRIM(P_VIA) IS NULL OR UPPER(a.VIA) LIKE '%' || UPPER(TRIM(P_VIA)) || '%')
+                   AND (TRIM(P_FPLVIA) IS NULL OR UPPER(a.FPLVIA) LIKE '%' || UPPER(TRIM(P_FPLVIA)) || '%')
+                   AND (TRIM(P_REMARK) IS NULL OR UPPER(a.REMARK) LIKE '%' || UPPER(TRIM(P_REMARK)) || '%')
+                   AND (TRIM(P_ETA) IS NULL OR UPPER(a.ETA) LIKE '%' || UPPER(TRIM(P_ETA)) || '%')
+                   AND (TRIM(P_ETD) IS NULL OR UPPER(a.ETD) LIKE '%' || UPPER(TRIM(P_ETD)) || '%')
+                   AND (TRIM(P_ATA) IS NULL OR UPPER(a.ATA) LIKE '%' || UPPER(TRIM(P_ATA)) || '%')
+                   AND (TRIM(P_ATD) IS NULL OR UPPER(a.ATD) LIKE '%' || UPPER(TRIM(P_ATD)) || '%')
+                   AND
+                   (
+                       NVL(P_CAT_HA, 0) = 0
+                       OR (P_CAT_HA = 1 AND a.ETD BETWEEN NVL(P_KHUNGGIO1, '0000') AND NVL(P_KHUNGGIO2, '2359'))
+                       OR (P_CAT_HA = 2 AND a.ETA BETWEEN NVL(P_KHUNGGIO1, '0000') AND NVL(P_KHUNGGIO2, '2359'))
+                       OR (P_CAT_HA = 3 AND a.ATD BETWEEN NVL(P_KHUNGGIO1, '0000') AND NVL(P_KHUNGGIO2, '2359'))
+                       OR (P_CAT_HA = 4 AND a.ATA BETWEEN NVL(P_KHUNGGIO1, '0000') AND NVL(P_KHUNGGIO2, '2359'))
+                   )
+            ), numbered AS
+            (
+                SELECT f.*, ROW_NUMBER() OVER (ORDER BY f.FLIGHTDATE DESC, f.FLIGHT_ID DESC) RNUM,
+                       COUNT(*) OVER () SUMRECORD
+                  FROM filtered f
+            )
+            SELECT *
+              FROM numbered
+             WHERE RNUM > v_page_index * v_page_size
+               AND RNUM <= (v_page_index + 1) * v_page_size
+             ORDER BY RNUM;
+    END GET_REPORT_FLIGHTS;
+
+    PROCEDURE INSERT_REPORT_FLIGHT
+    (
+        P_FLIGHT_ID NUMBER, P_FLIGHTDATE VARCHAR2, P_OPER VARCHAR2,
+        P_CALLSIGN VARCHAR2, P_REGIS VARCHAR2, P_RCRAFT VARCHAR2,
+        P_FCRAFT VARCHAR2, P_PURPOSE VARCHAR2, P_PTYPE VARCHAR2,
+        P_FROM_AIRP VARCHAR2, P_TO_AIRP VARCHAR2, P_ATD VARCHAR2,
+        P_ATA VARCHAR2, P_VIA VARCHAR2, P_FPLVIA VARCHAR2,
+        P_ETD VARCHAR2, P_ETA VARCHAR2, P_USERCREATE VARCHAR2,
+        P_DATECREATE VARCHAR2, P_REMARK VARCHAR2, P_RETURNCODE OUT NUMBER
+    ) IS
+        v_flight_date DATE;
+    BEGIN
+        v_flight_date := PARSE_DATE(P_FLIGHTDATE);
+        INSERT INTO T_FINISHFLIGHTS_MIL_REPORT
+        (
+            FLIGHT_ID, FLIGHTDATE, OPER, CALLSIGN, REGIS, RCRAFT, FCRAFT,
+            PURPOSE, P_TYPE, FROM_AIRP, TO_AIRP, ATD, ATA, VIA, FPLVIA,
+            ETD, ETA, USERCREATE, DATECREATE, REMARK, ISACCEPTED
+        )
+        VALUES
+        (
+            SEQ_TFFM_REPORT.NEXTVAL, v_flight_date, P_OPER,
+            P_CALLSIGN, P_REGIS, P_RCRAFT, P_FCRAFT, P_PURPOSE, P_PTYPE,
+            P_FROM_AIRP, P_TO_AIRP, P_ATD, P_ATA, P_VIA, P_FPLVIA,
+            P_ETD, P_ETA, NVL(TRIM(P_USERCREATE), ' '),
+            TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS'), P_REMARK, 1
+        );
+        P_RETURNCODE := 1;
+        COMMIT;
+    EXCEPTION WHEN OTHERS THEN
+        ROLLBACK;
+        P_RETURNCODE := -1;
+    END INSERT_REPORT_FLIGHT;
+
+    PROCEDURE DELETE_REPORT_FLIGHT
+    (
+        P_FLIGHT_ID IN NUMBER, P_USER IN VARCHAR2, P_RETURNCODE OUT NUMBER
+    ) IS
+    BEGIN
+        DELETE FROM T_FINISHFLIGHTS_MIL_REPORT
+         WHERE FLIGHT_ID = P_FLIGHT_ID;
+
+        IF SQL%ROWCOUNT = 1 THEN
+            P_RETURNCODE := 1;
+            COMMIT;
+        ELSE
+            P_RETURNCODE := -1;
+            ROLLBACK;
+        END IF;
+    EXCEPTION WHEN OTHERS THEN
+        ROLLBACK;
+        P_RETURNCODE := -1;
+    END DELETE_REPORT_FLIGHT;
+END FIN_MIL_REPORT_PKG;
+/
+
+DECLARE
+    v_errors NUMBER;
+BEGIN
+    SELECT COUNT(*) INTO v_errors
+      FROM USER_ERRORS
+     WHERE NAME = 'FIN_MIL_REPORT_PKG'
+       AND TYPE IN ('PACKAGE', 'PACKAGE BODY');
+    IF v_errors > 0 THEN
+        RAISE_APPLICATION_ERROR(-20002, 'FIN_MIL_REPORT_PKG compiled with errors; inspect USER_ERRORS.');
+    END IF;
+END;
+/
+
+BEGIN
+    DBMS_STATS.GATHER_TABLE_STATS(USER, 'T_FINISHFLIGHTS_MIL_REPORT', cascade => TRUE);
+END;
+/
+
+SELECT OBJECT_NAME, OBJECT_TYPE, STATUS
+  FROM USER_OBJECTS
+ WHERE OBJECT_NAME IN ('T_FINISHFLIGHTS_MIL_REPORT', 'SEQ_TFFM_REPORT', 'FIN_MIL_REPORT_PKG')
+ ORDER BY OBJECT_TYPE, OBJECT_NAME;

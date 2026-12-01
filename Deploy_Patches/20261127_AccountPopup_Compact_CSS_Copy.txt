@@ -1,0 +1,100 @@
+CSS THU GỌN POPUP TÀI KHOẢN - 27/11/2026
+
+File áp dụng: prjApplication/Masters/ATFM_New.Master
+Copy khối CSS dưới đây vào CUỐI khối <style> hiện có trong <head>, trước </style>.
+Nếu file đã có khối BEGIN compact account popup thì thay khối đó, không thêm trùng.
+Không copy các dòng hướng dẫn này vào CSS. Không thêm script, không sửa C#/DLL.
+CSS chỉ áp dụng #atfmUserMenu, không thay popup thông báo hoặc đường dẫn thao tác.
+Lưu file rồi Ctrl+F5.
+
+        /* BEGIN compact account popup: do not inherit the header's 45px line height. */
+        #navbar.atfm-header #atfmUserMenu .atfm-user-panel {
+            width: 220px;
+            max-width: calc(100vw - 24px);
+            line-height: 20px;
+            text-align: left;
+        }
+        #navbar.atfm-header #atfmUserMenu .atfm-user-summary {
+            padding: 10px 14px;
+            border-bottom: 1px solid #e5ebf1;
+            background: #f6f9fc;
+            line-height: 20px;
+        }
+        #navbar.atfm-header #atfmUserMenu .atfm-user-name {
+            display: block;
+            color: #26384a;
+            font-size: 14px;
+            font-weight: 700;
+            line-height: 20px;
+            overflow-wrap: break-word;
+            white-space: normal;
+        }
+        #navbar.atfm-header #atfmUserMenu .atfm-user-role {
+            display: inline-block;
+            margin-top: 3px;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: #e8eff7;
+            color: #61758b;
+            font-size: 9px;
+            font-weight: 700;
+            line-height: 14px;
+            letter-spacing: .5px;
+            vertical-align: top;
+        }
+        #navbar.atfm-header #atfmUserMenu .atfm-user-links {
+            margin: 0;
+            padding: 4px 0;
+            list-style: none;
+            line-height: 20px;
+        }
+        #navbar.atfm-header #atfmUserMenu .atfm-user-links > li {
+            height: auto;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            line-height: 20px;
+        }
+        #navbar.atfm-header #atfmUserMenu .atfm-user-links > li.atfm-logout {
+            margin-top: 3px;
+            padding-top: 3px;
+            border-top: 1px solid #edf1f5;
+        }
+        #navbar.atfm-header #atfmUserMenu .atfm-user-links a {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 36px;
+            height: auto;
+            padding: 8px 14px;
+            color: #34495e;
+            font-size: 13px;
+            line-height: 20px;
+            text-align: left;
+            text-decoration: none;
+            white-space: normal;
+            overflow-wrap: break-word;
+        }
+        #navbar.atfm-header #atfmUserMenu .atfm-user-links a:hover,
+        #navbar.atfm-header #atfmUserMenu .atfm-user-links a:focus {
+            background: #edf6ff;
+            color: #1769aa;
+        }
+        #navbar.atfm-header #atfmUserMenu .atfm-user-links i,
+        #navbar.atfm-header #atfmUserMenu .atfm-logout a:before {
+            flex: 0 0 16px;
+            width: 16px;
+            margin: 0;
+            color: #5776a3;
+            font-size: 13px;
+            line-height: 20px;
+            text-align: center;
+        }
+        #navbar.atfm-header #atfmUserMenu .atfm-logout a:before {
+            content: "\f08b";
+            font-family: FontAwesome;
+        }
+        #navbar.atfm-header #atfmUserMenu .atfm-user-links .atfm-logout a,
+        #navbar.atfm-header #atfmUserMenu .atfm-user-links .atfm-logout i,
+        #navbar.atfm-header #atfmUserMenu .atfm-logout a:before { color: #d73737; }
+        /* END compact account popup. */

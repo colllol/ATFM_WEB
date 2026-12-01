@@ -1,0 +1,91 @@
+TRIEN KHAI SO SANH NHIEU NAM - FLIGHTTRENDANALYSIS - KHONG BUILD DLL
+
+CAN TRIEN KHAI SQL TRUOC, WEB SAU
+1. Sao luu A_TEST_SEARCH SPEC/BODY va HAI file web dang chay:
+   ReportNew/FlightTrendAnalysis.aspx
+   ReportNew/FlightTrendAnalysisFinished.js
+2. Them PROCEDURE FlightTrendSummaryYears tu hai fragment:
+   20261122_A_TEST_SEARCH_FlightTrendSummaryYears_declaration.sql -> SPEC
+   20261122_A_TEST_SEARCH_FlightTrendSummaryYears_body.sql -> BODY
+   Giu nguyen FlightTrendSummary cu. KHONG thay ca package bang fragment.
+   Compile SPEC va BODY tren dung database/schema cua ATFM_API.
+   DDL implicit COMMIT: ket thuc giao dich hien tai truoc khi compile.
+   SELECT type,line,position,text FROM user_errors
+   WHERE name='A_TEST_SEARCH' ORDER BY type,sequence;
+3. Copy 2 file web, giu nguyen thu muc ReportNew:
+   prjApplication/ReportNew/FlightTrendAnalysis.aspx
+   prjApplication/ReportNew/FlightTrendAnalysisFinished.js
+   ASPX tang cache JS len 20261122-2. Ctrl+F5 sau khi copy.
+   Khong copy .cs/designer/csproj/DLL, khong thay shared CSS/ReportControls.js.
+4. F12/Network: PUT, Content-Type application/json; charset=utf-8
+   api/ApiExtension/ExcuteTable?packageName=A_TEST_SEARCH&storeName=FlightTrendSummaryYears
+   Body thu nhieu nam:
+   {"P_MODE":"SUMMARY","P_FROM_DATE":"2026-11-01","P_TO_DATE":"2026-11-21",
+    "P_PERIOD":"DAY","P_COMPARE":"YEARS","P_YEARS":"2025,2024,2023",
+    "P_AIRPORT":"ALL","P_OPER":"ALL","P_PERMTYPE":"LD",
+    "P_DETAIL_SIDE":"CURRENT","P_DETAIL_FROM":"","P_DETAIL_TO":"",
+    "P_PAGE_INDEX":0,"P_PAGE_SIZE":100}
+   Chon YEAR hoac PREVIOUS thi P_YEARS="", khong gui JSON null.
+   Code=00, ListValue la array META/PERIOD/DAY/OPERATOR/AIRPORT_OPTION/OPER_OPTION.
+   YEARS tra side CURRENT,Y2025,Y2024,Y2023; META.YEARS chuan hoa nam giam dan.
+   PERIOD co ITEM_KEY=nam bat dau, ITEM_VALUE=tu ngay|den ngay; DAY co HAS_DATA.
+   DETAIL gui cung P_YEARS va P_DETAIL_SIDE=Y2024 de xem dung nam 2024,
+   khong gui COMPARE trong che do YEARS. Ngay chi tiet phai trong ky cua side.
+   P_PAGE_INDEX tu 0, P_PAGE_SIZE mac dinh 100, toi da 200.
+
+GIAO DIEN
+- So sanh: Cung ky nam truoc / Cung ky nhieu nam / Ky lien truoc.
+- Cung ky nhieu nam hien chip nam va + Chon nam. Chon 1..5 nam bat ky tu 1900,
+  truoc nam bat dau; danh sach nhanh 15 nam, o nhap cho nam cu hon nhu 2019.
+  Mac dinh chi mot nam truoc, khong tu tai 5 nam khi mo trang.
+- Nam gan nhat duoc chon la moc KPI/chenh lech/hang bay; ghi ro tren giao dien.
+- Moi nam mot mau; bam chu giai an/hien tai cho, khong goi API. Co tooltip,
+  bang tong hop nam, bang chi tiet moi moc va popup chuyen bay theo tung nam.
+- Export Excel o bang nam xuat toan bo nam; o bang ngay xuat toan bo moc
+  va cac nam da chon (ke ca nam dang an tren bieu do), .xls truc tiep, khong zip.
+
+LOGIC
+- CHI doc T_FINISHED_FLIGHTS, COUNT(*) moi dong = 1 chuyen. Khong cong Delay
+  lan nua, khong tu gop trung/loc ISACCEPTED, khong doc GoingOn/FPL/FlightCancel.
+- Cac nam lay dung cung khoang ngay/thang. Nam bat dau la moc khi ky cat qua
+  giao thua; vi du 01/12/2025-05/01/2026 voi nam 2023 -> 01/12/2023-05/01/2024.
+- YEAR/YEARS clamp bien 29/02 ve 28/02 neu nam dich khong nhuan, giu rieng moc
+  29/02 trong bieu do ngay; khong day/truot du lieu 01/03 va khong nhan doi 28/02.
+- WEEK chia tung 7 ngay tu dau MOI ky; MONTH theo thang lich trong khoang.
+- Ngay khong co ban ghi hien khoang trong, khong tu khang dinh khong co chuyen
+  hoac da dong bo. Binh quan chia ngay CO ban ghi, hien ro so ngay moi ky.
+- Nam khong co ban ghi: Chua co ban ghi/Khong du co so so sanh, khong gia +100%.
+- Bo loc san bay FROM OR TO khop: mot chuyen noi dia van chi dem mot lan.
+
+GIOI HAN TAI / LUU Y VAN HANH
+- Chi 1 request SUMMARY cho tat ca nam; moi nam chi doc khoang ngay da chon,
+  tong hop ngay/hang/chang truoc khi tai su dung, khong luu tap chuyen bay tho.
+- Khi dang tai, khoa ca bo loc/nut Ap dung/Tai moi/preset/chon nam; co guard
+  chan ca handler goi lap. UI van chan response cu; abort trinh duyet KHONG
+  duoc coi la bao dam huy truy van Oracle dang chay.
+- Cache trong bo nho TRANG toi da 3 ket qua, 5 phut, key du bo loc/dia chi API/
+  ngay UTC. Chi giam lap trong cung trang; khong phai cache chung nhieu nguoi.
+  Tai moi bo qua cache. Reload trang mat cache. Doi kieu/an nam/Excel khong API.
+- YEARS khoang CHON toi da 366 ngay va 5 nam doi chieu; ky doi chieu co the
+  chenh mot ngay neu qua 29/02. YEAR/PREVIOUS van giu gioi
+  han cu DAY=366, WEEK=1098, MONTH=3660 ngay. Mac dinh 30 ngay den hom qua UTC.
+- Gioi han nay khong bao dam khong anh huong chuc nang khac. Nhieu nguoi,
+  ky dai hoac nhieu nam van tang CPU/I/O. Neu can bao cao nhieu nam/full-year
+  thuong xuyen, can danh gia bang tong hop ngay/cache chung tren may chu.
+- Khong them index, job, bang tong hop, trigger hay thay cau hinh database
+  trong dot nay. Khong tu dong deploy package len may chu.
+
+KIEM THU
+node tests/test_flight_trend_finished.js
+node tests/test_flight_trend_years.js
+python tests/test_flight_trend_years.py
+node tests/test_flight_trend_finished_browser.js
+node tests/test_flight_trend_finished_browser.js --mobile
+Python chi khai bao procedure cuc bo, SELECT fixtures va mot truy van that
+7 ngay/3 nam co timeout 5 giay; khong CREATE/DML/COMMIT/package deployment.
+Browser chi dung API/data mau tai localhost, khong goi may chu that.
+
+HOAN TAC
+- Khoi phuc CA ASPX va JS da sao luu, Ctrl+F5, de quay lai FlightTrendSummary cu.
+- Procedure Years chi doc, co the giu; neu go thi chi xoa dung declaration/body
+  FlightTrendSummaryYears. Khong ghi de/xoa cac procedure khac.

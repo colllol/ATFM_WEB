@@ -1,0 +1,289 @@
+HUONG DAN DONG BO DU LIEU T_RECEIVE_LOG
+========================================
+
+Muc dich va pham vi
+-------------------
+Dong bo cac ban ghi T_RECEIVE_LOG co LETTERNBR_PK tu 01/10/2026 tro di tu
+Oracle 12c nguon sang Oracle 19c dich (service PDBORCL). Cac ban ghi truoc
+moc nay tren DB dich duoc giu nguyen.
+
+Moc thoi gian duoc chon la LETTERNBR_PK. Ma nguon MESSAGE_PKG dang dung cot
+nay de loc du lieu Inbox theo khoang ngay. Phai kiem tra kieu cot tren DB
+nguon va dich truoc khi thuc hien; huong dan nay chi ap dung khi cot la DATE.
+
+CANH BAO VE TRIGGER VA KHOA
+---------------------------
+DELETE va impdp DATA_ONLY/APPEND co the kich hoat trigger DML. Luu trang thai
+trigger, tat trigger tren bang dich truoc khi DELETE/import, va chi bat lai
+nhung trigger von ENABLE sau khi doi soat. Khong tat primary key hay unique
+constraint. Khi gap ORA-00001, dung phuong an staging o Muc 5.
+
+1. KIEM TRA TREN DB DICH
+------------------------
+Ket noi DB dich:
+
+  sqlplus ATFM@//db19:1521/PDBORCL
+
+Xac nhan DB/schema, cau truc cot moc ngay va so lieu se thay the:
+
+  SELECT SYS_CONTEXT('USERENV', 'DB_NAME') AS db_name,
+         SYS_CONTEXT('USERENV', 'SERVICE_NAME') AS service_name,
+         SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS current_schema
+  FROM dual;
+
+  SELECT column_name, data_type, data_length, data_precision, data_scale
+  FROM user_tab_columns
+  WHERE table_name = 'T_RECEIVE_LOG'
+    AND column_name = 'LETTERNBR_PK';
+
+  SELECT COUNT(*) AS rows_from_october,
+         MIN(LETTERNBR_PK) AS min_letternbr_pk,
+         MAX(LETTERNBR_PK) AS max_letternbr_pk
+  FROM T_RECEIVE_LOG
+  WHERE LETTERNBR_PK >= DATE '2026-10-01';
+
+Ket qua DATA_TYPE phai la DATE. Neu khong phai DATE, DUNG LAI va dieu chinh
+menh de QUERY/DELETE theo kieu du lieu thuc te; khong dung ep TO_DATE mac dinh
+vi co the gay ORA-01858 khi du lieu khong dong nhat.
+
+Kiem ke va luu trang thai trigger truoc chuyen doi:
+
+  SELECT trigger_name, status, triggering_event, trigger_type
+  FROM user_triggers
+  WHERE table_name = 'T_RECEIVE_LOG'
+  ORDER BY trigger_name;
+
+  CREATE TABLE MIG_TRIGGER_STATUS_TRL_202610 AS
+  SELECT table_name, trigger_name, status
+  FROM user_triggers
+  WHERE table_name = 'T_RECEIVE_LOG';
+
+Kiem tra khoa chinh/unique va cac cot khoa. Ghi lai cot khoa de xu ly staging
+khi can:
+
+  SELECT c.constraint_name, c.constraint_type, cc.position, cc.column_name
+  FROM user_constraints c
+  JOIN user_cons_columns cc ON cc.constraint_name = c.constraint_name
+  WHERE c.table_name = 'T_RECEIVE_LOG'
+    AND c.constraint_type IN ('P', 'U')
+  ORDER BY c.constraint_name, cc.position;
+
+2. SAO LUU, TAT TRIGGER VA XOA DU LIEU DICH
+--------------------------------------------
+Kiem tra bang sao luu chua ton tai. Neu da ton tai, doi ten theo dot chuyen
+doi moi hoac xac nhan co the dung lai truoc khi CREATE TABLE:
+
+  SELECT table_name
+  FROM user_tables
+  WHERE table_name = 'T_RECEIVE_LOG_PREIMP_202610';
+
+  CREATE TABLE T_RECEIVE_LOG_PREIMP_202610 AS
+  SELECT *
+  FROM T_RECEIVE_LOG
+  WHERE LETTERNBR_PK >= DATE '2026-10-01';
+
+  SELECT COUNT(*) AS backup_rows
+  FROM T_RECEIVE_LOG_PREIMP_202610;
+
+Tat tat ca trigger tren bang dich truoc DELETE va import:
+
+  ALTER TABLE T_RECEIVE_LOG DISABLE ALL TRIGGERS;
+
+  SELECT trigger_name, status
+  FROM user_triggers
+  WHERE table_name = 'T_RECEIVE_LOG'
+  ORDER BY trigger_name;
+
+Xoa du lieu dich thuoc pham vi import:
+
+  DELETE FROM T_RECEIVE_LOG
+  WHERE LETTERNBR_PK >= DATE '2026-10-01';
+  COMMIT;
+
+  SELECT COUNT(*) AS remaining_rows_from_october
+  FROM T_RECEIVE_LOG
+  WHERE LETTERNBR_PK >= DATE '2026-10-01';
+
+Ket qua remaining_rows_from_october phai bang 0 truoc khi import.
+
+3. EXPORT TREN ORACLE 12c NGUON
+-------------------------------
+Kiem tra cot moc ngay tren nguon, phai cho ket qua DATA_TYPE = DATE:
+
+  SELECT column_name, data_type
+  FROM user_tab_columns
+  WHERE table_name = 'T_RECEIVE_LOG'
+    AND column_name = 'LETTERNBR_PK';
+
+DBA kiem tra DIRECTORY tren nguon:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Trong cua export, khong xoa/sua du lieu log tren nguon. Tao parameter file:
+
+  mkdir -p /home/oracle/backup
+  cat > /home/oracle/backup/exp_t_receive_log_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_receive_log_ge_20261001_%U.dmp
+LOGFILE=exp_t_receive_log_ge_20261001.log
+TABLES=ATFM.T_RECEIVE_LOG
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_RECEIVE_LOG:"WHERE LETTERNBR_PK >= DATE '2026-10-01'"
+METRICS=Y
+LOGTIME=ALL
+EOF
+  chmod 640 /home/oracle/backup/exp_t_receive_log_202610.par
+
+Chay export (se hoi password):
+
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_t_receive_log_202610.par
+
+Kiem tra log co TABLE_DATA hoan thanh, so dong hop ly va khong co ORA-. Chep
+tat ca file t_receive_log_ge_20261001_*.dmp sang /home/oracle/backup tren DB
+dich.
+
+4. IMPORT TRUC TIEP TREN ORACLE DICH DB19
+-----------------------------------------
+Chi thuc hien khi Muc 2 da xoa sach du lieu tu 01/10/2026. DBA kiem tra
+DIRECTORY tren dich:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+  cat > /home/oracle/backup/imp_t_receive_log_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_receive_log_ge_20261001_%U.dmp
+LOGFILE=imp_t_receive_log_ge_20261001.log
+TABLES=ATFM.T_RECEIVE_LOG
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+  chmod 640 /home/oracle/backup/imp_t_receive_log_202610.par
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_receive_log_202610.par
+
+Neu log bao ORA-00001, khong tat constraint va khong chay lai APPEND truc
+tiep; dung Muc 5.
+
+5. PHUONG AN STAGING KHI CO KHOA TRUNG
+--------------------------------------
+Muc nay dung cot khoa thuc te da xac dinh o Muc 1. Vi du ben duoi dung ID;
+neu constraint cho thay khoa la cot hoac nhom cot khac, thay toan bo ID bang
+dieu kien khoa tuong ung.
+
+Tao bang staging khong co trigger/constraint. Neu bang da ton tai, TRUNCATE
+bang do hoac doi ten theo dot chuyen doi truoc khi import:
+
+  CREATE TABLE T_RECEIVE_LOG_STG_202610 AS
+  SELECT * FROM T_RECEIVE_LOG WHERE 1 = 0;
+
+  cat > /home/oracle/backup/imp_t_receive_log_stg_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_receive_log_ge_20261001_%U.dmp
+LOGFILE=imp_t_receive_log_stg_202610.log
+TABLES=ATFM.T_RECEIVE_LOG
+REMAP_TABLE=ATFM.T_RECEIVE_LOG:T_RECEIVE_LOG_STG_202610
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=TRUNCATE
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_receive_log_stg_202610.par
+
+Xac nhan staging da nhan du lieu va kiem tra trung khoa:
+
+  SELECT COUNT(*) AS staging_rows
+  FROM T_RECEIVE_LOG_STG_202610;
+
+  SELECT COUNT(*) AS duplicate_id_rows
+  FROM T_RECEIVE_LOG d
+  JOIN T_RECEIVE_LOG_STG_202610 s ON s.ID = d.ID;
+
+Sao luu va thay dung cac dong trung khoa khi trigger van DISABLED:
+
+  CREATE TABLE T_RECEIVE_LOG_BAK_202610_R1 AS
+  SELECT d.*
+  FROM T_RECEIVE_LOG d
+  WHERE EXISTS (
+      SELECT 1 FROM T_RECEIVE_LOG_STG_202610 s WHERE s.ID = d.ID
+  );
+
+  DELETE FROM T_RECEIVE_LOG d
+  WHERE d.ROWID IN (
+      SELECT d1.ROWID
+      FROM T_RECEIVE_LOG_STG_202610 s
+      JOIN T_RECEIVE_LOG d1 ON d1.ID = s.ID
+  );
+
+  INSERT INTO T_RECEIVE_LOG
+  SELECT * FROM T_RECEIVE_LOG_STG_202610;
+  COMMIT;
+
+  SELECT COUNT(*) AS missing_rows
+  FROM T_RECEIVE_LOG_STG_202610 s
+  WHERE NOT EXISTS (
+      SELECT 1 FROM T_RECEIVE_LOG d WHERE d.ID = s.ID
+  );
+
+Ket qua missing_rows phai bang 0.
+
+6. KHOI PHUC TRIGGER VA DOI SOAT
+--------------------------------
+Chi bat lai cac trigger von ENABLE truoc chuyen doi:
+
+  BEGIN
+      FOR r IN (
+          SELECT trigger_name
+          FROM MIG_TRIGGER_STATUS_TRL_202610
+          WHERE status = 'ENABLED'
+      ) LOOP
+          EXECUTE IMMEDIATE 'ALTER TRIGGER "' || r.trigger_name || '" ENABLE';
+      END LOOP;
+  END;
+  /
+
+Kiem tra trang thai trigger va doi soat du lieu:
+
+  SELECT t.trigger_name,
+         t.status AS current_status,
+         s.status AS status_before_migration
+  FROM user_triggers t
+  LEFT JOIN MIG_TRIGGER_STATUS_TRL_202610 s
+    ON s.trigger_name = t.trigger_name
+  WHERE t.table_name = 'T_RECEIVE_LOG'
+  ORDER BY t.trigger_name;
+
+  SELECT COUNT(*) AS rows_from_october,
+         MIN(LETTERNBR_PK) AS min_letternbr_pk,
+         MAX(LETTERNBR_PK) AS max_letternbr_pk
+  FROM T_RECEIVE_LOG
+  WHERE LETTERNBR_PK >= DATE '2026-10-01';
+
+  SELECT TRUNC(LETTERNBR_PK) AS receive_day,
+         COUNT(*) AS row_count
+  FROM T_RECEIVE_LOG
+  WHERE LETTERNBR_PK >= DATE '2026-10-01'
+  GROUP BY TRUNC(LETTERNBR_PK)
+  ORDER BY receive_day;
+
+Chay hai cau lenh doi soat tren ca nguon va dich. Xac nhan so dong theo ngay
+va tong so dong trung khop, dong thoi log import khong co ORA-, truoc khi dong
+cua chuyen doi.
+
+PHUONG AN QUAY LUI
+------------------
+Neu import hoac doi soat that bai, giu trigger o trang thai DISABLED, xoa du
+lieu tu 01/10/2026 va phuc hoi ban sao truoc import sau khi duoc phe duyet:
+
+  DELETE FROM T_RECEIVE_LOG
+  WHERE LETTERNBR_PK >= DATE '2026-10-01';
+
+  INSERT INTO T_RECEIVE_LOG
+  SELECT * FROM T_RECEIVE_LOG_PREIMP_202610;
+  COMMIT;
+
+Sau khi phuc hoi, chay khoi phuc trigger o Muc 6 va doi soat lai so dong.

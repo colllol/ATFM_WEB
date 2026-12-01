@@ -1,0 +1,49 @@
+CHỐNG ĐẨY LẠI CHUYẾN ĐÃ CHUYỂN/ĐÃ DUYỆT (2026-11-26)
+
+Chuỗi gọi hiện có trong source:
+MAKE_FINISHED.make_finished_flights_news4day
+ -> DAY_WORKING.FLIGHTS_SUMMARIZE_NEW (xử lý hủy)
+ -> DAY_WORKING.REMOVE_FINISHED_FLIGHS_DEL_NEW (insert T_FINISHED_FLIGHTS).
+Không thêm điều kiện vào câu COUNT thông báo của MAKE_FINISHED: câu đó không INSERT.
+
+Script mới:
+20261126_DAY_WORKING_REMOVE_FINISHED_FLIGHS_DEL_NEW_movefinish0.sql
+Đây là nội dung thay một FUNCTION trong PACKAGE BODY ATFM.DAY_WORKING,
+KHÔNG phải CREATE FUNCTION độc lập, KHÔNG phải toàn bộ package.
+
+Thay đổi so với bản safe 20261121 đang lưu trong repo:
+1. c_source thêm AND g.MOVEFINISH = 0: chỉ nguồn chưa chuyển được xét/khóa/insert.
+2. Nhánh cập nhật cờ chỉ chạy IF v_source.MOVEFINISH = 0.
+3. UPDATE nguồn theo ID cũng thêm AND g.MOVEFINISH = 0.
+Sau khi INSERT hoặc tìm đúng đích có sẵn và kiểm tra thành công, cờ nguồn chuyển 0->1.
+Đích và cờ thuộc cùng giao dịch; lỗi rollback, caller vẫn quyết định COMMIT.
+
+MOVEFINISH=1 không tự dò lại/insert lại, kể cả đích đã duyệt và sửa ngày/callsign/
+FROM/TO/FLIGHT_ID hoặc đã bị xóa. NULL/giá trị khác 0 cũng bỏ qua, không tự coi là 0.
+Không thêm lọc ISACCEPTED=0 ở bảng đích: bản đã duyệt cũng là bản đã lưu.
+Không ghi đè/xóa dữ liệu đã duyệt, không tự reset nguồn về 0.
+Chỉ đổi ISACCEPTED mà không sửa khóa định danh không phải nguyên nhân mất đối chiếu.
+
+Giữ nguyên mapping 27 trường, điều kiện hoàn thành, loại CNL/T_FLIGHTCANCEL,
+kiểm tra trùng khóa, khóa NOWAIT, ROWID xác minh, mã trả về, cleanup quá 62 ngày.
+Giữ bản SQL 20261121 làm tham chiếu lịch sử, không dùng lại để triển khai phiên bản mới.
+
+Triển khai:
+- Chọn đúng database đang chạy. Sao lưu PACKAGE BODY DAY_WORKING trên máy chủ.
+- Đối chiếu bản thực tế với bản safe 20261121 trước khi thay. Nếu khác, áp dụng ba
+  điều kiện nêu trên vào bản thực tế; không ghi đè các tùy chỉnh chưa có trong repo.
+- Thay TOÀN BỘ function cùng tên bằng script mới, không thay spec, không sửa MAKE_FINISHED.
+- Compile trong thời gian bảo trì; không tự kill session/recycle IIS khi gặp khóa.
+- Kiểm tra trạng thái DAY_WORKING PACKAGE BODY VALID và ALL_ERRORS không có lỗi.
+- Không cần thay JavaScript, API hoặc build DLL. Excel vẫn một file như trước.
+
+Lưu ý dữ liệu cũ:
+- Bản ghi nguồn đã 1 sẽ bị bỏ qua, KHÔNG tự khôi phục khi mất đích; đó là chủ đích.
+- Nếu nguồn cũ vẫn 0 dù đã chuyển và bản đích đã sửa định danh, chỉ thêm điều kiện
+  MOVEFINISH=0 không giải quyết được trường hợp đó. Cần đối soát theo nguồn gốc/ID
+  đáng tin cậy trước khi sửa cờ; không UPDATE hàng loạt theo suy đoán.
+- Không xóa bản trùng đã có, không backfill/reset MOVEFINISH tự động trong script này.
+
+Đã kiểm thử SQL trên fixture transaction cô lập, bao gồm sửa đích ISACCEPTED=1 rồi
+chạy lại, rollback và 62 ngày. Chưa kiểm tra package đang deploy, chưa compile/gọi
+function trên database thật, chưa sửa dữ liệu vận hành.

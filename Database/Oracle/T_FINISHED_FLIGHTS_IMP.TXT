@@ -1,0 +1,174 @@
+HUONG DAN DONG BO DU LIEU T_FINISHED_FLIGHTS
+=============================================
+
+Muc dich
+--------
+Thay the du lieu T_FINISHED_FLIGHTS tren Oracle dich (db19) tu ngay
+01/10/2026 tro di bang du lieu export tu Oracle 12c nguon dang van hanh.
+
+Luu y an toan
+-------------
+1. Phai xac nhan dung DB dich bang truy van buoc 1 truoc khi xoa.
+2. Khong ghi mat khau trong file parameter hoac command. De sqlplus/expdp/impdp hoi mat khau.
+3. FLIGHTDATE la cot dung de loc. Neu moc can thay doi, sua DATE '2026-10-01'
+   dong thoi o tat ca cac lenh.
+4. Phuong an nay giu nguyen du lieu truoc 01/10/2026. Khong dung TRUNCATE TABLE.
+5. Kiem tra trigger va khoa ngoai truoc khi import. Import DATA_ONLY voi APPEND
+   co the kich hoat INSERT trigger dang ENABLE tren bang dich.
+
+1. KIEM TRA ORACLE DICH (DB19)
+-------------------------------
+Ket noi:
+
+  sqlplus ATFM@//db19:1521/PDBORCL
+
+Kiem tra danh tinh DB dich va du lieu se bi thay the:
+
+  SELECT
+      SYS_CONTEXT('USERENV', 'DB_NAME') AS db_name,
+      SYS_CONTEXT('USERENV', 'DB_UNIQUE_NAME') AS db_unique_name,
+      SYS_CONTEXT('USERENV', 'SERVICE_NAME') AS service_name,
+      SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS current_schema
+  FROM dual;
+
+  SELECT COUNT(*) AS rows_from_october,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM T_FINISHED_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
+
+  SELECT TRUNC(FLIGHTDATE) AS flight_day, COUNT(*) AS row_count
+  FROM T_FINISHED_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-07-01'
+  GROUP BY TRUNC(FLIGHTDATE)
+  ORDER BY flight_day;
+
+Kiem tra trigger va khoa ngoai truoc khi import:
+
+  SELECT trigger_name, status
+  FROM user_triggers
+  WHERE table_name = 'T_FINISHED_FLIGHTS';
+
+  SELECT c.table_name, c.constraint_name, c.status
+  FROM user_constraints c
+  JOIN user_constraints p
+    ON p.owner = c.r_owner
+   AND p.constraint_name = c.r_constraint_name
+  WHERE p.table_name = 'T_FINISHED_FLIGHTS'
+    AND c.constraint_type = 'R';
+
+2. SAO LUU VA XOA DU LIEU TREN ORACLE DICH
+-------------------------------------------
+Thuc hien tren DB dich sau khi da xac nhan dung DB:
+
+  CREATE TABLE T_FINISHED_FLIGHTS_BAK_202610 AS
+  SELECT *
+  FROM T_FINISHED_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
+
+  SELECT COUNT(*) AS backup_rows
+  FROM T_FINISHED_FLIGHTS_BAK_202610;
+
+  DELETE FROM T_FINISHED_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  COMMIT;
+
+  SELECT COUNT(*) AS remaining_rows_from_october
+  FROM T_FINISHED_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
+
+Ket qua remaining_rows_from_october phai bang 0 truoc khi import.
+
+3. EXPORT TREN ORACLE 12c NGUON (MAY RED HAT)
+----------------------------------------------
+DBA tao hoac kiem tra DIRECTORY tren Oracle nguon. Duong dan la duong dan tren
+may chu Oracle nguon:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Tao file /home/oracle/backup/exp_t_finished_202610.par. Khi copy, EOF phai o
+dau dong va khong co khoang trang truoc/sau:
+
+mkdir -p /home/oracle/backup
+
+cat > /home/oracle/backup/exp_t_finished_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_finished_flights_ge_20261001_%U.dmp
+LOGFILE=exp_t_finished_flights_ge_20261001.log
+TABLES=ATFM.T_FINISHED_FLIGHTS
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_FINISHED_FLIGHTS:"WHERE FLIGHTDATE >= DATE '2026-10-01'"
+FLASHBACK_TIME=SYSTIMESTAMP
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+chmod 640 /home/oracle/backup/exp_t_finished_202610.par
+cat /home/oracle/backup/exp_t_finished_202610.par
+
+Chay tren Red Hat (se hoi password cua ATFM):
+
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_t_finished_202610.par
+
+Kiem tra file dump va log duoc tao thanh cong. Chep tat ca file
+t_finished_flights_ge_20261001_*.dmp sang /home/oracle/backup tren Oracle dich.
+
+4. IMPORT TREN ORACLE DICH (DB19)
+----------------------------------
+DBA tao hoac kiem tra DIRECTORY tren Oracle dich, tro dung thu muc vat ly chua dump:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Tao file /home/oracle/backup/imp_t_finished_202610.par. Khi copy, EOF phai o
+dau dong va khong co khoang trang truoc/sau:
+
+mkdir -p /home/oracle/backup
+
+cat > /home/oracle/backup/imp_t_finished_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_finished_flights_ge_20261001_%U.dmp
+LOGFILE=imp_t_finished_flights_ge_20261001.log
+TABLES=ATFM.T_FINISHED_FLIGHTS
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+chmod 640 /home/oracle/backup/imp_t_finished_202610.par
+cat /home/oracle/backup/imp_t_finished_202610.par
+
+Chay import tren Oracle dich (se hoi password cua ATFM):
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_finished_202610.par
+
+TABLE_EXISTS_ACTION=APPEND la bat buoc de giu du lieu truoc 01/07/2026.
+Khong dung TABLE_EXISTS_ACTION=TRUNCATE hoac REPLACE trong phuong an nay.
+
+5. DOI SOAT SAU IMPORT
+----------------------
+Chay ca tren Oracle nguon va dich, sau do so sanh ket qua:
+
+  SELECT COUNT(*) AS rows_from_october,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM T_FINISHED_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
+
+  SELECT TRUNC(FLIGHTDATE) AS flight_day, COUNT(*) AS row_count
+  FROM T_FINISHED_FLIGHTS
+  WHERE FLIGHTDATE >= DATE '2026-07-01'
+  GROUP BY TRUNC(FLIGHTDATE)
+  ORDER BY flight_day;
+
+Xac nhan log imp_t_finished_flights_ge_20261001.log khong co loi ORA-.
+
+UPDATE T_FINISHED_FLIGHTS
+SET ISACCEPTED = 1
+WHERE FLIGHTDATE >= DATE '2026-07-01'
+  AND ISACCEPTED = 0;
+
+COMMIT;

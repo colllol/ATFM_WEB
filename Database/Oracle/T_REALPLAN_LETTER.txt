@@ -1,0 +1,183 @@
+HUONG DAN DONG BO DU LIEU T_REALPLAN_LETTER
+============================================
+
+Muc dich
+--------
+Export tren Oracle nguon va import vao Oracle dich cac ban ghi cua
+T_REALPLAN_LETTER co FLIGHTDATE tu 01/10/2026 tro di. Du lieu truoc moc nay
+duoc giu nguyen tren DB dich.
+
+CANH BAO
+--------
+- Chay cac buoc bang schema owner ATFM tren dung PDB/service.
+- Khong dung TABLE_EXISTS_ACTION=REPLACE hoac TRUNCATE TABLE.
+- T_REALPLAN_LETTER co the lien ket voi du lieu chuyen bay. Dong bo
+  T_DAY_FLIGHTS_GOINGON truoc khi import bang nay.
+- Khong ghi mat khau vao parfile hoac command.
+
+1. KIEM TRA NGUON VA DICH
+-------------------------
+Thuc hien tren CA HAI database:
+
+  SELECT SYS_CONTEXT('USERENV', 'DB_NAME') AS db_name,
+         SYS_CONTEXT('USERENV', 'DB_UNIQUE_NAME') AS db_unique_name,
+         SYS_CONTEXT('USERENV', 'SERVICE_NAME') AS service_name,
+         SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS current_schema
+  FROM dual;
+
+Xac nhan FLIGHTDATE la cot DATE truoc khi tiep tuc:
+
+  SELECT column_name, data_type, data_length, nullable
+  FROM user_tab_columns
+  WHERE table_name = 'T_REALPLAN_LETTER'
+    AND column_name IN ('ID', 'FLIGHTDATE', 'LETTERNBR_PK', 'FLIGHT_ID', 'FLIGHT_ID_CUS')
+  ORDER BY column_name;
+
+Script nay yeu cau FLIGHTDATE co kieu DATE. Neu khac DATE, DUNG lai va dieu
+chinh dieu kien QUERY/DELETE theo dung kieu du lieu truoc khi thao tac.
+
+Kiem tra so lieu se dong bo:
+
+  SELECT COUNT(*) AS rows_from_20261001,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM T_REALPLAN_LETTER
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  SELECT TRUNC(FLIGHTDATE) AS flight_day, COUNT(*) AS row_count
+  FROM T_REALPLAN_LETTER
+  WHERE FLIGHTDATE >= DATE '2026-10-01'
+  GROUP BY TRUNC(FLIGHTDATE)
+  ORDER BY flight_day;
+
+Kiem tra trigger, khoa ngoai va sequence truoc khi import:
+
+  SELECT trigger_name, status, triggering_event, trigger_type
+  FROM user_triggers
+  WHERE table_name = 'T_REALPLAN_LETTER'
+  ORDER BY trigger_name;
+
+  SELECT constraint_name, constraint_type, status
+  FROM user_constraints
+  WHERE table_name = 'T_REALPLAN_LETTER'
+  ORDER BY constraint_type, constraint_name;
+
+2. SAO LUU VA XOA DU LIEU TREN DB DICH
+---------------------------------------
+Chi thuc hien sau khi xac nhan dung DB dich va duoc phe duyet:
+
+  CREATE TABLE T_REALPLAN_LETTER_BAK_202610 AS
+  SELECT *
+  FROM T_REALPLAN_LETTER
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  SELECT COUNT(*) AS backup_rows
+  FROM T_REALPLAN_LETTER_BAK_202610;
+
+Neu co trigger INSERT/DELETE/UPDATE co the tao audit hay dong bo phat sinh,
+chi tam dung trigger do sau khi DBA/nghiep vu phe duyet:
+
+  ALTER TRIGGER <TEN_TRIGGER_DA_DUOC_PHE_DUYET> DISABLE;
+
+Xoa dung tap du lieu se import:
+
+  DELETE FROM T_REALPLAN_LETTER
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  COMMIT;
+
+  SELECT COUNT(*) AS remaining_rows
+  FROM T_REALPLAN_LETTER
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+Ket qua remaining_rows phai bang 0 truoc khi import.
+
+3. EXPORT TREN ORACLE NGUON
+---------------------------
+DBA tao/kiem tra DIRECTORY tren Oracle nguon. Thu muc la duong dan tren may chu
+Oracle nguon:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Tao file /home/oracle/backup/exp_t_realplan_letter_202610.par:
+
+mkdir -p /home/oracle/backup
+
+cat > /home/oracle/backup/exp_t_realplan_letter_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_realplan_letter_ge_20261001_%U.dmp
+LOGFILE=exp_t_realplan_letter_ge_20261001.log
+TABLES=ATFM.T_REALPLAN_LETTER
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_REALPLAN_LETTER:"WHERE FLIGHTDATE >= DATE '2026-10-01'"
+FLASHBACK_TIME=SYSTIMESTAMP
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+chmod 640 /home/oracle/backup/exp_t_realplan_letter_202610.par
+
+Chay export (he thong se hoi password):
+
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_t_realplan_letter_202610.par
+
+Kiem tra log exp_t_realplan_letter_ge_20261001.log khong co loi ORA-.
+Chep TOAN BO file t_realplan_letter_ge_20261001_*.dmp sang thu muc
+/home/oracle/backup tren Oracle dich.
+
+4. IMPORT TREN ORACLE DICH
+--------------------------
+Tren DB dich, tao/kiem tra DIRECTORY tro den thu muc chua dump:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Tao file /home/oracle/backup/imp_t_realplan_letter_202610.par:
+
+cat > /home/oracle/backup/imp_t_realplan_letter_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_realplan_letter_ge_20261001_%U.dmp
+LOGFILE=imp_t_realplan_letter_ge_20261001.log
+TABLES=ATFM.T_REALPLAN_LETTER
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+
+chmod 640 /home/oracle/backup/imp_t_realplan_letter_202610.par
+
+Chay import (he thong se hoi password):
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_realplan_letter_202610.par
+
+5. DOI SOAT VA BAT LAI TRIGGER
+------------------------------
+Bat lai tung trigger da tam dung sau khi import thanh cong:
+
+  ALTER TRIGGER <TEN_TRIGGER_DA_TAM_DUNG> ENABLE;
+
+So sanh ket qua giua DB nguon va DB dich:
+
+  SELECT COUNT(*) AS rows_from_20261001,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM T_REALPLAN_LETTER
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  SELECT TRUNC(FLIGHTDATE) AS flight_day, COUNT(*) AS row_count
+  FROM T_REALPLAN_LETTER
+  WHERE FLIGHTDATE >= DATE '2026-10-01'
+  GROUP BY TRUNC(FLIGHTDATE)
+  ORDER BY flight_day;
+
+Kiem tra cac khoa ngoai sau import:
+
+  SELECT constraint_name, status, validated
+  FROM user_constraints
+  WHERE table_name = 'T_REALPLAN_LETTER'
+  ORDER BY constraint_name;
+
+Xac nhan file imp_t_realplan_letter_ge_20261001.log khong co loi ORA- truoc
+khi ket thuc phien dong bo.

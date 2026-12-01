@@ -1,0 +1,131 @@
+FINISHED: ĐỐI SOÁT NHÓM CHƯA DUYỆT, KHÔNG DỪNG VÌ TRÙNG FLIGHT_ID (29-11-2026)
+
+1. File triển khai
+20261129_DAY_WORKING_REMOVE_FINISHED_FLIGHS_DEL_NEW_reconcile_pending.sql
+Thay TOÀN BỘ function REMOVE_FINISHED_FLIGHS_DEL_NEW cùng tên trong PACKAGE BODY
+ATFM.DAY_WORKING đang chạy. SPEC/chữ ký DATE_FLY, ERR, RETURN NUMBER không đổi.
+Không CREATE FUNCTION độc lập; không thay cả package bằng một function.
+Bản reg_prune28/11 giữ làm lịch sử, KHÔNG chạy đồng thời hai phiên bản.
+Không sửa MAKE_FINISHED, hàm Canceled, GetDaylyFlight_GetAll, JavaScript/API/DLL.
+
+2. Lỗi được xử lý
+- ORA-20070: trước đây chỉ cần có nguồn cùng FLIGHT_ID nhưng khác khóa đã dừng toàn
+  bộ lượt. Bản mới quyết định theo đủ FLIGHT_ID + ngày + CALLSIGN + FROM + TO.
+  Pending0 ở khóa cũ không còn nguồn phù hợp: nếu còn nguồn liên quan, hoãn xóa đến
+  khi có bản thay thế DÙNG ĐÚNG CHIỀU BAY được xác minh. Chưa xác định được thì giữ
+  pending cũ và cảnh báo, không ghép chặng đi vào chặng về chỉ vì cùng FLIGHT_ID.
+- Hai dòng GoingOn khác khóa là hai chuyến riêng; không gộp theo CALLSIGN hoặc FID.
+  Nếu có một pending0 cùng FID/ngày và không có bản protected cùng FID, có thể đối
+  soát thành hai bản Finished đúng nguồn kể cả nguồn đã MOVEFINISH=1.
+- Nhiều dòng nguồn cùng đủ khóa: chỉ dùng chung một đích khi TẤT CẢ giá trị nguồn
+  sẽ ghi/biến đổi giống hệt nhau (ID và MOVEFINISH được phép khác). Không chọn
+  MIN/MAX/ROWNUM/LASTMODIFY tùy ý. Các nguồn0 giống hệt đều được đánh dấu theo ID.
+- Nhiều bản đích cùng đủ khóa: chỉ xóa bản ISACCEPTED=0. Nếu có đúng một protected,
+  giữ nguyên protected đó. Nếu đều pending và được phép phục hồi, thay nhóm trùng
+  bằng một bản chuẩn từ nguồn. Xóa bao nhiêu dòng ghi audit bấy nhiêu dòng.
+- Ví dụ RTN2113: VTBD->VVNB (ARR, ATA) và VVNB->VTBD (DEP, ATD) là HAI chuyến.
+  Finished đang có chiều đi: giữ chiều đi, bổ sung chiều về. Nếu chiều đi bị gắn
+  nhầm FID của chiều về thì chỉ bỏ bản cũ sau khi đã có chiều đi đúng FID và chiều
+  về đúng FID. Không xóa chiều đi để thay bằng chiều về.
+
+3. Bảo vệ bản đã duyệt / điều kiện tạo lại
+Protected = ISACCEPTED=1, NULL hoặc bất kỳ giá trị khác0. Không NVL(NULL,0).
+- Không UPDATE/DELETE protected, kể cả các khóa của bản đó đã bị người dùng sửa.
+- Không tự INSERT lại nguồn MOVEFINISH=1 nếu không có bằng chứng pending từ đầu lượt.
+- Bằng chứng phục hồi tại đầu giao dịch: (A) pending0 cùng FLIGHT_ID/ngày; hoặc (B)
+  pending0 cùng khóa tự nhiên NGÀY+CALLSIGN+FROM+TO, nguồn của khóa tự nhiên này có
+  duy nhất một FLIGHT_ID. B dùng để sửa FID bị gắn nhầm chặng, KHÔNG nối theo CallSign
+  đơn lẻ. Cả hai đều yêu cầu không có protected cùng FID NGUỒN ở bất kỳ ngày nào.
+  Không reset MOVEFINISH về0. Khác ngày không có quyền phục hồi.
+- Bản cũ lệch khóa chỉ xóa sau khi đã xác nhận ROWID và đủ khóa bản thay thế cùng
+  FROM/TO. Nếu chỉ sửa CALLSIGN, cho phép đối chiếu cùng FID/ngày/FROM/TO với nguồn
+  duy nhất và có quyền phục hồi. Không sửa/chọn CALLSIGN tùy ý hoặc đảo FROM/TO.
+- Đã xóa pending ở lượt trước, sau này mới bổ sung REG/craft, nguồn vẫn1 và không
+  còn pending: KHÔNG tự khôi phục. Trường hợp này cần liên kết nguồn bất biến/đối
+  soát riêng, không chạy UPDATE hàng loạt MOVEFINISH=0.
+- Kiểm tra protected toàn lịch sử là thận trọng: có thể hoãn phục hồi chuyến độc lập
+  dùng lại FID, nhưng tránh tạo lại bản đã duyệt bị đổi khóa/ngày. Không bỏ bảo vệ này
+  chỉ để số lượng hai bảng bằng nhau.
+
+4. Nhóm mơ hồ không làm dừng các chuyến khác
+- Nguồn cùng đầy đủ khóa nhưng khác payload: giữ nguyên cả nhóm FID trong ngày,
+  không xóa/update/insert/mark; ghi SOURCE_PAYLOAD_CONFLICT.
+- Nhiều protected cùng đầy đủ khóa, hoặc không đủ bằng chứng sửa pending trùng:
+  giữ nguyên nhóm FID, ghi PROTECTED_TARGET_CONFLICT.
+- Preflight TẤT CẢ nhóm xung đột trước mọi DELETE để không xóa một khóa của FID rồi
+  mới phát hiện khóa khác của cùng FID không thể xử lý.
+- Các nhóm hợp lệ tiếp tục, function trả0 nếu không có lỗi vận hành. Wrapper hiện
+  tại có thể Export thành công nhưng các nhóm cảnh báo CHƯA được đồng bộ. Không
+  coi việc hết popup lỗi là mọi dữ liệu đã khớp; cần kiểm tra WARNINGS/SKIPPED_SOURCES.
+- OLD_PENDING_KEPT: bản cũ chưa có thay thế cùng chiều bay rõ ràng; giữ nguyên,
+  UNRESOLVED_PENDING tăng. Nhóm khác vẫn tiếp tục. Không xóa chặng đang có để làm
+  số lượng bằng nhau. Dữ liệu tự nhiên mơ hồ nhiều FID không được chọn một tùy ý.
+- Không che lỗi Oracle thực sự: NOWAIT/busy, lỗi INSERT/UPDATE/audit, trigger đổi
+  khóa, thiếu trường bắt buộc... vẫn rollback bước chính/trả10; cleanup lỗi trả2.
+  Không tự retry gửi dữ liệu, không bỏ NOWAIT hoặc kill phiên đang khóa dữ liệu.
+
+5. Những phần giữ nguyên
+- REG sau TRIM phải khácNULL; CRAFT_TYPE IS NOT NULL mới INSERT/sync, đủ giờ hoàn
+  thành và các điều kiện ISMESSAGEBIND/MOVEFINISH/loại CNL/REMARK CNL/T_FLIGHTCANCEL.
+- CNL vẫn do hàm hủy xử lý; function Finished không insert CNL. Không thay điều kiện
+  REG/craft của hàm hủy hoặc CASE moved miễn điều kiện cho CNL vừa sửa ở màn hình.
+- Prune chỉ pending0 trong ngày khi mất nguồn đủ khóa / REG trống / CNL như trước;
+  không thêm lý do xóa vì thiếu craft hoặc thiếu giờ. Nhóm xung đột được hoãn prune.
+- Giữ mapping INSERT28cột và sync22trường, ADD_DAY_TO_TIME, ROUTE_TT/craft, metadata
+  đã có khi sync. Pending bị thay thế sẽ mất các sửa tay chưa duyệt theo chính sách
+  nguồn làm chuẩn đã thống nhất; cần backup trước khi chạy.
+- Giữ nguyên cleanup nguồn quá62ngày, không tách job, không lọc thêm MOVEFINISH.
+  Không prune lịch sử khi DATE_FLY <= cutoff nguồn62ngày.
+- Target khóa SHARE ROW EXCLUSIVE NOWAIT; nguồn khóa theo ID, thay đổi/cờ/audit/log
+  cùng giao dịch. Function không COMMIT; MAKE_FINISHED hiện tại commit/rollback.
+- Danh sách FID được phép phục hồi tính một lần và đưa vào SYS.ODCINUMBERLIST, tránh
+  quét kiểm tra protected toàn lịch sử cho từng dòng nguồn. Kiểu Oracle dựng sẵn,
+  không cần DDL; tối đa32767 FID phục hồi trong một lượt. Kiểm tra execution plan/
+  index FLIGHT_ID và FLIGHTDATE trên DB triển khai; không tự tạo index trong script.
+
+6. Backup, preview và triển khai
+a) Backup PACKAGE BODY DAY_WORKING đang chạy và xuất toàn bộ pending0 ngày cần chốt,
+   ví dụ28/11/2026. Không delete tay, không sửa các bản ISACCEPTED=1.
+   Nếu dùng CTAS phải chạy riêng TRƯỚC giao dịch (DDL tự COMMIT):
+   CREATE TABLE BAK_FINISHED_20261128 AS
+   SELECT * FROM T_FINISHED_FLIGHTS
+   WHERE FLIGHTDATE >= DATE '2026-11-28' AND FLIGHTDATE < DATE '2026-11-29'
+     AND ISACCEPTED = 0;
+   Tên bảng backup phải chưa tồn tại. Script không tự chạy câu này.
+b) Chạy 20261129_FINISHED_RECONCILE_PENDING_PREVIEW.sql, bind P_DATE='28-11-2026'.
+   Cả3 câu chỉ SELECT: ứng viên prune, nhóm trùng đích và nhóm trùng nguồn. Đây
+   không phải cam kết mọi ứng viên đều bị xóa: conflict được giữ và ghi WARNING.
+c) Thay đúng function trong BODY, compile lúc ít truy cập; kiểm tra:
+   SELECT line, position, text FROM user_errors
+   WHERE name='DAY_WORKING' AND type='PACKAGE BODY' ORDER BY sequence;
+d) Sau khi package VALID, chạy Export ngày28/11 một lần, kiểm tra response và log:
+   SELECT NAME, SQLCODE, ERR FROM T_LOG
+   WHERE NAME IN ('FINISHED FLIGHTS NEW','FINISHED SYNC WARNING')
+     AND ERR LIKE 'FLIGHTDATE=28-11-2026%';
+   T_LOG không có cột ngày riêng; TIME được ghi trong ERR để phân biệt các lượt.
+   Dùng TIME của lượt vừa chạy, không trộn các log cũ ngày20/11.
+e) Summary: INSERTED/UPDATED/MARKED; RECOVERED (insert nguồn1 có bằng chứng pending),
+   REMOVED_DUP (số pending trùng đã xóa), SOURCE_EQUAL_DUP (dòng nguồn giống hệt),
+   DEFERRED_PENDING/REMOVED_RELINK/UNRESOLVED_PENDING: số bản cũ hoãn, được liên kết
+   thay thế cùng chiều, hoặc phải giữ để xử lý riêng. SKIPPED_SOURCES và WARNINGS.
+   WARNINGS>0: xem từng FINISHED SYNC WARNING, giữ dữ liệu
+   protected và đối soát nhóm đó riêng. Chỉ khẳng định đã đối soát đầy đủ khi không
+   còn cảnh báo và các số liệu đã so sánh cùng điều kiện hoàn thành/REG/craft.
+f) Chạy lại không đổi nguồn phải không thêm/xóa/update mới. Nguồn trùng vật lý nhưng
+   payload giống hệt vẫn nhiều dòng GoingOn, chỉ một Finished; tổng vật lý hai bảng
+   không bắt buộc bằng nhau. Không xóa các dòng nguồn đó trong bản sửa này.
+
+7. Kiểm thử trước bàn giao
+Fixture chạy SQL rút trực tiếp từ script mới; kiểm tra RTN/RNT lệch khóa,2nguồn/1đích,
+nguồn giống/khác payload, đích trùng pending/protected, protected đổi ngày/khóa,
+rollback audit/ghi/cờ, group preflight và retention. Các SQL mapping cũ so sánh nguyên vẹn.
+Native: helper overload/record và các SELECT/preview chạy trên dữ liệu DUAL giả.
+Đã compile toàn function trong block local KHÔNG GỌI. Schema công cụ thiếu ISACCEPTED,
+nên chỉ trong block kiểm thử thay tên cột đó bằng STT (cũng NUMBER) để kiểm tra cú
+pháp/type toàn thân. File triển khai vẫn giữ đúng ISACCEPTED, không dùng STT thay duyệt.
+Đây không thay thế compile trên db19 máy chủ sau khi copy; không tạo/sửa package hoặc
+gọi function/ghi dữ liệu chuyến thật trong quá trình kiểm thử.
+Qua69 kiểm tra mới +117 sync +146 reg/prune +67 canceled +52 exclude +84 safe=535.
+Đã tái hiện đúng hai chiều RTN2113 cùng FID và khác FID, chỉ có Finished chiều đi:
+chiều đi vẫn còn; chiều về được thêm; nếu sửa liên kết FID thì đủ hai bản đúng FID,
+chạy lại không thêm bản trùng. Không dùng CallSign đơn lẻ để gộp hai chặng.

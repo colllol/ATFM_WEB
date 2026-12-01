@@ -1,0 +1,14 @@
+HƯỚNG DẪN CŨ - THAY BẰNG PACKAGE RIÊNG PKG_DaylyFlight_New (2026-11-26)
+
+Theo yêu cầu mới, không tiếp tục thêm/compile MOVEDATE_GOINGON_ByID trong A_TEST_SEARCH.
+Dùng các file:
+1. 20261126_PKG_DaylyFlight_New_spec.sql
+2. 20261126_PKG_DaylyFlight_New_body.sql
+3. 20261126_PKG_DaylyFlight_New_DEPLOY.txt
+
+Copy toàn bộ prjApplication/Day_Flights/DaylyFlight.aspx và Ctrl+F5.
+URL: api/ApiExtension/ExcutePostReturnInt?packageName=PKG_DaylyFlight_New&storeName=MOVEDATE_GOINGON_ByID
+P_ID vẫn là ID dòng T_DAY_FLIGHTS_GOINGON, không phải FLIGHT_ID.
+Giữ nguyên nghiệp vụ C/SO, chống bấm lặp, rollback và mã trả về.
+Không build DLL, không sửa/compile/drop package cũ hoặc tự xóa procedure cũ.
+Đợt bàn giao này chưa triển khai Oracle hoặc Move Date thật.

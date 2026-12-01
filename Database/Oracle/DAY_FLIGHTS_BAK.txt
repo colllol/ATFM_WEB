@@ -1,0 +1,226 @@
+HUONG DAN DONG BO DU LIEU DAY_FLIGHTS_BAK
+===========================================
+
+Muc dich
+--------
+Dong bo du lieu DAY_FLIGHTS_BAK co FLIGHTDATE tu 01/07/2026 tro di tu Oracle
+12c nguon sang Oracle dich db19/PDBORCL. Du lieu truoc 01/07/2026 tren DB dich
+duoc giu nguyen va khong nam trong pham vi export/import cua dot nay.
+
+CANH BAO VE TRIGGER
+-------------------
+DELETE va impdp CONTENT=DATA_ONLY, TABLE_EXISTS_ACTION=APPEND deu kich hoat
+trigger DML dang ENABLE tren DB dich. Truoc import phai luu trang thai trigger,
+tat tat ca trigger tren DAY_FLIGHTS_BAK, va chi bat lai cac trigger von ENABLE
+sau khi import/doi soat thanh cong. Khong bat trigger dang DISABLED tu truoc.
+
+1. KIEM TRA TREN DB DICH
+------------------------
+Ket noi DB dich:
+
+  sqlplus ATFM@//db19:1521/PDBORCL
+
+Xac nhan dung DB/schema, bang ton tai va thong ke hien trang:
+
+  SELECT SYS_CONTEXT('USERENV', 'DB_NAME') AS db_name,
+         SYS_CONTEXT('USERENV', 'SERVICE_NAME') AS service_name,
+         SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS current_schema
+  FROM dual;
+
+  SELECT table_name, num_rows, last_analyzed
+  FROM user_tables
+  WHERE table_name = 'DAY_FLIGHTS_BAK';
+
+  SELECT COUNT(*) AS rows_from_july,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM DAY_FLIGHTS_BAK
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
+
+Xac nhan bang co cot FLIGHTDATE de loc dung pham vi dong bo:
+
+  SELECT column_name, data_type
+  FROM user_tab_columns
+  WHERE table_name = 'DAY_FLIGHTS_BAK'
+  ORDER BY column_id;
+
+Kiem ke trigger truoc khi chuyen doi:
+
+  SELECT trigger_name, status, triggering_event, trigger_type
+  FROM user_triggers
+  WHERE table_name = 'DAY_FLIGHTS_BAK'
+  ORDER BY trigger_name;
+
+Luu trang thai trigger. Ten bang luu nay chi dung cho dot chuyen doi; neu da
+ton tai thi xoa sau khi doi soat xong hoac doi ten theo dot chuyen doi moi:
+
+  CREATE TABLE MIG_TRIGGER_STATUS_DFB_202610 AS
+  SELECT table_name, trigger_name, status
+  FROM user_triggers
+  WHERE table_name = 'DAY_FLIGHTS_BAK';
+
+  SELECT *
+  FROM MIG_TRIGGER_STATUS_DFB_202610
+  ORDER BY trigger_name;
+
+2. SAO LUU, TAT TRIGGER VA XOA DU LIEU DICH
+--------------------------------------------
+Sao luu du lieu tu 01/07/2026 tro di dang co tren dich. Kiem tra
+DAY_FLIGHTS_BAK_PREIMP_202610 chua ton tai truoc khi chay CREATE TABLE:
+
+  SELECT table_name
+  FROM user_tables
+  WHERE table_name = 'DAY_FLIGHTS_BAK_PREIMP_202610';
+
+  CREATE TABLE DAY_FLIGHTS_BAK_PREIMP_202610 AS
+  SELECT *
+  FROM DAY_FLIGHTS_BAK
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
+
+  SELECT COUNT(*) AS backup_rows
+  FROM DAY_FLIGHTS_BAK_PREIMP_202610;
+
+Tat tat ca trigger tren bang dich truoc DELETE va import:
+
+  ALTER TABLE DAY_FLIGHTS_BAK DISABLE ALL TRIGGERS;
+
+Kiem tra lai: tat ca trigger cua bang (neu co) phai co STATUS = DISABLED:
+
+  SELECT trigger_name, status
+  FROM user_triggers
+  WHERE table_name = 'DAY_FLIGHTS_BAK'
+  ORDER BY trigger_name;
+
+Xoa du lieu tu 01/07/2026 tro di tren dich, sau do commit. Thuc hien trong cua
+chuyen doi khi ung dung da dung ghi vao bang:
+
+  DELETE FROM DAY_FLIGHTS_BAK
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  COMMIT;
+
+  SELECT COUNT(*) AS remaining_rows_from_july
+  FROM DAY_FLIGHTS_BAK
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+Ket qua remaining_rows_from_july phai bang 0 truoc khi import.
+
+3. EXPORT TREN ORACLE 12c NGUON
+-------------------------------
+DBA kiem tra DIRECTORY tren nguon:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Tao parameter file /home/oracle/backup/exp_day_flights_bak_202610.par.
+EOF phai o dau dong:
+
+  mkdir -p /home/oracle/backup
+  cat > /home/oracle/backup/exp_day_flights_bak_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=day_flights_bak_%U.dmp
+LOGFILE=exp_day_flights_bak_202610.log
+TABLES=ATFM.DAY_FLIGHTS_BAK
+CONTENT=DATA_ONLY
+QUERY=ATFM.DAY_FLIGHTS_BAK:"WHERE FLIGHTDATE >= DATE '2026-10-01'"
+FLASHBACK_TIME=SYSTIMESTAMP
+METRICS=Y
+LOGTIME=ALL
+EOF
+  chmod 640 /home/oracle/backup/exp_day_flights_bak_202610.par
+
+Chay export (se hoi password):
+
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_day_flights_bak_202610.par
+
+Kiem tra log export khong co ORA- va chep toan bo file day_flights_bak_*.dmp
+sang /home/oracle/backup tren DB dich.
+
+4. IMPORT TREN ORACLE DICH DB19
+-------------------------------
+DBA kiem tra DIRECTORY tren dich:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Tao parameter file /home/oracle/backup/imp_day_flights_bak_202610.par:
+
+  cat > /home/oracle/backup/imp_day_flights_bak_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=day_flights_bak_%U.dmp
+LOGFILE=imp_day_flights_bak_202610.log
+TABLES=ATFM.DAY_FLIGHTS_BAK
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+  chmod 640 /home/oracle/backup/imp_day_flights_bak_202610.par
+
+Import khi pham vi tu 01/07/2026 tren DAY_FLIGHTS_BAK da rong va trigger da tat:
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_day_flights_bak_202610.par
+
+5. BAT LAI TRIGGER VA DOI SOAT
+------------------------------
+Kiem tra import thanh cong va dem so ban ghi:
+
+  SELECT COUNT(*) AS imported_rows_from_july,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM DAY_FLIGHTS_BAK
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
+
+Bat lai chi cac trigger co trang thai ENABLE truoc cua chuyen doi:
+
+  BEGIN
+      FOR r IN (
+          SELECT trigger_name
+          FROM MIG_TRIGGER_STATUS_DFB_202610
+          WHERE status = 'ENABLED'
+      ) LOOP
+          EXECUTE IMMEDIATE 'ALTER TRIGGER "' || r.trigger_name || '" ENABLE';
+      END LOOP;
+  END;
+  /
+
+Kiem tra trang thai trigger sau khoi phuc:
+
+  SELECT t.trigger_name,
+         t.status AS current_status,
+         s.status AS status_before_migration
+  FROM user_triggers t
+  LEFT JOIN MIG_TRIGGER_STATUS_DFB_202610 s
+    ON s.trigger_name = t.trigger_name
+  WHERE t.table_name = 'DAY_FLIGHTS_BAK'
+  ORDER BY t.trigger_name;
+
+Doi soat so dong tu 01/07/2026 tro di giua nguon va dich. Chay cau lenh nay
+tren ca hai DB:
+
+  SELECT COUNT(*) AS row_count
+  FROM DAY_FLIGHTS_BAK
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
+
+Doi soat them theo ngay:
+
+  SELECT TRUNC(FLIGHTDATE) AS flight_day, COUNT(*) AS row_count
+  FROM DAY_FLIGHTS_BAK
+  WHERE FLIGHTDATE >= DATE '2026-07-01'
+  GROUP BY TRUNC(FLIGHTDATE)
+  ORDER BY flight_day;
+
+Chi xac nhan hoan tat khi row_count nguon = dich, trigger duoc khoi phuc dung
+trang thai ban dau, va imp_day_flights_bak_202610.log khong co loi ORA-.
+
+PHUONG AN QUAY LUI
+------------------
+Neu import hoac doi soat that bai, giu trigger o trang thai DISABLED va phuc hoi
+du lieu dich tu ban sao truoc import sau khi duoc phe duyet:
+
+  DELETE FROM DAY_FLIGHTS_BAK
+  WHERE FLIGHTDATE >= DATE '2026-07-01';
+  INSERT INTO DAY_FLIGHTS_BAK
+  SELECT * FROM DAY_FLIGHTS_BAK_PREIMP_202610;
+  COMMIT;
+
+Sau khi phuc hoi, chay khoi phuc trigger o Muc 5 va doi soat lai so dong.

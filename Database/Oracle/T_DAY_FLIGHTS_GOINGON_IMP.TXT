@@ -1,0 +1,178 @@
+HUONG DAN DONG BO DU LIEU T_DAY_FLIGHTS_GOINGON
+===============================================
+
+Muc dich
+--------
+Dong bo du lieu T_DAY_FLIGHTS_GOINGON tu Oracle 12c nguon sang Oracle dich db19,
+chi thay the du lieu co FLIGHTDATE tu 01/10/2026 tro di.
+
+CANH BAO VE TRIGGER
+-------------------
+impdp voi CONTENT=DATA_ONLY va TABLE_EXISTS_ACTION=APPEND se goi trigger INSERT
+dang ENABLE tren bang dich. DELETE du lieu cu cung goi trigger DELETE dang ENABLE.
+Ma nguon co trigger audit TRG_TDF_GOINGON_ACTION_HIS ghi lich su khi INSERT hoac
+UPDATE LASTUSER. Phai tam dung trigger audit nay trong cua import de tranh sinh
+lich su hang loat cho du lieu duoc nap.
+
+1. KIEM TRA DB DICH VA TRIGGER
+------------------------------
+Ket noi DB dich:
+
+  sqlplus ATFM@//db19:1521/PDBORCL
+
+  SELECT SYS_CONTEXT('USERENV', 'DB_NAME') AS db_name,
+         SYS_CONTEXT('USERENV', 'SERVICE_NAME') AS service_name,
+         SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AS current_schema
+  FROM dual;
+
+  SELECT COUNT(*) AS rows_from_october,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM T_DAY_FLIGHTS_GOINGON
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+Kiem ke trigger. Luu ket qua vao bien ban truoc khi thao tac:
+
+  SELECT trigger_name, status, triggering_event, trigger_type
+  FROM user_triggers
+  WHERE table_name = 'T_DAY_FLIGHTS_GOINGON'
+  ORDER BY trigger_name;
+
+Xac nhan trigger audit da co trong ma nguon:
+
+  SELECT trigger_name, status, triggering_event
+  FROM user_triggers
+  WHERE trigger_name = 'TRG_TDF_GOINGON_ACTION_HIS';
+
+Tao lenh DISABLE/ENABLE cho cac trigger ENABLE de xem xet thu cong:
+
+  SELECT 'ALTER TRIGGER ' || trigger_name || ' DISABLE;' AS disable_command,
+         'ALTER TRIGGER ' || trigger_name || ' ENABLE;'  AS enable_command
+  FROM user_triggers
+  WHERE table_name = 'T_DAY_FLIGHTS_GOINGON'
+    AND status = 'ENABLED'
+  ORDER BY trigger_name;
+
+2. SAO LUU, TAM DUNG TRIGGER VA XOA DU LIEU DICH
+-------------------------------------------------
+Sao luu du lieu dich:
+
+  CREATE TABLE T_DAY_FLIGHTS_GOINGON_BAK_202610 AS
+  SELECT * FROM T_DAY_FLIGHTS_GOINGON
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  SELECT COUNT(*) AS backup_rows FROM T_DAY_FLIGHTS_GOINGON_BAK_202610;
+
+Tam dung trigger audit bat buoc trong cua import:
+
+  ALTER TRIGGER TRG_TDF_GOINGON_ACTION_HIS DISABLE;
+
+Neu co trigger INSERT/DELETE/UPDATE khac co the ghi lich su, phat sinh du lieu
+hoac goi dong bo, chi tam dung tung trigger sau khi DBA va nghiep vu phe duyet:
+
+  ALTER TRIGGER <TRIGGER_NAME_DA_DUOC_PHE_DUYET> DISABLE;
+
+Xoa du lieu dich:
+
+  DELETE FROM T_DAY_FLIGHTS_GOINGON
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+  COMMIT;
+
+  SELECT COUNT(*) AS remaining_rows_from_october
+  FROM T_DAY_FLIGHTS_GOINGON
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+Ket qua remaining_rows_from_october phai bang 0 truoc khi import.
+
+3. EXPORT TREN ORACLE 12c NGUON
+-------------------------------
+DBA kiem tra DIRECTORY tren nguon:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Tao /home/oracle/backup/exp_t_day_flights_goingon_202610.par. EOF phai o dau dong:
+
+mkdir -p /home/oracle/backup
+cat > /home/oracle/backup/exp_t_day_flights_goingon_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_day_flights_goingon_ge_20261001_%U.dmp
+LOGFILE=exp_t_day_flights_goingon_ge_20261001.log
+TABLES=ATFM.T_DAY_FLIGHTS_GOINGON
+CONTENT=DATA_ONLY
+QUERY=ATFM.T_DAY_FLIGHTS_GOINGON:"WHERE FLIGHTDATE >= DATE '2026-10-29'"
+FLASHBACK_TIME=SYSTIMESTAMP
+METRICS=Y
+LOGTIME=ALL
+EOF
+chmod 640 /home/oracle/backup/exp_t_day_flights_goingon_202610.par
+
+Chay export (se hoi password):
+
+  expdp ATFM@qllkl parfile=/home/oracle/backup/exp_t_day_flights_goingon_202610.par
+
+expdp //db19:1521/PDBORCL parfile=/home/oracle/backup/exp_t_day_flights_goingon_202610.par
+impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_day_flights_goingon_202610.par
+
+Chep file t_day_flights_goingon_ge_20261001_*.dmp sang /home/oracle/backup
+tren DB dich.
+
+4. IMPORT TREN ORACLE DICH DB19
+-------------------------------
+DBA kiem tra DIRECTORY tren dich:
+
+  CREATE OR REPLACE DIRECTORY DP_MIG AS '/home/oracle/backup';
+  GRANT READ, WRITE ON DIRECTORY DP_MIG TO ATFM;
+
+Tao /home/oracle/backup/imp_t_day_flights_goingon_202610.par:
+
+cat > /home/oracle/backup/imp_t_day_flights_goingon_202610.par <<'EOF'
+DIRECTORY=DP_MIG
+DUMPFILE=t_day_flights_goingon_ge_20261001_%U.dmp
+LOGFILE=imp_t_day_flights_goingon_ge_20261001.log
+TABLES=ATFM.T_DAY_FLIGHTS_GOINGON
+CONTENT=DATA_ONLY
+TABLE_EXISTS_ACTION=APPEND
+METRICS=Y
+LOGTIME=ALL
+EOF
+chmod 640 /home/oracle/backup/imp_t_day_flights_goingon_202610.par
+
+  impdp ATFM@//db19:1521/PDBORCL parfile=/home/oracle/backup/imp_t_day_flights_goingon_202610.par
+
+5. BAT LAI TRIGGER VA DOI SOAT
+------------------------------
+Bat lai trigger audit sau khi import thanh cong:
+
+  ALTER TRIGGER TRG_TDF_GOINGON_ACTION_HIS ENABLE;
+
+Bat lai dung cac trigger khac da tam dung. Kiem tra lai:
+
+  SELECT trigger_name, status, triggering_event
+  FROM user_triggers
+  WHERE table_name = 'T_DAY_FLIGHTS_GOINGON'
+  ORDER BY trigger_name;
+
+Kiem tra bang audit. Ket qua can duoc DBA/nghiep vu danh gia voi moc thoi gian
+thuc hien import; ly tuong la khong co ban ghi audit moi do chinh cua import:
+
+  SELECT COUNT(*) AS imported_action_history
+  FROM T_DAYFLIGHTS_ACTION_HISTORY
+  WHERE ACTION_DATE >= SYSTIMESTAMP - INTERVAL '1' DAY
+    AND FLIGHTDATE >= DATE '2026-10-01';
+
+So sanh tren nguon va dich:
+
+  SELECT COUNT(*) AS rows_from_october,
+         MIN(FLIGHTDATE) AS min_flightdate,
+         MAX(FLIGHTDATE) AS max_flightdate
+  FROM T_DAY_FLIGHTS_GOINGON
+  WHERE FLIGHTDATE >= DATE '2026-10-01';
+
+  SELECT TRUNC(FLIGHTDATE) AS flight_day, COUNT(*) AS row_count
+  FROM T_DAY_FLIGHTS_GOINGON
+  WHERE FLIGHTDATE >= DATE '2026-10-01'
+  GROUP BY TRUNC(FLIGHTDATE)
+  ORDER BY flight_day;
+
+Xac nhan log imp_t_day_flights_goingon_ge_20261001.log khong co loi ORA-.

@@ -1,0 +1,165 @@
+-- Chay trong schema ATFM. Mac dinh chi xem truoc, KHONG UPDATE.
+-- Doi V_APPLY_UPDATE thanh TRUE sau khi kiem tra ket qua.
+-- Khong tu COMMIT. Sau khi UPDATE, kiem tra roi COMMIT hoac ROLLBACK.
+SET SERVEROUTPUT ON;
+
+DECLARE
+    V_FLIGHT_ID   CONSTANT NUMBER       := 18528965;
+    V_FLIGHT_DAY  CONSTANT DATE         := DATE '2026-11-20';
+    V_CALLSIGN    CONSTANT VARCHAR2(20) := 'HVN10';
+    V_FROM_AIRP   CONSTANT VARCHAR2(4)  := 'LFPG';
+    V_TO_AIRP     CONSTANT VARCHAR2(4)  := 'VVTS';
+    V_APPLY_UPDATE BOOLEAN := FALSE;
+
+    V_ROW_ID       NUMBER;
+    V_TARGET_COUNT NUMBER;
+    V_LATEST_FPL   DATE;
+    V_EOBT         VARCHAR2(4);
+    V_ONE_EOBT     VARCHAR2(4);
+    V_EOBTDATE     VARCHAR2(6);
+    V_OLD_EOBT     T_DAY_FLIGHTS_GOINGON.EOBT%TYPE;
+    V_OLD_EOBTDATE T_DAY_FLIGHTS_GOINGON.EOBTDATE%TYPE;
+
+    FUNCTION EXTRACT_FPL_EOBT
+    (
+        P_TEXT VARCHAR2, P_CALLSIGN VARCHAR2,
+        P_FROM_AIRP VARCHAR2, P_TO_AIRP VARCHAR2, P_DAY DATE
+    ) RETURN VARCHAR2
+    IS
+        V_FPL       VARCHAR2(32767);
+        V_START     PLS_INTEGER;
+        V_CALL      VARCHAR2(100);
+        V_DEP_FIELD VARCHAR2(4000);
+        V_ARR_FIELD VARCHAR2(4000);
+        V_DOF       VARCHAR2(6);
+    BEGIN
+        IF REGEXP_COUNT(P_TEXT, '\([[:space:]]*FPL-', 1, 'i') <> 1
+           OR P_TEXT IS NULL THEN RETURN NULL; END IF;
+        V_START := REGEXP_INSTR(P_TEXT, '\([[:space:]]*FPL-', 1, 1, 0, 'i');
+        V_FPL := SUBSTR(P_TEXT, V_START);
+        V_CALL := UPPER(TRIM(REGEXP_SUBSTR(V_FPL, '[^-]+', 1, 2)));
+        -- Sau 5 dau '-' la field 13 (san bay di + EOBT).
+        V_DEP_FIELD := REGEXP_SUBSTR(V_FPL, '[^-]+', 1, 6);
+        V_ARR_FIELD := REGEXP_SUBSTR(V_FPL, '[^-]+', 1, 8);
+        V_DOF := REGEXP_SUBSTR(V_FPL, 'DOF/([0-9]{6})([^0-9]|$)', 1, 1, 'i', 1);
+
+        IF NVL(V_CALL, '#') <> UPPER(TRIM(P_CALLSIGN))
+           OR NVL(V_DOF, '#') <> TO_CHAR(P_DAY, 'YYMMDD')
+           OR NOT REGEXP_LIKE(NVL(V_ARR_FIELD, '#'),
+               '^[[:space:]]*' || UPPER(TRIM(P_TO_AIRP))
+               || '[0-9]{2}[0-5][0-9]([[:space:]]|$)', 'i')
+        THEN RETURN NULL; END IF;
+
+        RETURN REGEXP_SUBSTR(V_DEP_FIELD,
+            '^[[:space:]]*' || UPPER(TRIM(P_FROM_AIRP))
+            || '(([01][0-9]|2[0-3])[0-5][0-9])[[:space:]]*$',
+            1, 1, 'i', 1);
+    END EXTRACT_FPL_EOBT;
+BEGIN
+    SAVEPOINT EOBT_HVN10_BEGIN;
+
+    SELECT COUNT(*), MIN(G.ID)
+      INTO V_TARGET_COUNT, V_ROW_ID
+      FROM T_DAY_FLIGHTS_GOINGON G
+     WHERE G.FLIGHT_ID = V_FLIGHT_ID
+       AND G.FLIGHTDATE >= V_FLIGHT_DAY
+       AND G.FLIGHTDATE <  V_FLIGHT_DAY + 1
+       AND UPPER(TRIM(G.FLIGHTNBR)) = V_CALLSIGN
+       AND UPPER(TRIM(G.FROM_AIRP)) = V_FROM_AIRP
+       AND UPPER(TRIM(G.TO_AIRP)) = V_TO_AIRP;
+
+    IF V_TARGET_COUNT <> 1 THEN
+        RAISE_APPLICATION_ERROR(-20051,
+            'Can dung 1 dong dich, tim thay ' || V_TARGET_COUNT
+            || '. Neu trung, can chi dinh ID cu the; chua UPDATE.');
+    END IF;
+
+    SELECT MAX(R.LETTERNBR_PK)
+      INTO V_LATEST_FPL
+      FROM T_REALPLAN_LETTER R
+     WHERE UPPER(TRIM(R.LETTER_TYPE)) = 'FPL'
+       AND R.FLIGHTDATE >= V_FLIGHT_DAY
+       AND R.FLIGHTDATE <  V_FLIGHT_DAY + 1
+       AND UPPER(TRIM(R.FLIGHTNBR)) = V_CALLSIGN
+       AND UPPER(TRIM(R.FROM_AIRP)) = V_FROM_AIRP
+       AND UPPER(TRIM(R.TO_AIRP)) = V_TO_AIRP
+       AND (R.FLIGHT_ID = V_FLIGHT_ID OR NVL(R.FLIGHT_ID, 0) = 0);
+
+    IF V_LATEST_FPL IS NULL THEN
+        RAISE_APPLICATION_ERROR(-20052, 'Khong tim thay FPL phu hop; chua UPDATE.');
+    END IF;
+
+    -- Khong loc ISSELECT=1: khi da co ARR/DEP, FPL cu van la nguon EOBT.
+    -- Kiem tra moi TEXT distinct tai thoi diem FPL moi nhat, khong lay ROWNUM=1.
+    FOR R IN
+    (
+        SELECT DISTINCT M.TEXT
+        FROM T_REALPLAN_LETTER M
+        WHERE UPPER(TRIM(M.LETTER_TYPE)) = 'FPL'
+          AND M.LETTERNBR_PK = V_LATEST_FPL
+          AND M.FLIGHTDATE >= V_FLIGHT_DAY
+          AND M.FLIGHTDATE <  V_FLIGHT_DAY + 1
+          AND UPPER(TRIM(M.FLIGHTNBR)) = V_CALLSIGN
+          AND UPPER(TRIM(M.FROM_AIRP)) = V_FROM_AIRP
+          AND UPPER(TRIM(M.TO_AIRP)) = V_TO_AIRP
+          AND (M.FLIGHT_ID = V_FLIGHT_ID OR NVL(M.FLIGHT_ID, 0) = 0)
+    )
+    LOOP
+        V_ONE_EOBT := EXTRACT_FPL_EOBT(R.TEXT, V_CALLSIGN, V_FROM_AIRP, V_TO_AIRP, V_FLIGHT_DAY);
+        IF V_ONE_EOBT IS NULL THEN
+            RAISE_APPLICATION_ERROR(-20053, 'FPL moi nhat khong doc duoc EOBT/DOF/callsign/chang; chua UPDATE.');
+        END IF;
+        IF V_EOBT IS NOT NULL AND V_EOBT <> V_ONE_EOBT THEN
+            RAISE_APPLICATION_ERROR(-20054, 'Nhieu FPL moi nhat co EOBT khac nhau; chua UPDATE.');
+        END IF;
+        V_EOBT := V_ONE_EOBT;
+    END LOOP;
+
+    IF V_EOBT IS NULL THEN
+        RAISE_APPLICATION_ERROR(-20055, 'Khong co EOBT hop le; chua UPDATE.');
+    END IF;
+    V_EOBTDATE := TO_CHAR(V_FLIGHT_DAY, 'DD') || V_EOBT;
+
+    SELECT G.EOBT, G.EOBTDATE INTO V_OLD_EOBT, V_OLD_EOBTDATE
+    FROM T_DAY_FLIGHTS_GOINGON G WHERE G.ID = V_ROW_ID;
+    DBMS_OUTPUT.PUT_LINE('ID=' || V_ROW_ID || '; FLIGHT_ID=' || V_FLIGHT_ID);
+    DBMS_OUTPUT.PUT_LINE('FPL=' || TO_CHAR(V_LATEST_FPL, 'DD-MM-YYYY HH24:MI:SS'));
+    DBMS_OUTPUT.PUT_LINE('EOBT: ' || NVL(V_OLD_EOBT, '(NULL)') || ' -> ' || V_EOBT);
+    DBMS_OUTPUT.PUT_LINE('EOBTDATE: ' || NVL(V_OLD_EOBTDATE, '(NULL)') || ' -> ' || V_EOBTDATE);
+
+    IF V_APPLY_UPDATE THEN
+        UPDATE T_DAY_FLIGHTS_GOINGON G
+           SET G.EOBT = V_EOBT,
+               G.EOBTDATE = V_EOBTDATE
+         WHERE G.ID = V_ROW_ID
+           AND G.FLIGHT_ID = V_FLIGHT_ID
+           AND G.FLIGHTDATE >= V_FLIGHT_DAY
+           AND G.FLIGHTDATE <  V_FLIGHT_DAY + 1
+           AND UPPER(TRIM(G.FLIGHTNBR)) = V_CALLSIGN
+           AND UPPER(TRIM(G.FROM_AIRP)) = V_FROM_AIRP
+           AND UPPER(TRIM(G.TO_AIRP)) = V_TO_AIRP
+           -- Khong ghi de khi phien khac vua thay doi EOBT.
+           AND NVL(G.EOBT, '#') = NVL(V_OLD_EOBT, '#')
+           AND NVL(G.EOBTDATE, '#') = NVL(V_OLD_EOBTDATE, '#')
+           AND (NVL(G.EOBT, '#') <> V_EOBT
+                OR NVL(G.EOBTDATE, '#') <> V_EOBTDATE);
+        DBMS_OUTPUT.PUT_LINE('So dong UPDATE=' || SQL%ROWCOUNT || '; chua COMMIT.');
+    ELSE
+        DBMS_OUTPUT.PUT_LINE('XEM TRUOC: chua UPDATE. Doi V_APPLY_UPDATE=TRUE de cap nhat.');
+    END IF;
+EXCEPTION
+    WHEN OTHERS THEN
+        ROLLBACK TO EOBT_HVN10_BEGIN;
+        RAISE;
+END;
+/
+
+-- Sau khi UPDATE, doi chieu ket qua truoc khi COMMIT hoac ROLLBACK:
+SELECT ID, FLIGHT_ID, FLIGHTDATE, FLIGHTNBR, FROM_AIRP, TO_AIRP, EOBT, EOBTDATE
+FROM T_DAY_FLIGHTS_GOINGON
+WHERE FLIGHT_ID = 18528965
+  AND FLIGHTDATE >= DATE '2026-11-20'
+  AND FLIGHTDATE <  DATE '2026-11-21'
+  AND UPPER(TRIM(FLIGHTNBR)) = 'HVN10'
+  AND UPPER(TRIM(FROM_AIRP)) = 'LFPG'
+  AND UPPER(TRIM(TO_AIRP)) = 'VVTS';
